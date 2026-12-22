@@ -49,3 +49,4 @@ form .row{justify-content:flex-start}
 code{font:12px Plex;overflow-wrap:anywhere;color:var(--muted)}
 @media(max-width:930px){body{grid-template-columns:198px 1fr}.grid{grid-template-columns:1fr}.hero svg{opacity:.42}.hero>*:not(svg){max-width:100%}}
 @media(max-width:660px){body{display:block}aside{position:static;height:auto;gap:14px}nav{display:flex;flex-wrap:wrap}nav button{width:auto;padding:5px}footer{display:none}}
+h1:focus{outline:none}footer small{font-size:11px}header span{overflow-wrap:anywhere}
