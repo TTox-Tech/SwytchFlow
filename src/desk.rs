@@ -179,6 +179,14 @@ impl Workspace<'_> {
             let plan = self.plan()?;
             let hash = Self::digest(&plan);
             v["decision"] = json!(self.decision(&hash)?);
+            v["expired"] = json!(
+                v["decision"].is_null()
+                    && self.0.query_row(
+                        "SELECT EXISTS(SELECT 1 FROM decisions WHERE ws=? AND digest=?)",
+                        params![self.1, hash],
+                        |r| r.get::<_, bool>(0)
+                    )?
+            );
             v["plan"] = plan;
             v["digest"] = json!(hash);
         }
@@ -206,5 +214,20 @@ fn exact_review() -> Result<()> {
     db.0.execute("UPDATE decisions SET at=0", [])?;
     assert_eq!(w.decision(&new)?, None);
     assert!(w.decide(&new, true).is_err());
+    Ok(())
+}
+#[test]
+fn expired_review_requires_new_version() -> Result<()> {
+    let mut db = Store::open(":memory:")?;
+    db.setup("A", "hi-IN", "INR", "UTC", 10, 20)?;
+    let w = db.workspace("A")?;
+    w.add_brand("B", "b@example.org", "Town", "Desk")?;
+    w.select("B", 1)?;
+    let old = Workspace::digest(&w.plan()?);
+    w.decide(&old, true)?;
+    db.0.execute_batch("UPDATE decisions SET at=0")?;
+    assert_eq!(w.snapshot("A")?["expired"], true);
+    w.layout(vec!["Name".into()], 2)?;
+    assert_eq!(w.snapshot("A")?["expired"], false);
     Ok(())
 }

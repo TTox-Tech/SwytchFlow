@@ -66,7 +66,7 @@ function show(dest) {
   if(page!=='Overview') node(view,'h1',page);
   const [locale,currency,zone,hours]=(state.settings||'').split(' ');
   const identity=state.plan?.identity;
-  const reviewed=state.decision===true?'Approved':state.decision===false?'Declined':identity?'Review needed':'Draft only';
+  const reviewed=state.expired?'Expired':state.decision===true?'Approved':state.decision===false?'Declined':identity?'Review needed':'Draft only';
   if(page==='Overview') {
     view.append(byId('intro').content.cloneNode(true));
     const svg=view.querySelector('svg');
@@ -92,7 +92,7 @@ function show(dest) {
     card=box(view); row=box(card,'row');
     const copy=box(row,'copy');
     node(copy,'h2',identity?'Contact layout':'Add your first brand');
-    node(copy,'p',identity?state.plan.fields.join('   ·   '):'Keep business identities separate.');
+    node(copy,'p',identity?(state.decision===true?'Approved':'Draft')+' · '+state.plan.fields.join('   ·   '):'Keep business identities separate.');
     button(row,identity?'Review layout':'Manage brands',()=>show(identity?'Contact layout':'Brands'),true);
   } else if(page==='New workspace'||page==='Preferences') {
     const create=page==='New workspace';
@@ -165,7 +165,8 @@ function show(dest) {
       node(row,'span','Revision '+state.rev,'tag');
       node(decision,'p',state.plan.fields.join(' · ')+' — Local review is valid for up to 24 hours.');
       node(decision,'code',state.digest);
-      if(state.decision==null) {
+      if(state.expired) node(decision,'p','Prepare a new review to continue.');
+      else if(state.decision==null) {
         const actions=box(decision,'row space');
         for(const approve of [false,true]) button(actions,approve?'Approve layout':'Decline',()=>send('decide',{digest:state.digest,approve}),approve);
       }
