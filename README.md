@@ -15,3 +15,11 @@ Build with Rust 1.100.1 and run bash verify.sh. Invoke the binary with a databas
 Supported locales are hi-IN, en-IN and en-US. Use INR or USD and Asia/Kolkata, America/New_York or UTC. Choose one daily interval within 0–1440. Identical setup retries preserve existing data. Conflicting setup is rejected.
 
 See [plan](docs/PLAN.md), [verification](docs/STATE.md) and [fix history](docs/FIXES.md).
+
+## Linux desktop
+
+Use Rust 1.100.1, pkg-config, GTK 3 and WebKitGTK 4.1 development libraries. Build with `cargo build --locked --bin desktop` and launch `target/debug/desktop`. Local state lives in the user data directory under swytchflow/workspace.db. Keep the directory private. Use the CLI with that same path only if you intend to access that workspace.
+
+Choose a workspace name, locale, currency, zone and hours. Add a brand under Brands and select it. Review the identity and choose contact fields. Prepare a new review whenever fields change. Approve or decline the exact version. Review records expire after 24 hours. This decision covers only the local layout. It grants no external permission. Use Preferences to edit the business settings or Brands to edit the active identity. The CLI also supports `edit REVISION LOCALE CURRENCY ZONE START END`.
+
+[Native desktop](docs/screenshots/native.png) · [Setup](docs/screenshots/setup.png) · [Overview](docs/screenshots/overview.png) · [Brands](docs/screenshots/brands.png) · [Layout](docs/screenshots/layout.png) · [Recipes](docs/screenshots/recipes.png)
