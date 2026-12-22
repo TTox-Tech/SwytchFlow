@@ -20,6 +20,7 @@ impl Store {
         db.execute_batch("PRAGMA foreign_keys=ON;
  BEGIN IMMEDIATE;
  CREATE TABLE IF NOT EXISTS workspaces(id INTEGER PRIMARY KEY,name TEXT UNIQUE NOT NULL,revision INTEGER NOT NULL DEFAULT 1);
+ CREATE TABLE IF NOT EXISTS contacts(ws INTEGER NOT NULL REFERENCES workspaces,name TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS brands(ws INTEGER REFERENCES workspaces NOT NULL,name TEXT NOT NULL,email TEXT NOT NULL,address TEXT NOT NULL,alias TEXT NOT NULL,PRIMARY KEY(ws,name),UNIQUE(ws,alias));
  CREATE TABLE IF NOT EXISTS selection(ws INTEGER PRIMARY KEY REFERENCES workspaces,name TEXT NOT NULL,FOREIGN KEY(ws,name) REFERENCES brands(ws,name));
  COMMIT;")?;
@@ -169,5 +170,33 @@ fn stale_brand() -> Result<()> {
     w.select("West", 2)?;
     assert!(!review.current(&w)?);
     assert!(w.select("East", 2).is_err());
+    Ok(())
+}
+impl Workspace<'_> {
+    pub fn preview(&self, profession: &str) -> Result<&'static str> {
+        match profession {
+            "editor" => Ok("Sample Studio · caption three clips"),
+            "consultant" => Ok("Sample Client · draft discovery brief"),
+            _ => Err(io::Error::other("Choose editor or consultant").into()),
+        }
+    }
+    pub fn live_contacts(&self) -> Result<i64> {
+        Ok(self
+            .0
+            .query_row("SELECT count(*) FROM contacts WHERE ws=?", [self.1], |r| {
+                r.get(0)
+            })?)
+    }
+}
+#[test]
+fn preview_is_read_only() -> Result<()> {
+    let mut db = Store::open(":memory:")?;
+    db.setup("A", "en-IN", "INR", "UTC", 1, 2)?;
+    let w = db.workspace("A")?;
+    db.0.execute("INSERT INTO contacts(ws,name) VALUES(?,'Live')", [w.1])?;
+    for p in ["editor", "consultant"] {
+        w.preview(p)?;
+        assert_eq!(w.live_contacts()?, 1);
+    }
     Ok(())
 }
