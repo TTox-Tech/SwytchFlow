@@ -19,6 +19,8 @@ impl Store {
         let db = Connection::open(path)?;
         db.execute_batch("PRAGMA foreign_keys=ON;
  BEGIN IMMEDIATE;
+ CREATE TABLE IF NOT EXISTS layouts(ws INTEGER,brand TEXT,rev INTEGER,fields TEXT NOT NULL,PRIMARY KEY(ws,rev),FOREIGN KEY(ws,brand) REFERENCES brands(ws,name));
+ CREATE TABLE IF NOT EXISTS decisions(ws INTEGER REFERENCES workspaces,digest TEXT,plan TEXT NOT NULL,approved INTEGER NOT NULL,at INTEGER NOT NULL,PRIMARY KEY(ws,digest));
  CREATE TABLE IF NOT EXISTS workspaces(id INTEGER PRIMARY KEY,name TEXT UNIQUE NOT NULL,revision INTEGER NOT NULL DEFAULT 1);
  CREATE TABLE IF NOT EXISTS contacts(ws INTEGER NOT NULL REFERENCES workspaces,name TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS brands(ws INTEGER REFERENCES workspaces NOT NULL,name TEXT NOT NULL,email TEXT NOT NULL,address TEXT NOT NULL,alias TEXT NOT NULL,PRIMARY KEY(ws,name),UNIQUE(ws,alias));
@@ -275,3 +277,4 @@ fn same_label_separate_totals() -> Result<()> {
     assert_eq!(w.live_contacts()?, 2);
     Ok(())
 }
+mod desk;
