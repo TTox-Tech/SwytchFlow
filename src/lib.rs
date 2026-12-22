@@ -23,7 +23,17 @@ impl Store {
  CREATE TABLE IF NOT EXISTS contacts(ws INTEGER NOT NULL REFERENCES workspaces,name TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS brands(ws INTEGER REFERENCES workspaces NOT NULL,name TEXT NOT NULL,email TEXT NOT NULL,address TEXT NOT NULL,alias TEXT NOT NULL,PRIMARY KEY(ws,name),UNIQUE(ws,alias));
  CREATE TABLE IF NOT EXISTS selection(ws INTEGER PRIMARY KEY REFERENCES workspaces,name TEXT NOT NULL,FOREIGN KEY(ws,name) REFERENCES brands(ws,name));
- COMMIT;")?;
+ ")?;
+        if !db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM pragma_table_info('contacts') WHERE name='brand')",
+            [],
+            |r| r.get::<_, bool>(0),
+        )? {
+            db.execute_batch("ALTER TABLE contacts ADD COLUMN brand TEXT;")?;
+        }
+        db.execute_batch(
+            "CREATE INDEX IF NOT EXISTS scoped_contacts ON contacts(ws,brand); COMMIT;",
+        )?;
         Ok(Self(db))
     }
     pub fn workspace(&self, name: &str) -> Result<Workspace<'_>> {
@@ -176,7 +186,7 @@ impl Workspace<'_> {
     pub fn live_contacts(&self) -> Result<i64> {
         Ok(self
             .0
-            .query_row("SELECT count(*) FROM contacts WHERE ws=?", [self.1], |r| {
+            .query_row("SELECT count(*) FROM contacts WHERE ws=?1 AND brand IS (SELECT name FROM selection WHERE ws=?1)", [self.1], |r| {
                 r.get(0)
             })?)
     }
@@ -247,5 +257,21 @@ fn edit_conflict() -> Result<()> {
     w.edit(1, "hi-IN", "USD", "UTC", 540, 1440)?;
     assert!(w.edit(1, "en-IN", "INR", "UTC", 1, 2).is_err());
     assert_eq!(w.settings()?, "hi-IN USD UTC 09:00-24:00");
+    Ok(())
+}
+#[test]
+fn same_label_separate_totals() -> Result<()> {
+    let mut db = Store::open(":memory:")?;
+    db.setup("A", "en-IN", "INR", "UTC", 1, 2)?;
+    let w = db.workspace("A")?;
+    for b in ["East", "West"] {
+        w.add_brand(b, "demo@example.org", "Studio", b)?;
+    }
+    db.0.execute_batch("INSERT INTO contacts(ws,name,brand) VALUES(1,'Kim','East'),(1,'Kim','West'),(1,'Sam','West'),(1,'Legacy',NULL)")?;
+    assert_eq!(w.live_contacts()?, 1);
+    w.select("East", 1)?;
+    assert_eq!(w.live_contacts()?, 1);
+    w.select("West", 2)?;
+    assert_eq!(w.live_contacts()?, 2);
     Ok(())
 }
