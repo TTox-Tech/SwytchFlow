@@ -50,3 +50,52 @@ impl Workspace<'_> {
         )?)
     }
 }
+use rusqlite::params;
+impl Store {
+    pub fn setup(
+        &mut self,
+        name: &str,
+        locale: &str,
+        currency: &str,
+        zone: &str,
+        start: u16,
+        end: u16,
+    ) -> Result<()> {
+        require(
+            valid(name)
+                && matches!(locale, "en-IN" | "hi-IN" | "en-US")
+                && matches!(currency, "INR" | "USD")
+                && matches!(zone, "Asia/Kolkata" | "UTC" | "America/New_York")
+                && start < end
+                && end <= 1440,
+        )?;
+        let tx = self.0.transaction()?;
+        tx.execute_batch("CREATE TABLE IF NOT EXISTS preferences(ws INTEGER PRIMARY KEY REFERENCES workspaces,locale TEXT,currency TEXT,zone TEXT,start INTEGER,end INTEGER);")?;
+        tx.execute(
+            "INSERT INTO workspaces(name) VALUES(?) ON CONFLICT DO NOTHING",
+            [name],
+        )?;
+        tx.execute("INSERT INTO preferences SELECT id,?2,?3,?4,?5,?6 FROM workspaces WHERE name=?1 ON CONFLICT DO NOTHING",params![name,locale,currency,zone,start,end])?;
+        require(tx.query_row("SELECT EXISTS(SELECT 1 FROM preferences p JOIN workspaces w ON w.id=p.ws WHERE name=? AND locale=? AND currency=? AND zone=? AND start=? AND end=?)",params![name,locale,currency,zone,start,end],|r|r.get(0))?)?;
+        tx.commit()?;
+        Ok(())
+    }
+}
+impl Workspace<'_> {
+    pub fn settings(&self) -> Result<String> {
+        Ok(self.0.query_row("SELECT printf('%s %s %s %02d:%02d-%02d:%02d',locale,currency,zone,start/60,start%60,end/60,end%60) FROM preferences WHERE ws=?",[self.1],|r|r.get(0))?)
+    }
+}
+#[test]
+fn setup_replay() -> Result<()> {
+    let mut db = Store::open(":memory:")?;
+    for _ in 0..2 {
+        db.setup("A", "hi-IN", "INR", "Asia/Kolkata", 540, 1080)?;
+    }
+    assert!(
+        db.setup("A", "hi-IN", "USD", "Asia/Kolkata", 540, 1080)
+            .is_err()
+    );
+    assert!(db.setup("B", "hi-IN", "INR", "UTC", 600, 500).is_err());
+    Ok(())
+}
