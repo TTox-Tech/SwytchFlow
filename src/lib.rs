@@ -99,3 +99,75 @@ fn setup_replay() -> Result<()> {
     assert!(db.setup("B", "hi-IN", "INR", "UTC", 600, 500).is_err());
     Ok(())
 }
+impl Workspace<'_> {
+    pub fn add_brand(&self, name: &str, email: &str, address: &str, alias: &str) -> Result<()> {
+        require(
+            [name, email, address, alias].into_iter().all(valid)
+                && !email.contains(char::is_whitespace)
+                && email.split_once('@').is_some_and(|(a, b)| {
+                    !a.is_empty()
+                        && !b.contains('@')
+                        && b.contains('.')
+                        && !b.starts_with('.')
+                        && !b.ends_with('.')
+                }),
+        )?;
+        self.0.execute(
+            "INSERT INTO brands VALUES(?,?,?,?,?)",
+            params![self.1, name, email, address, alias],
+        )?;
+        Ok(())
+    }
+    pub fn select(&self, name: &str, revision: i64) -> Result<()> {
+        let tx = self.0.unchecked_transaction()?;
+        require(
+            tx.execute(
+                "UPDATE workspaces SET revision=revision+1 WHERE id=? AND revision=?",
+                params![self.1, revision],
+            )? == 1,
+        )?;
+        tx.execute(
+            "INSERT INTO selection VALUES(?,?) ON CONFLICT(ws) DO UPDATE SET name=excluded.name",
+            params![self.1, name],
+        )?;
+        tx.commit()?;
+        Ok(())
+    }
+    pub fn active(&self) -> Result<Option<String>> {
+        use rusqlite::OptionalExtension;
+        Ok(self
+            .0
+            .query_row("SELECT name FROM selection WHERE ws=?", [self.1], |r| {
+                r.get(0)
+            })
+            .optional()?)
+    }
+    pub fn review(&self) -> Result<Review<'_>> {
+        let rev = self.revision()?;
+        require(self.active()?.is_some())?;
+        Ok(Review(self.1, rev, self.0))
+    }
+}
+pub struct Review<'a>(i64, i64, &'a Connection);
+impl Review<'_> {
+    pub fn current(&self, w: &Workspace<'_>) -> Result<bool> {
+        Ok(std::ptr::eq(self.2, w.0) && self.0 == w.1 && self.1 == w.revision()?)
+    }
+}
+#[test]
+fn stale_brand() -> Result<()> {
+    let mut db = Store::open(":memory:")?;
+    db.setup("A", "en-IN", "INR", "UTC", 1, 2)?;
+    let w = db.workspace("A")?;
+    assert!(w.review().is_err());
+    for b in ["East", "West"] {
+        w.add_brand(b, "a@example.org", "Studio", b)?;
+    }
+    w.select("East", 1)?;
+    let review = w.review()?;
+    assert!(review.current(&w)?);
+    w.select("West", 2)?;
+    assert!(!review.current(&w)?);
+    assert!(w.select("East", 2).is_err());
+    Ok(())
+}
