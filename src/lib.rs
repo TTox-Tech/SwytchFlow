@@ -62,14 +62,7 @@ impl Store {
         start: u16,
         end: u16,
     ) -> Result<()> {
-        require(
-            valid(name)
-                && matches!(locale, "en-IN" | "hi-IN" | "en-US")
-                && matches!(currency, "INR" | "USD")
-                && matches!(zone, "Asia/Kolkata" | "UTC" | "America/New_York")
-                && start < end
-                && end <= 1440,
-        )?;
+        check_settings(name, locale, currency, zone, start, end)?;
         let tx = self.0.transaction()?;
         tx.execute_batch("CREATE TABLE IF NOT EXISTS preferences(ws INTEGER PRIMARY KEY REFERENCES workspaces,locale TEXT,currency TEXT,zone TEXT,start INTEGER,end INTEGER);")?;
         tx.execute(
@@ -198,5 +191,61 @@ fn preview_is_read_only() -> Result<()> {
         w.preview(p)?;
         assert_eq!(w.live_contacts()?, 1);
     }
+    Ok(())
+}
+
+fn check_settings(
+    name: &str,
+    locale: &str,
+    currency: &str,
+    zone: &str,
+    start: u16,
+    end: u16,
+) -> Result<()> {
+    require(
+        valid(name)
+            && matches!(locale, "en-IN" | "hi-IN" | "en-US")
+            && matches!(currency, "INR" | "USD")
+            && matches!(zone, "Asia/Kolkata" | "UTC" | "America/New_York")
+            && start < end
+            && end <= 1440,
+    )
+}
+impl Workspace<'_> {
+    pub fn edit(
+        &self,
+        revision: i64,
+        locale: &str,
+        currency: &str,
+        zone: &str,
+        start: u16,
+        end: u16,
+    ) -> Result<()> {
+        check_settings("edit", locale, currency, zone, start, end)?;
+        let tx = self.0.unchecked_transaction()?;
+        require(
+            tx.execute(
+                "UPDATE workspaces SET revision=revision+1 WHERE id=? AND revision=?",
+                params![self.1, revision],
+            )? == 1,
+        )?;
+        require(
+            tx.execute(
+                "UPDATE preferences SET locale=?,currency=?,zone=?,start=?,end=? WHERE ws=?",
+                params![locale, currency, zone, start, end, self.1],
+            )? == 1,
+        )?;
+        tx.commit()?;
+        Ok(())
+    }
+}
+#[test]
+fn edit_conflict() -> Result<()> {
+    let mut db = Store::open(":memory:")?;
+    db.setup("A", "en-IN", "INR", "UTC", 1, 2)?;
+    let w = db.workspace("A")?;
+    w.edit(1, "hi-IN", "USD", "UTC", 540, 1440)?;
+    assert!(w.edit(1, "en-IN", "INR", "UTC", 1, 2).is_err());
+    assert_eq!(w.settings()?, "hi-IN USD UTC 09:00-24:00");
     Ok(())
 }

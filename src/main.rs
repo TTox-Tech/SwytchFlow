@@ -11,6 +11,10 @@ fn main() -> Result<()> {
         ("setup", [locale, currency, zone, start, end]) => {
             db.setup(name, locale, currency, zone, start.parse()?, end.parse()?)?
         }
+        ("edit", [rev, l, c, z, s, e]) => {
+            db.workspace(name)?
+                .edit(rev.parse()?, l, c, z, s.parse()?, e.parse()?)?
+        }
         ("brand", [brand, email, address, alias]) => db
             .workspace(name)?
             .add_brand(brand, email, address, alias)?,
