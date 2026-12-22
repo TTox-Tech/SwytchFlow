@@ -38,3 +38,40 @@ fn restart() {
     std::fs::remove_file(dir.join("local.db")).unwrap();
     std::fs::remove_dir(dir).unwrap();
 }
+
+#[test]
+fn reopen_last_workspace_and_review() -> swytchflow::Result<()> {
+    use swytchflow::Store;
+    let dir = std::env::temp_dir().join(format!(
+        "flow-review-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)?
+            .as_nanos()
+    ));
+    std::fs::create_dir(&dir)?;
+    let file = dir.join("demo.db");
+    {
+        let mut db = Store::open(&file)?;
+        for name in ["A", "Z"] {
+            db.setup(name, "hi-IN", "INR", "UTC", 60, 120)?;
+        }
+        let w = db.workspace("Z")?;
+        w.add_brand("Film", "film@example.org", "Demo", "Desk")?;
+        w.select("Film", 1)?;
+        let snapshot =
+            db.desktop(r#"{"workspace":"Z","op":"layout","fields":["Name","Phone"],"rev":2}"#)?;
+        db.desktop(&serde_json::json!({"workspace":"Z","op":"decide","approve":true,"digest":snapshot["digest"]}).to_string())?;
+    }
+    {
+        let mut db = Store::open(&file)?;
+        assert_eq!(db.desktop(r#"{"op":"list"}"#)?["names"][0], "Z");
+        let state = db.desktop(r#"{"workspace":"Z","op":"open"}"#)?;
+        assert_eq!(state["decision"], true);
+        assert_eq!(state["plan"]["fields"][1], "Phone");
+        assert!(db.desktop(r#"{"workspace":"A","op":"open"}"#)?["decision"].is_null());
+    }
+    std::fs::remove_file(file)?;
+    std::fs::remove_dir(dir)?;
+    Ok(())
+}

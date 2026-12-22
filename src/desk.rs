@@ -67,7 +67,7 @@ impl Store {
         if matches!(action, Action::List) {
             let mut q = self
                 .0
-                .prepare("SELECT name FROM workspaces ORDER BY name")?;
+                .prepare("SELECT name FROM workspaces ORDER BY id IS (SELECT ws FROM desktop_session WHERE slot=1) DESC,name")?;
             let names = q
                 .query_map([], |r| r.get::<_, String>(0))?
                 .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -114,6 +114,7 @@ impl Store {
             Action::Decide { digest, approve } => w.decide(&digest, approve)?,
         }
         let tx = self.0.unchecked_transaction()?;
+        tx.execute("INSERT INTO desktop_session VALUES(1,?) ON CONFLICT(slot) DO UPDATE SET ws=excluded.ws WHERE ws!=excluded.ws",[w.1])?;
         let mut state = w.snapshot(name)?;
         state["sample"] = json!(sample);
         tx.commit()?;
