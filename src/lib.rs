@@ -107,6 +107,14 @@ fn setup_replay() -> Result<()> {
 }
 impl Workspace<'_> {
     pub fn add_brand(&self, name: &str, email: &str, address: &str, alias: &str) -> Result<()> {
+        Self::validate_brand(name, email, address, alias)?;
+        self.0.execute(
+            "INSERT INTO brands VALUES(?,?,?,?,?)",
+            params![self.1, name, email, address, alias],
+        )?;
+        Ok(())
+    }
+    fn validate_brand(name: &str, email: &str, address: &str, alias: &str) -> Result<()> {
         require(
             [name, email, address, alias].into_iter().all(valid)
                 && !email.contains(char::is_whitespace)
@@ -117,11 +125,32 @@ impl Workspace<'_> {
                         && !b.starts_with('.')
                         && !b.ends_with('.')
                 }),
+        )
+    }
+    fn update_brand(
+        &self,
+        rev: i64,
+        brand: &str,
+        email: &str,
+        address: &str,
+        alias: &str,
+    ) -> Result<()> {
+        Self::validate_brand(brand, email, address, alias)?;
+        let tx = self.0.unchecked_transaction()?;
+        require(self.active()?.as_deref() == Some(brand))?;
+        require(
+            tx.execute(
+                "UPDATE workspaces SET revision=revision+1 WHERE id=? AND revision=?",
+                params![self.1, rev],
+            )? == 1,
         )?;
-        self.0.execute(
-            "INSERT INTO brands VALUES(?,?,?,?,?)",
-            params![self.1, name, email, address, alias],
+        require(
+            tx.execute(
+                "UPDATE brands SET email=?,address=?,alias=? WHERE ws=? AND name=?",
+                params![email, address, alias, self.1, brand],
+            )? == 1,
         )?;
+        tx.commit()?;
         Ok(())
     }
     pub fn select(&self, name: &str, revision: i64) -> Result<()> {

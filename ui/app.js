@@ -125,7 +125,10 @@ function show(dest) {
     for(const brand of state.brands) {
       const row=box(view,'panel row space');
       node(row,'h2',brand);
-      if(brand===identity?.brand) node(row,'span','Active','tag');
+      if(brand===identity?.brand) {
+        node(row,'span','Active','tag');
+        button(row,'Edit identity',()=>show('Edit identity'));
+      }
       else button(row,'Select '+brand,()=>send('select',{brand,rev:state.rev},'Contact layout'));
     }
     const form=node(view,'form',null,'panel');
@@ -137,6 +140,17 @@ function show(dest) {
     field(grid,'Account alias','alias');
     button(form,'Add brand',null,true);
     submit(form,data=>send('brand',data));
+  } else if(page==='Edit identity') {
+    node(view,'p','Saving changes to '+identity.brand+' requires a new review.');
+    const form=node(view,'form',null,'panel');
+    const grid=box(form,'grid');
+    field(grid,'Business email','email',null,identity.email).type='email';
+    field(grid,'Branch address','address',null,identity.address);
+    field(grid,'Account alias','alias',null,identity.alias);
+    const row=box(form,'row');
+    button(row,'Save identity',null,true);
+    button(row,'Cancel',()=>show('Brands'));
+    submit(form,data=>send('identity',{...data,brand:identity.brand,rev:state.rev},'Contact layout'));
   } else if(page==='Contact layout') {
     if(!identity) {
       node(view,'p','Select a brand before reviewing a layout.');

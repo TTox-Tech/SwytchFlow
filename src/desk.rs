@@ -29,6 +29,13 @@ enum Action {
         address: String,
         alias: String,
     },
+    Identity {
+        rev: i64,
+        brand: String,
+        email: String,
+        address: String,
+        alias: String,
+    },
     Select {
         brand: String,
         rev: i64,
@@ -94,6 +101,13 @@ impl Store {
                 address,
                 alias,
             } => w.add_brand(&brand, &email, &address, &alias)?,
+            Action::Identity {
+                rev,
+                brand,
+                email,
+                address,
+                alias,
+            } => w.update_brand(rev, &brand, &email, &address, &alias)?,
             Action::Select { brand, rev } => w.select(&brand, rev)?,
             Action::Sample { profession } => sample = Some(w.preview(&profession)?),
             Action::Layout { fields, rev } => w.layout(fields, rev)?,
@@ -229,5 +243,20 @@ fn expired_review_requires_new_version() -> Result<()> {
     assert_eq!(w.snapshot("A")?["expired"], true);
     w.layout(vec!["Name".into()], 2)?;
     assert_eq!(w.snapshot("A")?["expired"], false);
+    Ok(())
+}
+#[test]
+fn identity_change_invalidates_review() -> Result<()> {
+    let mut db = Store::open(":memory:")?;
+    db.setup("Studio", "en-IN", "INR", "UTC", 10, 20)?;
+    let w = db.workspace("Studio")?;
+    w.add_brand("A", "a@example.org", "Town", "East")?;
+    w.select("A", 1)?;
+    let old = Workspace::digest(&w.plan()?);
+    w.decide(&old, true)?;
+    assert!(w.update_brand(2, "A", "bad", "City", "West").is_err());
+    w.update_brand(2, "A", "new@example.org", "City", "West")?;
+    assert!(w.decide(&old, true).is_err());
+    assert_eq!(w.plan()?["identity"]["alias"], "West");
     Ok(())
 }
