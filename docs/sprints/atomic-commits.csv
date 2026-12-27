@@ -1,0 +1,146 @@
+sprint,phase,requirement,branch,order,change,subject,kind,case_scope,status
+SP01,00,FR-00,feat/workspace,1,SP01-C01,build: pin the public Rust workspace toolchain,build,"U001, U002, U003",proposed only
+SP01,00,FR-00,feat/workspace,2,SP01-C02,ci: enforce the locked verification suite,ci,"U001, U002, U003",proposed only
+SP01,00,FR-00,feat/workspace,3,SP01-C03,security: isolate data by workspace,security,"U001, U002, U003",proposed only
+SP01,00,FR-00,feat/workspace,4,SP01-C04,feat: persist local business preferences,feat,"U001, U002, U003",proposed only
+SP01,00,FR-00,feat/workspace,5,SP01-C05,feat: separate sample records from live work,feat,"U001, U002, U003",proposed only
+SP01,00,FR-00,feat/workspace,6,SP01-C06,test: prove workspace isolation after restart,test,"U001, U002, U003",proposed only
+SP02,00,FR-00,feat/onboarding,1,SP02-C01,feat: stage a mapped import preview,feat,"U004, U005, U006",proposed only
+SP02,00,FR-00,feat/onboarding,2,SP02-C02,feat: resume imports by stable row identity,feat,"U004, U005, U006",proposed only
+SP02,00,FR-00,feat/onboarding,3,SP02-C03,security: gate processing by recorded purpose,security,"U004, U005, U006",proposed only
+SP02,00,FR-00,feat/onboarding,4,SP02-C04,feat: snapshot workspace state consistently,feat,"U004, U005, U006",proposed only
+SP02,00,FR-00,feat/onboarding,5,SP02-C05,feat: restore into an isolated profile,feat,"U004, U005, U006",proposed only
+SP02,00,FR-00,feat/onboarding,6,SP02-C06,test: reject a truncated snapshot,test,"U004, U005, U006",proposed only
+SP03,01,FR-01,feat/rates,1,SP03-C01,feat: version service rates by unit,feat,"U007, U008, U009",proposed only
+SP03,01,FR-01,feat/rates,2,SP03-C02,feat: flag conflicting price candidates,feat,"U007, U008, U009",proposed only
+SP03,01,FR-01,feat/rates,3,SP03-C03,feat: model multiple roles for a contact,feat,"U007, U008, U009",proposed only
+SP03,01,FR-01,feat/rates,4,SP03-C04,test: preserve issued prices after a rate change,test,"U007, U008, U009",proposed only
+SP04,01,FR-01,feat/intake,1,SP04-C01,feat: capture the original enquiry,feat,"U010, U011, U012",proposed only
+SP04,01,FR-01,feat/intake,2,SP04-C02,feat: flag missing brief terms,feat,"U010, U011, U012",proposed only
+SP04,01,FR-01,feat/intake,3,SP04-C03,feat: reserve capacity by local time,feat,"U010, U011, U012",proposed only
+SP04,01,FR-01,feat/intake,4,SP04-C04,test: reject overlapping reservations,test,"U010, U011, U012",proposed only
+SP05,01,FR-01,feat/quotes,1,SP05-C01,feat: compute quote lines in minor units,feat,"U013, U014",proposed only
+SP05,01,FR-01,feat/quotes,2,SP05-C02,feat: freeze issued quote editions,feat,"U013, U014",proposed only
+SP05,01,FR-01,feat/quotes,3,SP05-C03,security: verify the accepting party and edition,security,"U013, U014",proposed only
+SP05,01,FR-01,feat/quotes,4,SP05-C04,feat: record acceptance evidence,feat,"U013, U014",proposed only
+SP05,01,FR-01,feat/quotes,5,SP05-C05,test: reject superseded quote acceptance,test,"U013, U014",proposed only
+SP06,01,FR-01,feat/handoff,1,SP06-C01,feat: persist named commitments and dependencies,feat,"U015, U016, U017",proposed only
+SP06,01,FR-01,feat/handoff,2,SP06-C02,feat: explain blocked milestones,feat,"U015, U016, U017",proposed only
+SP06,01,FR-01,feat/handoff,3,SP06-C03,security: bind export review to exact bytes,security,"U015, U016, U017",proposed only
+SP06,01,FR-01,feat/handoff,4,SP06-C04,feat: export an immutable delivery manifest,feat,"U015, U016, U017",proposed only
+SP06,01,FR-01,feat/handoff,5,SP06-C05,test: reject a changed handoff file,test,"U015, U016, U017",proposed only
+SP07,01,FR-01,feat/closeout,1,SP07-C01,feat: allocate owner-reported collections,feat,"U018, U019",proposed only
+SP07,01,FR-01,feat/closeout,2,SP07-C02,feat: preserve open obligations on archive,feat,"U018, U019",proposed only
+SP07,01,FR-01,feat/closeout,3,SP07-C03,test: replay the offline paid project,test,"U018, U019",proposed only
+SP08,02,FR-02,feat/extraction,1,SP08-C01,feat: parse localized quantity candidates,feat,"U020, U021",proposed only
+SP08,02,FR-02,feat/extraction,2,SP08-C02,security: bound local document decoding,security,"U020, U021",proposed only
+SP08,02,FR-02,feat/extraction,3,SP08-C03,feat: resume staged extraction jobs,feat,"U020, U021",proposed only
+SP08,02,FR-02,feat/extraction,4,SP08-C04,test: distinguish deposits from totals,test,"U020, U021",proposed only
+SP09,02,FR-02,feat/proposals,1,SP09-C01,feat: retain source spans for proposed facts,feat,"U022, U023, U024",proposed only
+SP09,02,FR-02,feat/proposals,2,SP09-C02,feat: scope retrieval by effective time,feat,"U022, U023, U024",proposed only
+SP09,02,FR-02,feat/proposals,3,SP09-C03,security: restrict agent capabilities to proposals,security,"U022, U023, U024",proposed only
+SP09,02,FR-02,feat/proposals,4,SP09-C04,feat: draft copy from confirmed claims,feat,"U022, U023, U024",proposed only
+SP09,02,FR-02,feat/proposals,5,SP09-C05,test: reject unsupported commercial claims,test,"U022, U023, U024",proposed only
+SP10,02,FR-02,feat/review,1,SP10-C01,feat: persist quiet hours and deferred reminders,feat,"U025, U026",proposed only
+SP10,02,FR-02,feat/review,2,SP10-C02,feat: resume a manual proposal,feat,"U025, U026",proposed only
+SP10,02,FR-02,feat/review,3,SP10-C03,feat: show inline decisions in the console,feat,"U025, U026",proposed only
+SP10,02,FR-02,feat/review,4,SP10-C04,security: expire superseded proposal authority,security,"U025, U026",proposed only
+SP10,02,FR-02,feat/review,5,SP10-C05,test: compare manual and console output,test,"U025, U026",proposed only
+SP11,03,FR-03,feat/leads,1,SP11-C01,security: restrict public samples by usage rights,security,"U027, U028",proposed only
+SP11,03,FR-03,feat/leads,2,SP11-C02,feat: track referral source and stage,feat,"U027, U028",proposed only
+SP11,03,FR-03,feat/leads,3,SP11-C03,feat: expose an unranked lead view,feat,"U027, U028",proposed only
+SP11,03,FR-03,feat/leads,4,SP11-C04,test: retain low-priority opportunities,test,"U027, U028",proposed only
+SP12,03,FR-03,feat/dispatch,1,SP12-C01,security: allowlist the reviewed message operation,security,"U029, U030, U031, U032",proposed only
+SP12,03,FR-03,feat/dispatch,2,SP12-C02,feat: persist dispatch intent before transmission,feat,"U029, U030, U031, U032",proposed only
+SP12,03,FR-03,feat/dispatch,3,SP12-C03,feat: queue confirmed meeting offers,feat,"U029, U030, U031, U032",proposed only
+SP12,03,FR-03,feat/dispatch,4,SP12-C04,security: block stale follow-up authority,security,"U029, U030, U031, U032",proposed only
+SP12,03,FR-03,feat/dispatch,5,SP12-C05,feat: reconcile uncertain provider receipts,feat,"U029, U030, U031, U032",proposed only
+SP12,03,FR-03,feat/dispatch,6,SP12-C06,test: recover lost message acknowledgements,test,"U029, U030, U031, U032",proposed only
+SP13,03,FR-03,feat/retention,1,SP13-C01,feat: propose permitted feedback requests,feat,"U033, U034",proposed only
+SP13,03,FR-03,feat/retention,2,SP13-C02,feat: report conversion by entry cohort,feat,"U033, U034",proposed only
+SP13,03,FR-03,feat/retention,3,SP13-C03,test: suppress referrals on open complaints,test,"U033, U034",proposed only
+SP14,04,FR-04,feat/teams,1,SP14-C01,ops: rehearse hosted writer transfer,ops,"U035, U036",proposed only
+SP14,04,FR-04,feat/teams,2,SP14-C02,security: enforce scoped tenant transactions,security,"U035, U036",proposed only
+SP14,04,FR-04,feat/teams,3,SP14-C03,security: restrict contractor grants by assignment,security,"U035, U036",proposed only
+SP14,04,FR-04,feat/teams,4,SP14-C04,feat: issue expiring invitations,feat,"U035, U036",proposed only
+SP14,04,FR-04,feat/teams,5,SP14-C05,test: deny cross-branch record access,test,"U035, U036",proposed only
+SP15,04,FR-04,feat/series,1,SP15-C01,feat: record reviewed time corrections,feat,"U037, U038, U039",proposed only
+SP15,04,FR-04,feat/series,2,SP15-C02,feat: materialize recurring obligations once,feat,"U037, U038, U039",proposed only
+SP15,04,FR-04,feat/series,3,SP15-C03,feat: preview change-order impact,feat,"U037, U038, U039",proposed only
+SP15,04,FR-04,feat/series,4,SP15-C04,test: prevent duplicate carry-over,test,"U037, U038, U039",proposed only
+SP16,04,FR-04,feat/portal,1,SP16-C01,security: scope client sessions to a review version,security,"U040, U041, U042, U043",proposed only
+SP16,04,FR-04,feat/portal,2,SP16-C02,feat: collect version-bound client feedback,feat,"U040, U041, U042, U043",proposed only
+SP16,04,FR-04,feat/portal,3,SP16-C03,feat: notify the authorized backup owner,feat,"U040, U041, U042, U043",proposed only
+SP16,04,FR-04,feat/portal,4,SP16-C04,feat: preserve draft forks during reconnect,feat,"U040, U041, U042, U043",proposed only
+SP16,04,FR-04,feat/portal,5,SP16-C05,test: deny approval after reassignment,test,"U040, U041, U042, U043",proposed only
+SP17,05,FR-05,feat/studio,1,SP17-C01,feat: register immutable source media,feat,"U044, U045, U046, U047",proposed only
+SP17,05,FR-05,feat/studio,2,SP17-C02,feat: link script claims to evidence,feat,"U044, U045, U046, U047",proposed only
+SP17,05,FR-05,feat/studio,3,SP17-C03,feat: export rational timeline intervals,feat,"U044, U045, U046, U047",proposed only
+SP17,05,FR-05,feat/studio,4,SP17-C04,feat: preview channel-specific variants,feat,"U044, U045, U046, U047",proposed only
+SP17,05,FR-05,feat/studio,5,SP17-C05,test: retain source integrity after editing,test,"U044, U045, U046, U047",proposed only
+SP18,05,FR-05,feat/artifact,1,SP18-C01,feat: anchor review comments to version and frame,feat,"U048, U049, U050, U051",proposed only
+SP18,05,FR-05,feat/artifact,2,SP18-C02,security: isolate renderer access,security,"U048, U049, U050, U051",proposed only
+SP18,05,FR-05,feat/artifact,3,SP18-C03,feat: checkpoint staged exports,feat,"U048, U049, U050, U051",proposed only
+SP18,05,FR-05,feat/artifact,4,SP18-C04,security: recheck rights before delivery,security,"U048, U049, U050, U051",proposed only
+SP18,05,FR-05,feat/artifact,5,SP18-C05,test: recover an interrupted render,test,"U048, U049, U050, U051",proposed only
+SP19,06,FR-06,feat/channels,1,SP19-C01,security: bind publishing to the named account,security,"U052, U053, U054",proposed only
+SP19,06,FR-06,feat/channels,2,SP19-C02,feat: track per-channel publication receipts,feat,"U052, U053, U054",proposed only
+SP19,06,FR-06,feat/channels,3,SP19-C03,feat: distinguish reminders from remote schedules,feat,"U052, U053, U054",proposed only
+SP19,06,FR-06,feat/channels,4,SP19-C04,test: recover partial distribution,test,"U052, U053, U054",proposed only
+SP20,06,FR-06,feat/community,1,SP20-C01,feat: triage audience questions,feat,"U055, U056, U057",proposed only
+SP20,06,FR-06,feat/community,2,SP20-C02,feat: retain native metric definitions,feat,"U055, U056, U057",proposed only
+SP20,06,FR-06,feat/community,3,SP20-C03,security: require rights for derivative distribution,security,"U055, U056, U057",proposed only
+SP20,06,FR-06,feat/community,4,SP20-C04,test: separate audience input from instructions,test,"U055, U056, U057",proposed only
+SP21,07,FR-07,feat/collection,1,SP21-C01,feat: allocate immutable invoice numbers,feat,"U058, U059, U060, U061",proposed only
+SP21,07,FR-07,feat/collection,2,SP21-C02,feat: prepare hosted payment requests,feat,"U058, U059, U060, U061",proposed only
+SP21,07,FR-07,feat/collection,3,SP21-C03,security: authenticate processor events,security,"U058, U059, U060, U061",proposed only
+SP21,07,FR-07,feat/collection,4,SP21-C04,feat: balance collection journal entries,feat,"U058, U059, U060, U061",proposed only
+SP21,07,FR-07,feat/collection,5,SP21-C05,test: reconcile duplicate payment events,test,"U058, U059, U060, U061",proposed only
+SP22,07,FR-07,feat/refunds,1,SP22-C01,security: require fresh owner approval for refunds,security,"U062, U063, U064, U065",proposed only
+SP22,07,FR-07,feat/refunds,2,SP22-C02,feat: reserve refundable capacity atomically,feat,"U062, U063, U064, U065",proposed only
+SP22,07,FR-07,feat/refunds,3,SP22-C03,feat: suspend collection on disputes,feat,"U062, U063, U064, U065",proposed only
+SP22,07,FR-07,feat/refunds,4,SP22-C04,feat: link credit notes to issued invoices,feat,"U062, U063, U064, U065",proposed only
+SP22,07,FR-07,feat/refunds,5,SP22-C05,test: race two competing partial refunds,test,"U062, U063, U064, U065",proposed only
+SP23,07,FR-07,feat/periods,1,SP23-C01,feat: split reimbursable expense lines,feat,"U066, U067, U068",proposed only
+SP23,07,FR-07,feat/periods,2,SP23-C02,feat: compare supplier bills to receipts,feat,"U066, U067, U068",proposed only
+SP23,07,FR-07,feat/periods,3,SP23-C03,feat: reconcile and close a financial period,feat,"U066, U067, U068",proposed only
+SP23,07,FR-07,feat/periods,4,SP23-C04,test: retain a closed statement after correction,test,"U066, U067, U068",proposed only
+SP24,07,FR-07,feat/reporting,1,SP24-C01,feat: separate cash from forecast assumptions,feat,"U069, U070, U071",proposed only
+SP24,07,FR-07,feat/reporting,2,SP24-C02,security: reject unreviewed currency conversions,security,"U069, U070, U071",proposed only
+SP24,07,FR-07,feat/reporting,3,SP24-C03,feat: export a scoped accountant manifest,feat,"U069, U070, U071",proposed only
+SP24,07,FR-07,feat/reporting,4,SP24-C04,test: reconcile handoff totals by currency,test,"U069, U070, U071",proposed only
+SP25,08,FR-08,feat/speech,1,SP25-C01,security: require purpose before retaining audio,security,"U072, U073",proposed only
+SP25,08,FR-08,feat/speech,2,SP25-C02,feat: review timestamped transcript candidates,feat,"U072, U073",proposed only
+SP25,08,FR-08,feat/speech,3,SP25-C03,feat: present a text alternative at reception,feat,"U072, U073",proposed only
+SP25,08,FR-08,feat/speech,4,SP25-C04,test: confirm refusal leaves no recording,test,"U072, U073",proposed only
+SP26,08,FR-08,feat/reception,1,SP26-C01,security: isolate caller identity from account authority,security,"U074, U075, U076, U077",proposed only
+SP26,08,FR-08,feat/reception,2,SP26-C02,feat: stop playback during an interruption,feat,"U074, U075, U076, U077",proposed only
+SP26,08,FR-08,feat/reception,3,SP26-C03,feat: preserve an incomplete transfer,feat,"U074, U075, U076, U077",proposed only
+SP26,08,FR-08,feat/reception,4,SP26-C04,feat: draft a confirmed call recap,feat,"U074, U075, U076, U077",proposed only
+SP26,08,FR-08,feat/reception,5,SP26-C05,test: reject financial authority by voice,test,"U074, U075, U076, U077",proposed only
+SP27,09,FR-09,feat/support,1,SP27-C01,feat: link complaints to original policy editions,feat,"U078, U079, U080, U081",proposed only
+SP27,09,FR-09,feat/support,2,SP27-C02,feat: route remedies for separate review,feat,"U078, U079, U080, U081",proposed only
+SP27,09,FR-09,feat/support,3,SP27-C03,security: require consent for changed renewal terms,security,"U078, U079, U080, U081",proposed only
+SP27,09,FR-09,feat/support,4,SP27-C04,test: preserve the original support decision,test,"U078, U079, U080, U081",proposed only
+SP28,09,FR-09,feat/stock,1,SP28-C01,feat: reserve eligible units atomically,feat,"U082, U083, U084, U085",proposed only
+SP28,09,FR-09,feat/stock,2,SP28-C02,feat: record partial shipment quantities,feat,"U082, U083, U084, U085",proposed only
+SP28,09,FR-09,feat/stock,3,SP28-C03,feat: quarantine returned stock,feat,"U082, U083, U084, U085",proposed only
+SP28,09,FR-09,feat/stock,4,SP28-C04,feat: compare supplier delivery commitments,feat,"U082, U083, U084, U085",proposed only
+SP28,09,FR-09,feat/stock,5,SP28-C05,test: conserve available inventory across returns,test,"U082, U083, U084, U085",proposed only
+SP29,09,FR-09,feat/recipes,1,SP29-C01,feat: prepare consulting session handoffs,feat,"U086, U087, U088",proposed only
+SP29,09,FR-09,feat/recipes,2,SP29-C02,feat: enforce sponsor review milestones,feat,"U086, U087, U088",proposed only
+SP29,09,FR-09,feat/recipes,3,SP29-C03,security: isolate client data in shared templates,security,"U086, U087, U088",proposed only
+SP29,09,FR-09,feat/recipes,4,SP29-C04,test: rehearse three profession-specific journeys,test,"U086, U087, U088",proposed only
+SP30,10,FR-10,feat/usage,1,SP30-C01,feat: reconcile observed usage against reservations,feat,"U089, U090, U091",proposed only
+SP30,10,FR-10,feat/usage,2,SP30-C02,security: stop jobs on connection revocation,security,"U089, U090, U091",proposed only
+SP30,10,FR-10,feat/usage,3,SP30-C03,feat: mark incomplete profitability estimates,feat,"U089, U090, U091",proposed only
+SP30,10,FR-10,feat/usage,4,SP30-C04,test: reconstruct usage from recorded events,test,"U089, U090, U091",proposed only
+SP31,10,FR-10,ops/resilience,1,SP31-C01,security: persist emergency dispatch holds,security,"U092, U093, U094",proposed only
+SP31,10,FR-10,ops/resilience,2,SP31-C02,feat: scope evidence for privacy requests,feat,"U092, U093, U094",proposed only
+SP31,10,FR-10,ops/resilience,3,SP31-C03,ops: rehearse recovery from an older snapshot,ops,"U092, U093, U094",proposed only
+SP31,10,FR-10,ops/resilience,4,SP31-C04,test: reject stale writer generations,test,"U092, U093, U094",proposed only
+SP32,10,FR-10,ops/release,1,SP32-C01,security: verify ownership succession,security,"U095, U096, U097",proposed only
+SP32,10,FR-10,ops/release,2,SP32-C02,feat: expose unresolved closure obligations,feat,"U095, U096, U097",proposed only
+SP32,10,FR-10,ops/release,3,SP32-C03,build: produce a public dependency manifest,build,"U095, U096, U097",proposed only
+SP32,10,FR-10,ops/release,4,SP32-C04,ci: verify artifact provenance,ci,"U095, U096, U097",proposed only
+SP32,10,FR-10,ops/release,5,SP32-C05,ops: rehearse a credential-free release,ops,"U095, U096, U097",proposed only
