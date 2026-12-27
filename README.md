@@ -1,5 +1,7 @@
 # SwytchFlow
 
+[Start here](docs/START.md) · [Current state](docs/STATE.md) · [Build order](docs/PLAN.md) · [Pilot walkthrough](docs/PILOT.md) · [Contributing](CONTRIBUTING.md)
+
 Offline Rust CLI pilot. Synthetic data only. Use a private directory outside the checkout and a dedicated SQLite file. One trusted OS user owns the entire file. Data is plaintext and arguments may appear in shell history. No remote services or credentials.
 
 Build with Rust 1.100.1 and run bash verify.sh. Invoke the binary with a database path and workspace name followed by one operation.
