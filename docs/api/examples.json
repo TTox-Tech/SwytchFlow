@@ -1,0 +1,1609 @@
+{
+  "scope": "Synthetic schema-shape fixtures only. Independent examples, no provider outcomes.",
+  "operations": [
+    {
+      "operation": "setupWorkspace",
+      "status": 201,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "state": "state01",
+        "correlationId": "correlationId01"
+      },
+      "request": {
+        "name": "name01",
+        "currency": "INR",
+        "locale": "locale01",
+        "zone": "zone01",
+        "mode": "local"
+      }
+    },
+    {
+      "operation": "stageImport",
+      "status": 202,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "stage": "stage01",
+        "state": "queued",
+        "completed": 1
+      },
+      "request": {
+        "file": "file01",
+        "mapping": "mapping01",
+        "source": "source01"
+      }
+    },
+    {
+      "operation": "commitImport",
+      "status": 202,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "stage": "stage01",
+        "state": "queued",
+        "completed": 1
+      },
+      "request": {
+        "preview": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "acceptedRows": [
+          "acceptedRows01"
+        ]
+      }
+    },
+    {
+      "operation": "recordConsent",
+      "status": 201,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "state": "state01",
+        "correlationId": "correlationId01"
+      },
+      "request": {
+        "party": "party01",
+        "channel": "channel01",
+        "purpose": "purpose01",
+        "evidence": "evidence01",
+        "expires": "2027-04-02T17:00:00Z"
+      }
+    },
+    {
+      "operation": "withdrawConsent",
+      "status": 201,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "state": "state01",
+        "correlationId": "correlationId01"
+      },
+      "request": {
+        "evidence": "evidence01"
+      }
+    },
+    {
+      "operation": "createBackup",
+      "status": 202,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "stage": "stage01",
+        "state": "queued",
+        "completed": 1
+      },
+      "request": {
+        "destination": "destination01"
+      }
+    },
+    {
+      "operation": "inspectRestore",
+      "status": 202,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "stage": "stage01",
+        "state": "queued",
+        "completed": 1
+      },
+      "request": {
+        "archive": "archive01"
+      }
+    },
+    {
+      "operation": "createRate",
+      "status": 201,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "state": "state01",
+        "correlationId": "correlationId01"
+      },
+      "request": {
+        "label": "label01",
+        "unit": "unit01",
+        "amount": {
+          "currency": "INR",
+          "minor": "600000"
+        },
+        "evidence": "evidence01"
+      }
+    },
+    {
+      "operation": "createParty",
+      "status": 201,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "state": "state01",
+        "correlationId": "correlationId01"
+      },
+      "request": {
+        "name": "name01",
+        "kind": "person",
+        "contactRefs": [
+          "contactRefs01"
+        ]
+      }
+    },
+    {
+      "operation": "createOpportunity",
+      "status": 201,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "state": "state01",
+        "correlationId": "correlationId01"
+      },
+      "request": {
+        "party": "party01",
+        "source": "source01",
+        "owner": "owner01"
+      }
+    },
+    {
+      "operation": "createProject",
+      "status": 201,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "state": "state01",
+        "correlationId": "correlationId01"
+      },
+      "request": {
+        "name": "name01",
+        "brief": "brief01",
+        "zone": "zone01"
+      }
+    },
+    {
+      "operation": "getProject",
+      "status": 200,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "name": "name01",
+        "state": "state01"
+      }
+    },
+    {
+      "operation": "holdSlot",
+      "status": 201,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "state": "state01",
+        "correlationId": "correlationId01"
+      },
+      "request": {
+        "resource": "resource01",
+        "start": "2027-04-02T09:00:00Z",
+        "end": "2027-04-02T17:00:00Z",
+        "zone": "zone01"
+      }
+    },
+    {
+      "operation": "draftQuote",
+      "status": 201,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "state": "state01",
+        "correlationId": "correlationId01"
+      },
+      "request": {
+        "party": "party01",
+        "lines": [
+          {
+            "label": "label01",
+            "quantity": 1,
+            "unitPrice": {
+              "currency": "INR",
+              "minor": "600000"
+            }
+          }
+        ],
+        "deposit": {
+          "currency": "INR",
+          "minor": "600000"
+        },
+        "expires": "2027-04-02T17:00:00Z"
+      }
+    },
+    {
+      "operation": "recordAcceptance",
+      "status": 201,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "state": "state01",
+        "correlationId": "correlationId01"
+      },
+      "request": {
+        "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "party": "party01",
+        "evidence": "evidence01"
+      }
+    },
+    {
+      "operation": "createPromise",
+      "status": 201,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "state": "state01",
+        "correlationId": "correlationId01"
+      },
+      "request": {
+        "owner": "owner01",
+        "due": "2027-04-02T09:00:00Z",
+        "evidence": "evidence01"
+      }
+    },
+    {
+      "operation": "exportManifest",
+      "status": 202,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "stage": "stage01",
+        "state": "queued",
+        "completed": 1
+      },
+      "request": {
+        "scope": [
+          "scope01"
+        ],
+        "purpose": "purpose01",
+        "destination": "destination01"
+      }
+    },
+    {
+      "operation": "recordCollection",
+      "status": 201,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "state": "state01",
+        "correlationId": "correlationId01"
+      },
+      "request": {
+        "amount": {
+          "currency": "INR",
+          "minor": "600000"
+        },
+        "evidence": "evidence01",
+        "reference": "reference01",
+        "agreement": "agreement01"
+      }
+    },
+    {
+      "operation": "closeProject",
+      "status": 201,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "state": "state01",
+        "correlationId": "correlationId01"
+      },
+      "request": {
+        "reason": "reason01"
+      }
+    },
+    {
+      "operation": "extractFacts",
+      "status": 202,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "stage": "stage01",
+        "state": "queued",
+        "completed": 1
+      },
+      "request": {
+        "source": "source01",
+        "purpose": "purpose01",
+        "language": "language01"
+      }
+    },
+    {
+      "operation": "confirmFacts",
+      "status": 201,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "state": "state01",
+        "correlationId": "correlationId01"
+      },
+      "request": {
+        "versions": [
+          "versions01"
+        ],
+        "source": "source01",
+        "previewDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    },
+    {
+      "operation": "createProposal",
+      "status": 201,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "state": "missing",
+        "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "summary": "summary01",
+        "expires": "2027-04-02T17:00:00Z",
+        "requiresStepUp": false,
+        "reviewedIntent": {
+          "schema": 1,
+          "action": "send",
+          "subject": "subject01",
+          "revision": 1,
+          "evidence": [
+            "evidence01"
+          ],
+          "account": "account01",
+          "limit": {
+            "currency": "INR",
+            "minor": "600000"
+          },
+          "executeAt": "2027-04-02T09:00:00Z",
+          "recipient": "recipient01",
+          "artifact": "artifact01",
+          "consent": "consent01"
+        }
+      },
+      "request": {
+        "intent": {
+          "schema": 1,
+          "action": "send",
+          "subject": "subject01",
+          "revision": 1,
+          "evidence": [
+            "evidence01"
+          ],
+          "account": "account01",
+          "limit": {
+            "currency": "INR",
+            "minor": "600000"
+          },
+          "executeAt": "2027-04-02T09:00:00Z",
+          "recipient": "recipient01",
+          "artifact": "artifact01",
+          "consent": "consent01"
+        }
+      }
+    },
+    {
+      "operation": "getProposal",
+      "status": 200,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "state": "missing",
+        "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "summary": "summary01",
+        "expires": "2027-04-02T17:00:00Z",
+        "requiresStepUp": false,
+        "reviewedIntent": {
+          "schema": 1,
+          "action": "send",
+          "subject": "subject01",
+          "revision": 1,
+          "evidence": [
+            "evidence01"
+          ],
+          "account": "account01",
+          "limit": {
+            "currency": "INR",
+            "minor": "600000"
+          },
+          "executeAt": "2027-04-02T09:00:00Z",
+          "recipient": "recipient01",
+          "artifact": "artifact01",
+          "consent": "consent01"
+        }
+      }
+    },
+    {
+      "operation": "answerQuestion",
+      "status": 201,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "state": "missing",
+        "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "summary": "summary01",
+        "expires": "2027-04-02T17:00:00Z",
+        "requiresStepUp": false,
+        "reviewedIntent": {
+          "schema": 1,
+          "action": "send",
+          "subject": "subject01",
+          "revision": 1,
+          "evidence": [
+            "evidence01"
+          ],
+          "account": "account01",
+          "limit": {
+            "currency": "INR",
+            "minor": "600000"
+          },
+          "executeAt": "2027-04-02T09:00:00Z",
+          "recipient": "recipient01",
+          "artifact": "artifact01",
+          "consent": "consent01"
+        }
+      },
+      "request": {
+        "question": "question01",
+        "choice": "choice01"
+      }
+    },
+    {
+      "operation": "decideProposal",
+      "status": 201,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "verdict": "approved",
+        "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "expires": "2027-04-02T17:00:00Z"
+      },
+      "request": {
+        "decision": "approve",
+        "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    },
+    {
+      "operation": "enqueueAction",
+      "status": 202,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "stage": "stage01",
+        "state": "queued",
+        "completed": 1
+      },
+      "request": {
+        "approval": "approval01",
+        "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    },
+    {
+      "operation": "getJob",
+      "status": 200,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "stage": "stage01",
+        "state": "queued",
+        "completed": 1
+      }
+    },
+    {
+      "operation": "controlJob",
+      "status": 202,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "stage": "stage01",
+        "state": "queued",
+        "completed": 1
+      },
+      "request": {
+        "command": "pause"
+      }
+    },
+    {
+      "operation": "reconcileAction",
+      "status": 202,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "stage": "stage01",
+        "state": "queued",
+        "completed": 1
+      },
+      "request": {}
+    },
+    {
+      "operation": "listEvents",
+      "status": 200,
+      "response": {
+        "items": [
+          {
+            "id": "id01",
+            "revision": 1,
+            "kind": "kind01",
+            "subject": "subject01",
+            "occurredAt": "2027-04-02T09:00:00Z"
+          }
+        ],
+        "checkpoint": "checkpoint01"
+      }
+    },
+    {
+      "operation": "getReport",
+      "status": 200,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "metric": "metric01",
+        "periodStart": "2027-04-02T09:00:00Z",
+        "periodEnd": "2027-04-02T17:00:00Z",
+        "numerator": 1,
+        "denominator": 1,
+        "exclusions": 1,
+        "completeness": "partial"
+      }
+    },
+    {
+      "operation": "createInvite",
+      "status": 201,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "state": "state01",
+        "correlationId": "correlationId01"
+      },
+      "request": {
+        "party": "party01",
+        "role": "coordinator",
+        "scope": [
+          "scope01"
+        ],
+        "expires": "2027-04-02T17:00:00Z"
+      }
+    },
+    {
+      "operation": "revokeMembership",
+      "status": 201,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "state": "state01",
+        "correlationId": "correlationId01"
+      },
+      "request": {
+        "successor": "successor01",
+        "reason": "reason01"
+      }
+    },
+    {
+      "operation": "logTime",
+      "status": 201,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "state": "state01",
+        "correlationId": "correlationId01"
+      },
+      "request": {
+        "start": "2027-04-02T09:00:00Z",
+        "end": "2027-04-02T17:00:00Z",
+        "task": "task01"
+      }
+    },
+    {
+      "operation": "createSeries",
+      "status": 201,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "state": "state01",
+        "correlationId": "correlationId01"
+      },
+      "request": {
+        "agreement": "agreement01",
+        "zone": "zone01",
+        "monthEnd": "last_day",
+        "rollover": 1
+      }
+    },
+    {
+      "operation": "draftChange",
+      "status": 201,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "state": "state01",
+        "correlationId": "correlationId01"
+      },
+      "request": {
+        "reason": "reason01",
+        "lines": [
+          {
+            "label": "label01",
+            "quantity": 1,
+            "unitPrice": {
+              "currency": "INR",
+              "minor": "600000"
+            }
+          }
+        ],
+        "due": "2027-04-02T09:00:00Z"
+      }
+    },
+    {
+      "operation": "mergeDraft",
+      "status": 201,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "state": "state01",
+        "correlationId": "correlationId01"
+      },
+      "request": {
+        "left": "left01",
+        "right": "right01",
+        "reviewed": "reviewed01"
+      }
+    },
+    {
+      "operation": "registerAsset",
+      "status": 201,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "state": "state01",
+        "correlationId": "correlationId01"
+      },
+      "request": {
+        "source": "source01",
+        "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "rights": "rights01"
+      }
+    },
+    {
+      "operation": "saveArtifact",
+      "status": 201,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "state": "state01",
+        "correlationId": "correlationId01"
+      },
+      "request": {
+        "project": "project01",
+        "sources": [
+          "sources01"
+        ],
+        "kind": "script",
+        "content": "content01"
+      }
+    },
+    {
+      "operation": "reviewVersion",
+      "status": 201,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "state": "state01",
+        "correlationId": "correlationId01"
+      },
+      "request": {
+        "version": "version01",
+        "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "verdict": "accept"
+      }
+    },
+    {
+      "operation": "renderArtifact",
+      "status": 202,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "stage": "stage01",
+        "state": "queued",
+        "completed": 1
+      },
+      "request": {
+        "version": "version01",
+        "preset": "preset01",
+        "destination": "destination01"
+      }
+    },
+    {
+      "operation": "inspectConnection",
+      "status": 200,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "state": "unverified"
+      }
+    },
+    {
+      "operation": "draftInvoice",
+      "status": 201,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "state": "state01",
+        "correlationId": "correlationId01"
+      },
+      "request": {
+        "agreement": "agreement01",
+        "currency": "INR",
+        "lines": [
+          {
+            "label": "label01",
+            "quantity": 1,
+            "unitPrice": {
+              "currency": "INR",
+              "minor": "600000"
+            }
+          }
+        ],
+        "profile": "profile01"
+      }
+    },
+    {
+      "operation": "issueInvoice",
+      "status": 201,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "state": "state01",
+        "correlationId": "correlationId01"
+      },
+      "request": {
+        "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "series": "series01"
+      }
+    },
+    {
+      "operation": "allocatePayment",
+      "status": 201,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "state": "state01",
+        "correlationId": "correlationId01"
+      },
+      "request": {
+        "invoice": "invoice01",
+        "amount": {
+          "currency": "INR",
+          "minor": "600000"
+        }
+      }
+    },
+    {
+      "operation": "openDispute",
+      "status": 201,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "state": "state01",
+        "correlationId": "correlationId01"
+      },
+      "request": {
+        "evidence": "evidence01",
+        "due": "2027-04-02T09:00:00Z"
+      }
+    },
+    {
+      "operation": "creditInvoice",
+      "status": 201,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "state": "state01",
+        "correlationId": "correlationId01"
+      },
+      "request": {
+        "amount": {
+          "currency": "INR",
+          "minor": "600000"
+        },
+        "reason": "reason01",
+        "evidence": "evidence01"
+      }
+    },
+    {
+      "operation": "recordExpense",
+      "status": 201,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "state": "state01",
+        "correlationId": "correlationId01"
+      },
+      "request": {
+        "amount": {
+          "currency": "INR",
+          "minor": "600000"
+        },
+        "evidence": "evidence01",
+        "category": "category01"
+      }
+    },
+    {
+      "operation": "createPurchase",
+      "status": 201,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "state": "state01",
+        "correlationId": "correlationId01"
+      },
+      "request": {
+        "supplier": "supplier01",
+        "lines": [
+          {
+            "label": "label01",
+            "quantity": 1,
+            "unitPrice": {
+              "currency": "INR",
+              "minor": "600000"
+            }
+          }
+        ],
+        "due": "2027-04-02T09:00:00Z"
+      }
+    },
+    {
+      "operation": "closePeriod",
+      "status": 201,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "state": "state01",
+        "correlationId": "correlationId01"
+      },
+      "request": {
+        "statement": "statement01"
+      }
+    },
+    {
+      "operation": "startIntake",
+      "status": 201,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "state": "state01",
+        "correlationId": "correlationId01"
+      },
+      "request": {
+        "purpose": "purpose01",
+        "language": "language01"
+      }
+    },
+    {
+      "operation": "saveRecap",
+      "status": 201,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "state": "state01",
+        "correlationId": "correlationId01"
+      },
+      "request": {
+        "confirmed": [
+          "confirmed01"
+        ]
+      }
+    },
+    {
+      "operation": "createCase",
+      "status": 201,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "state": "state01",
+        "correlationId": "correlationId01"
+      },
+      "request": {
+        "subject": "subject01",
+        "policy": "policy01",
+        "due": "2027-04-02T09:00:00Z",
+        "severity": "normal"
+      }
+    },
+    {
+      "operation": "reserveStock",
+      "status": 201,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "state": "state01",
+        "correlationId": "correlationId01"
+      },
+      "request": {
+        "sku": "sku01",
+        "location": "location01",
+        "quantity": 1,
+        "expires": "2027-04-02T17:00:00Z"
+      }
+    },
+    {
+      "operation": "fulfilOrder",
+      "status": 201,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "state": "state01",
+        "correlationId": "correlationId01"
+      },
+      "request": {
+        "hold": "hold01",
+        "quantity": 1,
+        "proof": "proof01"
+      }
+    },
+    {
+      "operation": "receiveReturn",
+      "status": 201,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "state": "state01",
+        "correlationId": "correlationId01"
+      },
+      "request": {
+        "quantity": 1,
+        "evidence": "evidence01"
+      }
+    },
+    {
+      "operation": "getBudget",
+      "status": 200,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "limit": {
+          "currency": "INR",
+          "minor": "600000"
+        },
+        "observed": {
+          "currency": "INR",
+          "minor": "600000"
+        },
+        "reserved": {
+          "currency": "INR",
+          "minor": "600000"
+        },
+        "unknownCount": 1,
+        "resetAt": "2027-04-02T09:00:00Z"
+      }
+    },
+    {
+      "operation": "suspendDispatch",
+      "status": 201,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "state": "state01",
+        "correlationId": "correlationId01"
+      },
+      "request": {
+        "scope": "scope01",
+        "reason": "reason01"
+      }
+    },
+    {
+      "operation": "prepareClosure",
+      "status": 202,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "stage": "stage01",
+        "state": "queued",
+        "completed": 1
+      },
+      "request": {
+        "snapshot": "snapshot01"
+      }
+    },
+    {
+      "operation": "issueQuote",
+      "status": 201,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "state": "state01",
+        "correlationId": "correlationId01"
+      },
+      "request": {
+        "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    },
+    {
+      "operation": "approveChange",
+      "status": 201,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "state": "state01",
+        "correlationId": "correlationId01"
+      },
+      "request": {
+        "party": "party01",
+        "evidence": "evidence01",
+        "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    },
+    {
+      "operation": "getOperation",
+      "status": 200,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "state": "pending",
+        "evidence": "none"
+      }
+    },
+    {
+      "operation": "listProjects",
+      "status": 200,
+      "response": {
+        "items": [
+          {
+            "id": "id01",
+            "revision": 1,
+            "name": "name01",
+            "state": "state01"
+          }
+        ],
+        "snapshot": "snapshot01"
+      }
+    },
+    {
+      "operation": "readVersion",
+      "status": 200,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "state": "state01",
+        "correlationId": "correlationId01"
+      }
+    },
+    {
+      "operation": "stageSource",
+      "status": 201,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "state": "state01",
+        "correlationId": "correlationId01"
+      },
+      "request": {
+        "handle": "handle01",
+        "kind": "kind01",
+        "purpose": "purpose01",
+        "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    },
+    {
+      "operation": "registerContact",
+      "status": 201,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "state": "state01",
+        "correlationId": "correlationId01"
+      },
+      "request": {
+        "channel": "channel01",
+        "protectedValue": "protectedValue01"
+      }
+    },
+    {
+      "operation": "getQuote",
+      "status": 200,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "party": "party01",
+        "state": "draft",
+        "lines": [
+          {
+            "label": "label01",
+            "quantity": 1,
+            "unitPrice": {
+              "currency": "INR",
+              "minor": "600000"
+            }
+          }
+        ],
+        "deposit": {
+          "currency": "INR",
+          "minor": "600000"
+        },
+        "total": {
+          "currency": "INR",
+          "minor": "600000"
+        },
+        "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "expires": "2027-04-02T17:00:00Z"
+      }
+    },
+    {
+      "operation": "getBalance",
+      "status": 200,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "agreed": {
+          "currency": "INR",
+          "minor": "1200000"
+        },
+        "netCollected": {
+          "currency": "INR",
+          "minor": "600000"
+        },
+        "remaining": {
+          "currency": "INR",
+          "minor": "600000"
+        },
+        "overpaid": {
+          "currency": "INR",
+          "minor": "0"
+        },
+        "ownerReported": {
+          "currency": "INR",
+          "minor": "600000"
+        },
+        "unallocated": {
+          "currency": "INR",
+          "minor": "0"
+        }
+      }
+    },
+    {
+      "operation": "previewFacts",
+      "status": 201,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "versions": [
+          "versions01"
+        ],
+        "source": "source01",
+        "digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "request": {
+        "versions": [
+          "versions01"
+        ],
+        "source": "source01"
+      }
+    },
+    {
+      "operation": "getRefundCapacity",
+      "status": 200,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "captured": {
+          "currency": "INR",
+          "minor": "600000"
+        },
+        "refunded": {
+          "currency": "INR",
+          "minor": "100000"
+        },
+        "pending": {
+          "currency": "INR",
+          "minor": "200000"
+        },
+        "held": {
+          "currency": "INR",
+          "minor": "0"
+        },
+        "available": {
+          "currency": "INR",
+          "minor": "300000"
+        },
+        "blocked": false,
+        "observedAt": "2027-04-02T09:00:00Z"
+      }
+    },
+    {
+      "operation": "proposeLayout",
+      "status": 201,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "state": "state01",
+        "correlationId": "correlationId01"
+      },
+      "request": {
+        "entity": "entity01",
+        "fields": [
+          "fields01"
+        ]
+      }
+    },
+    {
+      "operation": "previewBatch",
+      "status": 201,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "state": "state01",
+        "correlationId": "correlationId01"
+      },
+      "request": {
+        "view": "view01",
+        "members": [
+          "members01"
+        ],
+        "action": "assign"
+      }
+    },
+    {
+      "operation": "getTimeline",
+      "status": 200,
+      "response": {
+        "items": [
+          {
+            "id": "id01",
+            "revision": 1,
+            "kind": "kind01",
+            "subject": "subject01",
+            "occurredAt": "2027-04-02T09:00:00Z"
+          }
+        ],
+        "checkpoint": "checkpoint01"
+      }
+    },
+    {
+      "operation": "linkAlias",
+      "status": 201,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "state": "state01",
+        "correlationId": "correlationId01"
+      },
+      "request": {
+        "other": "other01",
+        "otherRevision": 1,
+        "choice": "link",
+        "evidence": "evidence01"
+      }
+    },
+    {
+      "operation": "assignLead",
+      "status": 201,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "state": "state01",
+        "correlationId": "correlationId01"
+      },
+      "request": {
+        "owner": "owner01",
+        "reason": "reason01"
+      }
+    },
+    {
+      "operation": "qualifyLead",
+      "status": 201,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "state": "state01",
+        "correlationId": "correlationId01"
+      },
+      "request": {
+        "service": "service01",
+        "evidence": [
+          "evidence01"
+        ],
+        "readiness": "unknown"
+      }
+    },
+    {
+      "operation": "convertLead",
+      "status": 201,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "state": "state01",
+        "correlationId": "correlationId01"
+      },
+      "request": {
+        "party": "party01",
+        "pipeline": "pipeline01",
+        "stage": "stage01",
+        "evidence": [
+          "evidence01"
+        ]
+      }
+    },
+    {
+      "operation": "publishPipeline",
+      "status": 201,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "state": "state01",
+        "correlationId": "correlationId01"
+      },
+      "request": {
+        "label": "label01",
+        "stages": [
+          "stages01"
+        ],
+        "transitionRules": [
+          "transitionRules01"
+        ]
+      }
+    },
+    {
+      "operation": "transitionDeal",
+      "status": 201,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "state": "state01",
+        "correlationId": "correlationId01"
+      },
+      "request": {
+        "target": "target01",
+        "reason": "reason01"
+      }
+    },
+    {
+      "operation": "previewSegment",
+      "status": 201,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "state": "state01",
+        "correlationId": "correlationId01"
+      },
+      "request": {
+        "filter": "filter01",
+        "purpose": "purpose01",
+        "brand": "brand01",
+        "channel": "channel01"
+      }
+    },
+    {
+      "operation": "planSequence",
+      "status": 201,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "state": "state01",
+        "correlationId": "correlationId01"
+      },
+      "request": {
+        "audience": "audience01",
+        "drafts": [
+          "drafts01"
+        ],
+        "stopPolicy": "stopPolicy01",
+        "zone": "zone01",
+        "maxAttempts": 1
+      }
+    },
+    {
+      "operation": "draftCampaign",
+      "status": 201,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "state": "state01",
+        "correlationId": "correlationId01"
+      },
+      "request": {
+        "segment": "segment01",
+        "objective": "objective01",
+        "variants": [
+          "variants01"
+        ],
+        "budget": "budget01"
+      }
+    },
+    {
+      "operation": "previewRule",
+      "status": 201,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "state": "state01",
+        "correlationId": "correlationId01"
+      },
+      "request": {
+        "trigger": "trigger01",
+        "condition": "condition01",
+        "action": "create_task",
+        "samples": [
+          "samples01"
+        ]
+      }
+    },
+    {
+      "operation": "readDeal",
+      "status": 200,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "party": "party01",
+        "stage": "stage01",
+        "owner": "owner01"
+      }
+    },
+    {
+      "operation": "prepareRemedy",
+      "status": 201,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "state": "state01",
+        "correlationId": "correlationId01"
+      },
+      "request": {
+        "kind": "rework",
+        "reason": "reason01",
+        "evidence": [
+          "evidence01"
+        ]
+      }
+    },
+    {
+      "operation": "createReviewGrant",
+      "status": 201,
+      "response": {
+        "id": "id01",
+        "revision": 1,
+        "state": "state01",
+        "correlationId": "correlationId01"
+      },
+      "request": {
+        "version": "version01",
+        "party": "party01",
+        "expires": "2027-04-02T17:00:00Z",
+        "capability": "comment"
+      }
+    }
+  ],
+  "intents": [
+    {
+      "schema": 1,
+      "action": "send",
+      "subject": "subject01",
+      "revision": 1,
+      "evidence": [
+        "evidence01"
+      ],
+      "account": "account01",
+      "limit": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "executeAt": "2027-04-02T09:00:00Z",
+      "recipient": "recipient01",
+      "artifact": "artifact01",
+      "consent": "consent01"
+    },
+    {
+      "schema": 1,
+      "action": "publish",
+      "subject": "subject01",
+      "revision": 1,
+      "evidence": [
+        "evidence01"
+      ],
+      "account": "account01",
+      "limit": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "executeAt": "2027-04-02T09:00:00Z",
+      "artifact": "artifact01",
+      "destination": "destination01",
+      "visibility": "private",
+      "rights": "rights01"
+    },
+    {
+      "schema": 1,
+      "action": "refund",
+      "subject": "subject01",
+      "revision": 1,
+      "evidence": [
+        "evidence01"
+      ],
+      "account": "account01",
+      "limit": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "executeAt": "2027-04-02T09:00:00Z",
+      "payment": "payment01",
+      "amount": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "reason": "reason01"
+    },
+    {
+      "schema": 1,
+      "action": "payment_link",
+      "subject": "subject01",
+      "revision": 1,
+      "evidence": [
+        "evidence01"
+      ],
+      "account": "account01",
+      "limit": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "executeAt": "2027-04-02T09:00:00Z",
+      "invoice": "invoice01",
+      "amount": {
+        "currency": "INR",
+        "minor": "600000"
+      }
+    },
+    {
+      "schema": 1,
+      "action": "callback",
+      "subject": "subject01",
+      "revision": 1,
+      "evidence": [
+        "evidence01"
+      ],
+      "account": "account01",
+      "limit": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "executeAt": "2027-04-02T09:00:00Z",
+      "party": "party01",
+      "consent": "consent01"
+    },
+    {
+      "schema": 1,
+      "action": "schedule",
+      "subject": "subject01",
+      "revision": 1,
+      "evidence": [
+        "evidence01"
+      ],
+      "account": "account01",
+      "limit": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "executeAt": "2027-04-02T09:00:00Z",
+      "reservation": "reservation01",
+      "recipient": "recipient01"
+    },
+    {
+      "schema": 1,
+      "action": "draft",
+      "subject": "subject01",
+      "revision": 1,
+      "evidence": [
+        "evidence01"
+      ],
+      "brief": "brief01"
+    }
+  ]
+}
