@@ -4,7 +4,7 @@ SwytchFlow is a CRM for any business. Records stay on the owner's computer, an A
 work in them, and nothing leaves until a person approves it.
 
 **Status, 28 December 2026.** Day 1 of the beta is built on `feat/crm-desktop` (pull request 3). The
-rest is a plan: 7 phases, 35 sprints, 130 tickets. No new product code starts until the owner has approved the design
+rest is a plan: 7 phases, 35 sprints, 131 tickets. No new product code starts until the owner has approved the design
 mockup. The current one is [Desk](https://claude.ai/artifact/4nakkvZWTNYsBsxM5Lezv4), still private to the owner.
 
 | File | What it holds |
@@ -12,6 +12,7 @@ mockup. The current one is [Desk](https://claude.ai/artifact/4nakkvZWTNYsBsxM5Le
 | [TICKETS.md](TICKETS.md) | Every phase, sprint, ticket and sub-task. One sub-task is one commit |
 | [FEATURES.md](FEATURES.md) | Every feature: built, half built or missing, and its sprint |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Modules, data design, algorithms, the no N+1 rules and speed budgets |
+| [STANDARDS.md](STANDARDS.md) | Coding, commit and review rules, taken from SwytchDrive |
 | [CREATOR-OS.md](CREATOR-OS.md) | One campaign posted to Instagram, YouTube, LinkedIn and X, each in its own format |
 | [APPS.md](APPS.md) | How Gmail, Calendar, Slack, payments and WhatsApp connect, and the rules by country |
 

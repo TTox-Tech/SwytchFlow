@@ -1,6 +1,6 @@
 # Tickets: har sprint ka poora kaam
 
-35 sprints, 130 tickets, 451 sub-tasks. Each sub-task is one atomic commit, and the line you read is its commit message. "Done when" is the check that closes the ticket.
+35 sprints, 131 tickets, 455 sub-tasks. Each sub-task is one atomic commit, and the line you read is its commit message. "Done when" is the check that closes the ticket.
 
 ## Phase 1: Beta: sales team roz chala sake
 
@@ -29,7 +29,16 @@ Done when: A screen makes the same number of queries for 10 rows and 1,000 rows.
 4. `test(perf): count queries per screen`
 5. `test(perf): fail on a full scan of a growing table`
 
-**SF-01.3 Custom fields**
+**SF-01.3 Same standards as SwytchDrive**
+
+Done when: A change that breaks a standard fails before review.
+
+1. `docs(repo): add the contributor guide and pull request template`
+2. `docs(repo): start the fix log and current-state page`
+3. `docs(security): write the threat model for a CRM`
+4. `ci(security): scan code, secrets and packages every night`
+
+**SF-01.4 Custom fields**
 
 Done when: A person adds a date field to deals, and it shows, sorts, searches and undoes like a built-in one.
 
@@ -38,7 +47,7 @@ Done when: A person adds a date field to deals, and it shows, sorts, searches an
 3. `feat(crm): keep values safe when a field is renamed or removed`
 4. `test(crm): cover field types, limits and undo`
 
-**SF-01.4 Full company and contact records**
+**SF-01.5 Full company and contact records**
 
 Done when: A UK sole trader can be marked as an individual with a consent note, and drafts respect it.
 
@@ -48,7 +57,7 @@ Done when: A UK sole trader can be marked as an individual with a consent note, 
 4. `feat(crm): allow several emails and phones with one main each`
 5. `test(crm): block marketing drafts when consent is missing`
 
-**SF-01.5 Several pipelines with editable stages**
+**SF-01.6 Several pipelines with editable stages**
 
 Done when: A stage with deals in it can't be removed until the deals are moved.
 
@@ -57,7 +66,7 @@ Done when: A stage with deals in it can't be removed until the deals are moved.
 3. `feat(crm): set win chance and stale days per stage`
 4. `test(crm): move deals safely when a stage goes away`
 
-**SF-01.6 One timeline for every activity**
+**SF-01.7 One timeline for every activity**
 
 Done when: A call, a note, a sent email and a stage change appear in the right order on one record.
 
@@ -66,7 +75,7 @@ Done when: A call, a note, a sent email and a stage change appear in the right o
 3. `feat(crm): page the timeline for long histories`
 4. `test(crm): keep timeline order across time zones`
 
-**SF-01.7 Backup and safe upgrades**
+**SF-01.8 Backup and safe upgrades**
 
 Done when: A backup made before an upgrade opens on a second computer with the passphrase.
 
