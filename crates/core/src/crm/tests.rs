@@ -388,6 +388,91 @@ fn search_works_in_hindi_by_phone_and_follows_renames() {
     assert!(crm.contacts(&ListQuery { search: "-".into(), ..Default::default() }).unwrap().rows.is_empty());
 }
 
+// ---------- custom fields
+
+fn field(crm: &mut Crm, on: &str, name: &str, kind: FieldKind, options: &[&str]) -> Field {
+    crm.add_field(on, kind, &FieldInput { name: Some(name.into()), options: Some(options.iter().map(|o| (*o).to_string()).collect()), ..Default::default() }).unwrap()
+}
+
+fn with(f: &Field, v: &str) -> ContactInput {
+    ContactInput { fields: Some(Values::from([(f.id.clone(), v.into())])), ..Default::default() }
+}
+
+#[test]
+fn each_kind_of_field_takes_only_its_own_values() {
+    let _key = test_key();
+    let (_dir, mut crm) = open();
+    let c = person(&mut crm, "Asha");
+    let kinds = [
+        (field(&mut crm, "contact", "Nickname", FieldKind::Text, &[]), vec![(" Ash ", "Ash")], vec!["a\u{202E}b"]),
+        (field(&mut crm, "contact", "Seats", FieldKind::Number, &[]), vec![("1,250.50", "1250.5"), ("-0", "0"), ("007", "7")], vec!["many", "1e5", "1.2.3", "1234567890123456", "."]),
+        (field(&mut crm, "contact", "Birthday", FieldKind::Date, &[]), vec![("2028-02-29", "2028-02-29")], vec!["2027-02-29", "29/02/2028"]),
+        (field(&mut crm, "contact", "Size", FieldKind::Choice, &["Small", "Large"]), vec![("large", "Large")], vec!["Medium"]),
+        (field(&mut crm, "contact", "VIP", FieldKind::YesNo, &[]), vec![("Yes", "yes"), ("false", "no")], vec!["maybe"]),
+        (field(&mut crm, "contact", "Site", FieldKind::Link, &[]), vec![("https://rao.example/a", "https://rao.example/a")], vec!["http://rao.example", "javascript:alert(1)", "https://user:pw@rao.example", "rao.example"]),
+    ];
+    for (f, good, bad) in &kinds {
+        for (typed, kept) in good {
+            assert_eq!(crm.update_contact(By::Person, &c.id, &with(f, typed)).unwrap().fields[&f.id], *kept, "{} {typed}", f.name);
+        }
+        for typed in bad {
+            assert!(crm.update_contact(By::Person, &c.id, &with(f, typed)).is_err(), "{} {typed}", f.name);
+        }
+    }
+    let f = &kinds[0].0;
+    assert!(!crm.update_contact(By::Person, &c.id, &with(f, "")).unwrap().fields.contains_key(&f.id), "empty clears it");
+    // An option that is taken off the list stays where it is used, and can't be chosen again.
+    let size = &kinds[3].0;
+    crm.update_field(&size.id, &FieldInput { options: Some(vec!["Small".into()]), ..Default::default() }).unwrap();
+    crm.update_contact(By::Person, &c.id, &with(size, "Large")).unwrap();
+    crm.update_contact(By::Person, &c.id, &with(size, "Small")).unwrap();
+    assert!(crm.update_contact(By::Person, &c.id, &with(size, "Large")).is_err());
+}
+
+#[test]
+fn a_date_field_on_deals_sorts_searches_and_undoes_like_a_built_in_one() {
+    let _key = test_key();
+    let (_dir, mut crm) = open();
+    let c = person(&mut crm, "Asha");
+    let f = field(&mut crm, "deal", "Handover", FieldKind::Date, &[]);
+    let days = ["2027-03-01", "", "2026-12-31", "2027-01-15"];
+    let ids: Vec<String> = days.iter().map(|day| crm.add_deal(By::Person, &DealInput { title: Some(format!("Job {day}")), contact_id: Some(c.id.clone()), fields: Some(Values::from([("handover".into(), (*day).into())])), ..Default::default() }).unwrap().id).collect();
+    let sorted = |crm: &Crm, descending| crm.deals(&ListQuery { sort: f.id.clone(), descending, ..Default::default() }).unwrap().rows.iter().map(|r| ids.iter().position(|i| *i == r.deal.id).unwrap()).collect::<Vec<_>>();
+    assert_eq!((sorted(&crm, false), sorted(&crm, true)), (vec![2, 3, 0, 1], vec![0, 3, 2, 1]), "a deal without a day is last both ways");
+    assert_eq!(crm.search("2027-03-01", 9).unwrap()[0].id, ids[0]);
+    crm.update_deal(By::Person, &ids[0], &DealInput { fields: Some(Values::from([(f.id.clone(), "2026-01-01".into())])), ..Default::default() }).unwrap();
+    assert_eq!(sorted(&crm, false)[0], 0);
+    let seq = crm.history(1).unwrap()[0].seq;
+    crm.undo(seq).unwrap();
+    assert_eq!(sorted(&crm, false), [2, 3, 0, 1]);
+}
+
+#[test]
+fn renaming_or_removing_a_field_loses_no_value() {
+    let _key = test_key();
+    let (_dir, mut crm) = open();
+    let c = person(&mut crm, "Asha");
+    let f = field(&mut crm, "contact", "Size", FieldKind::Number, &[]);
+    crm.update_contact(By::Person, &c.id, &with(&f, "7")).unwrap();
+    crm.update_field(&f.id, &FieldInput { name: Some("Team size".into()), ..Default::default() }).unwrap();
+    crm.update_field(&f.id, &FieldInput { removed: Some(true), ..Default::default() }).unwrap();
+    assert_eq!(crm.contact(&c.id).unwrap().fields[&f.id], "7");
+    assert!(crm.update_contact(By::Person, &c.id, &with(&f, "8")).is_err(), "a removed field can't be filled in");
+    let again = field(&mut crm, "contact", "team SIZE", FieldKind::Text, &[]);
+    assert!(crm.update_field(&f.id, &FieldInput { removed: Some(false), ..Default::default() }).is_err(), "two fields with one name");
+    crm.update_field(&again.id, &FieldInput { removed: Some(true), ..Default::default() }).unwrap();
+    crm.update_field(&f.id, &FieldInput { removed: Some(false), ..Default::default() }).unwrap();
+    assert_eq!(crm.update_contact(By::Person, &c.id, &with(&f, "8")).unwrap().fields[&f.id], "8");
+    for (on, kind, name, options) in [("task", FieldKind::Text, "x", 0), ("deal", FieldKind::Text, "", 0), ("deal", FieldKind::Choice, "x", 0), ("deal", FieldKind::Text, "x", 1), ("deal", FieldKind::Choice, "x", 101)] {
+        let i = FieldInput { name: Some(name.into()), options: Some((0..options).map(|i| format!("o{i}")).collect()), ..Default::default() };
+        assert!(crm.add_field(on, kind, &i).is_err(), "{on} {kind:?} {name:?} {options}");
+    }
+    for i in 0..59 {
+        field(&mut crm, "contact", &format!("f{i}"), FieldKind::Text, &[]);
+    }
+    assert!(crm.add_field("contact", FieldKind::Text, &FieldInput { name: Some("one more".into()), ..Default::default() }).is_err(), "60 at most");
+}
+
 // ---------- speed
 
 thread_local!(static ASKED: RefCell<Vec<String>> = const { RefCell::new(vec![]) });
