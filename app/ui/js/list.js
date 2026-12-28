@@ -35,18 +35,19 @@ export function list({ command, state, cols, title, hint, open, peek }) {
     note.replaceChildren(body.children.length ? "" : el("p", { className: "quiet" }, t("list.none")));
     more.replaceChildren(page.next ? button(t("page.more"), () => read(page.next)) : "");
   };
+  const sortBy = (sort, descending) => { Object.assign(state, { sort, descending }); arrows(); read(); };
+  // Where a column has no room, its order is still here.
+  const sorter = el("select", { className: "sorter", ariaLabel: t("list.sort"), onchange: () => { const [sort, down] = sorter.value.split(" "); sortBy(sort, !!down); } },
+    el("option", { value: "" }, t("list.sort")), ...cols.filter(c => c.sort).flatMap(c => [el("option", { value: c.sort }, t("list.up", { name: c.label })), el("option", { value: `${c.sort} down` }, t("list.down", { name: c.label }))]));
   const heads = cols.map(c => {
     const th = el("th", { scope: "col", className: [c.num && "num", c.minor && "minor"].filter(Boolean).join(" ") }, c.sort ? "" : c.label);
-    if (c.sort) th.append(el("button", { type: "button", className: "flat", onclick: () => {
-      Object.assign(state, { descending: state.sort === c.sort && !state.descending, sort: c.sort });
-      arrows();
-      read();
-    } }, c.label, el("span", { className: "arrow" })));
+    if (c.sort) th.append(el("button", { type: "button", className: "flat", onclick: () => sortBy(c.sort, state.sort === c.sort && !state.descending) }, c.label, el("span", { className: "arrow" })));
     return th;
   });
   const arrows = () => cols.forEach((c, i) => {
     if (!c.sort) return;
     const on = state.sort === c.sort;
+    if (on) sorter.value = c.sort + (state.descending ? " down" : "");
     heads[i].setAttribute("aria-sort", on ? state.descending ? "descending" : "ascending" : "none");
     heads[i].querySelector(".arrow").replaceChildren(on ? icon(state.descending ? "down" : "up", 14) : "");
   });
@@ -61,7 +62,7 @@ export function list({ command, state, cols, title, hint, open, peek }) {
     (at + step < 0 ? search : all[at + step])?.focus();
   };
   arrows();
-  return { ready: read(), view: [el("div", { className: "toolbar" }, el("span", { className: "find" }, icon("search", 18), search)),
+  return { ready: read(), view: [el("div", { className: "toolbar" }, el("span", { className: "find" }, icon("search", 18), search), sorter),
     el("div", { className: "scroller", tabIndex: 0, role: "region", ariaLabel: title }, el("table", { className: "list" },
       el("caption", { className: "sr" }, title), el("thead", {}, el("tr", {}, ...heads, el("td", { className: "act" }))), body)), note, more] };
 }

@@ -136,6 +136,7 @@ export function look(title, full, ...body) {
 /** A page was opened: mark its place, and let go of a panel that belongs to another one. */
 export function moved(name, again = false) {
   $$("[data-go]").forEach(b => (b.dataset.go === name ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current")));
+  $("#bar").lastChild.setAttribute("aria-current", String(!spots().includes(name)));
   if ((open === "look" && !again) || name === "assistant" || !PLACES.includes(name)) close();
   if (PLACES.includes(name)) keep("place", name);
 }
@@ -144,7 +145,38 @@ export function counts() {
   $$(".count").forEach(c => (c.textContent = waiting));
 }
 
+// On a phone the menu is a bar with four places the person picks, and More, which holds everything.
+const SPOTS = ["today", "approvals", "contacts", "deals"];
+const spots = () => { const mine = (kept("bar") ?? "").split(",").filter(p => PLACES.includes(p)); return mine.length === 4 ? mine : SPOTS; };
+const tile = (p, run) => el("button", { type: "button", "data-go": p, ariaCurrent: p === place() ? "page" : null, onclick: run }, el("span", { className: "spot" }, icon(p, 24), count(p)), el("span", {}, t(`nav.${p}`)));
+function bar() {
+  $("#bar").replaceChildren(...spots().map(p => tile(p, () => go(p))), el("button", { type: "button", "aria-haspopup": "dialog", onclick: more }, el("span", { className: "spot" }, icon("grid", 24)), el("span", {}, t("shell.more"))));
+  counts();
+}
+function more() {
+  const d = dialog({ title: t("shell.more"), body: [
+    el("div", { className: "tiles" }, ...PLACES.map(p => tile(p, () => { d.close(); go(p); }))),
+    el("div", { className: "sheetlines" }, button(t("shell.bar"), arrange, { flat: true, ico: "settings" }), button(t("shortcuts.title"), showShortcuts, { flat: true, ico: "keyboard" }))] });
+  counts();
+}
+/** Choose the four places. A place already in the bar trades its spot. */
+function arrange() {
+  const now = spots();
+  dialog({ title: t("shell.bar"), body: now.map((p, i) => {
+    const pick = el("select", { onchange: () => {
+      const at = now.indexOf(pick.value);
+      if (at >= 0) now[at] = now[i];
+      now[i] = pick.value;
+      keep("bar", now.join());
+      bar();
+      arrange();
+    } }, ...PLACES.map(x => el("option", { value: x, selected: x === p }, t(`nav.${x}`))));
+    return el("label", { className: "field" }, el("span", {}, t("shell.spot", { n: i + 1 })), pick);
+  }) });
+}
+
 export function build() {
+  bar();
   const slim = on => { $("#app").classList.toggle("slim", on); keep("slim", on ? "1" : ""); narrow.setAttribute("aria-expanded", String(!on)); };
   const narrow = bare("list", t("shell.narrow"), () => slim(!$("#app").classList.contains("slim")));
   $(".menutop").append(narrow);
@@ -152,9 +184,9 @@ export function build() {
   $("#nav").append(...GROUPS.map(([group, places]) => el("div", { role: "group", ariaLabel: group ? t(`nav.group.${group}`) : null }, group ? el("small", { ariaHidden: "true" }, t(`nav.group.${group}`)) : null,
     ...places.map(p => el("button", { type: "button", "data-go": p, title: t("nav.withKey", { label: t(`nav.${p}`), key: PLACES.indexOf(p) + 1 }), onclick: () => { $("#live").textContent = ""; go(p); } },
       icon(p, 21), el("span", { className: "place" }, t(`nav.${p}`)), count(p))))));
-  const add = button(t("shell.add"), () => menu(add, adding()), { dark: true, ico: "add" });
+  const add = button(el("span", {}, t("shell.add")), () => menu(add, adding()), { dark: true, ico: "add", title: t("shell.add") });
   $("#top").append(
     el("button", { type: "button", className: "finding", onclick: find, title: t("find.title") }, icon("search", 18), el("span", { className: "grow" }, t("find.hint")), el("kbd", {}, "Ctrl K")),
     el("span", { className: "grow" }), add, bare("help", t("shortcuts.title"), showShortcuts),
-    el("button", { type: "button", id: "ask", "aria-pressed": "false", onclick: assistant }, icon("assistant", 20), el("span", {}, t("nav.assistant"))));
+    el("button", { type: "button", id: "ask", title: t("nav.assistant"), "aria-pressed": "false", onclick: assistant }, icon("assistant", 20), el("span", {}, t("nav.assistant"))));
 }

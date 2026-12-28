@@ -151,7 +151,8 @@ function backend() {
   const shot = async name => {
     // A page may scroll down, never sideways.
     const wide = await page.evaluate(() => Math.max(...[document.documentElement, document.querySelector("#main"), document.querySelector("#dock")].map(x => x.scrollWidth - x.clientWidth)));
-    assert.equal(wide, 0, `${name} is wider than the window`);
+    const who = wide && await page.evaluate(() => [...document.querySelectorAll("body *")].filter(x => x.getBoundingClientRect().right > document.documentElement.clientWidth + 1 && !x.closest(".board, .scroller")).slice(0, 3).map(x => x.outerHTML.slice(0, 200)).join("\n"));
+    assert.equal(wide, 0, `${name} is wider than the window: ${who}`);
     // Every page is checked in both themes.
     for (const theme of ["light", "dark"]) {
     await page.evaluate(x => window.theme.set(x), theme);
@@ -404,8 +405,38 @@ function backend() {
   await page.getByRole("heading", { name: "Contacts" }).waitFor();
   assert.ok(await page.locator("#app.slim").count(), "the menu stays narrow");
 
-  await page.setViewportSize({ width: 700, height: 700 });
-  for (const place of ["Today", "Contacts", "Deals", "Approvals", "Assistant", "Apps", "Settings"]) { await nav(place); await page.waitForTimeout(100); await shot(`9-narrow-${place.toLowerCase()}`); }
+  // What a person can press on each page, by name. A phone may show it elsewhere, never leave it out.
+  const actions = () => page.evaluate(() => [...document.querySelectorAll("#main :is(button, select, input, textarea)")].filter(x => x.checkVisibility()).map(x => x.getAttribute("aria-label") ?? x.labels?.[0]?.innerText ?? x.innerText).map(x => x.trim()).filter(Boolean));
+  const places = ["Today", "Contacts", "Deals", "Approvals", "Assistant", "Apps", "Settings"], bar = page.locator("#bar");
+  const pages = [...places.map(p => [p, async () => {}]), ["Contacts", () => click("Asha Rao", false)]];
+  const onComputer = [];
+  for (const [place, then] of pages) { await nav(place); await then(); await page.waitForTimeout(150); onComputer.push(await actions()); }
+  await page.setViewportSize({ width: 800, height: 700 });
+  for (const place of places) { await nav(place); await page.waitForTimeout(100); await shot(`9-narrow-${place.toLowerCase()}`); }
+  await page.setViewportSize({ width: 360, height: 740 });
+  for (const [i, [place, then]] of pages.entries()) {
+    const direct = bar.getByRole("button", { name: place });
+    if (await direct.count()) await direct.click();
+    else { await bar.getByRole("button", { name: "More" }).click(); await dialog.getByRole("button", { name: place }).click(); }
+    await then();
+    await page.waitForTimeout(150);
+    const here = new Set(await actions());
+    if (place === "Approvals") { await page.locator(".queued").first().click(); for (const a of await actions()) here.add(a); }
+    const elsewhere = { Contacts: ["Changed"], Assistant: ["See the apps"] }[place] ?? [];  // under Sort, and under More
+    assert.deepEqual(onComputer[i].filter(a => !here.has(a) && !elsewhere.includes(a)), [], `${place} is missing something on a phone`);
+    await shot(`9-phone-${place.toLowerCase()}${i < places.length ? "" : "-one"}`);
+  }
+  await bar.getByRole("button", { name: "More" }).click();
+  await shot("9-phone-more");
+  await dialog.getByRole("button", { name: "Change the bottom bar" }).click();
+  await dialog.getByLabel("Place 2").selectOption({ label: "Assistant" });
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await bar.getByRole("button", { name: "Assistant" }).click();
+  await page.locator("#main .composer").waitFor();
+  await bar.getByRole("button", { name: "Deals" }).click();
+  await page.locator("#top").getByRole("button", { name: "Assistant" }).click();
+  await shot("9-phone-panel");
+  await page.locator("#dock").getByRole("button", { name: "Close the panel" }).click();
   await page.addInitScript(() => { window.locked = true; });
   await page.reload();
   await see("Unlock your keychain");

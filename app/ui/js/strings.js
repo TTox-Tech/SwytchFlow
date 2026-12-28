@@ -15,6 +15,9 @@ const en = {
   "nav.settings": "Settings",
   "nav.group.customers": "Customers",
   "nav.group.smart": "Work smarter",
+  "shell.more": "More",
+  "shell.bar": "Change the bottom bar",
+  "shell.spot": "Place {n}",
   "shell.narrow": "Show the names in the menu",
   "shell.add": "Add",
   "find.title": "Find or do something",
@@ -36,6 +39,9 @@ const en = {
   "page.failed": "This did not open",
   "page.again": "Try again",
   "list.none": "Nothing matches.",
+  "list.sort": "Sort",
+  "list.up": "{name}, first to last",
+  "list.down": "{name}, last to first",
   "list.look": "Quick look at {name}",
   "list.lookShort": "Quick look",
   "stands.dnc": "This person asked not to be contacted, so nothing can be written to them.",
@@ -260,6 +266,7 @@ const en = {
 
   // Approvals
   "draft.rule": "Nothing goes out until you approve it here.",
+  "draft.back": "All drafts",
   "draft.none": "Nothing is waiting",
   "draft.noneText": "Emails and meetings written by you or the assistant come here first.",
   "draft.past": "Earlier",
