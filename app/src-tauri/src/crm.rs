@@ -1,6 +1,7 @@
 // The CRM screens: records, history, and the drafts a person decides on.
 use super::*;
-use swytchflow_core::crm::{self, Action, By, Column, Company, CompanyInput, Contact, ContactCard, ContactInput, ContactRow, Deal, DealInput, Draft, DraftRow, DraftState, Event, Field, FieldInput, FieldKind, Home, ListQuery, Note, Page, Task, TaskInput, Template};
+use std::collections::BTreeMap;
+use swytchflow_core::crm::{self, Action, By, Column, Company, CompanyInput, Contact, ContactCard, ContactInput, ContactRow, Deal, DealInput, Draft, DraftRow, DraftState, Event, Field, FieldInput, FieldKind, Home, ListQuery, Note, Page, Pipeline, StageInput, Task, TaskInput, Template};
 
 fn open() -> R<crm::Crm> {
     ctx()?.crm().map_err(e)
@@ -60,6 +61,29 @@ pub(crate) async fn save_field(id: Option<String>, on: String, kind: FieldKind, 
         .map_err(e)
     })
     .await
+}
+
+#[tauri::command]
+pub(crate) async fn save_pipeline(id: Option<String>, name: String) -> R<Pipeline> {
+    blocking(move || {
+        let mut c = open()?;
+        match id {
+            Some(id) => c.rename_pipeline(&id, &name),
+            None => c.add_pipeline(&name),
+        }
+        .map_err(e)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn remove_pipeline(id: String) -> R<()> {
+    blocking(move || open()?.remove_pipeline(&id).map_err(e)).await
+}
+
+#[tauri::command]
+pub(crate) async fn save_stages(pipeline: String, stages: Vec<StageInput>, moves: BTreeMap<String, String>) -> R<()> {
+    blocking(move || open()?.set_stages(&pipeline, &stages, &moves).map_err(e)).await
 }
 
 /// Add a contact, or change the one with this id.

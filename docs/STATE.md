@@ -5,6 +5,8 @@ What works today, how we know, and what nobody has checked. Update it when that 
 | Capability | State | Evidence | Not checked |
 |---|---|---|---|
 | Contacts, deals, tasks, notes, custom fields | Works | Store tests, browser smoke test | |
+| Several pipelines, own steps, win chance, stuck deals | Works | Store tests, browser smoke test | |
+| Consent, several addresses, company details | Works | Store tests, browser smoke test | |
 | History and undo | Works | Store tests | |
 | Encrypted database | Works on Linux | Store tests; 3,000 contacts opened in milliseconds in a container | A real computer |
 | Move from the first file format | Works in tests | Store tests, also when it is cut off halfway | A file made on a real computer |

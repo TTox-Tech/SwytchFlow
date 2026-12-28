@@ -36,7 +36,7 @@ pub struct Table {
 pub const TABLES: &[Table] = &[
     Table { kind: "business", name: "business", cols: &[("id", Text), ("name", Text), ("template", Text), ("currency", Text)], refs: &[] },
     Table { kind: "pipeline", name: "pipelines", cols: &[("id", Text), ("name", Text), ("position", Int)], refs: &[] },
-    Table { kind: "stage", name: "stages", cols: &[("id", Text), ("pipeline", Text), ("name", Text), ("outcome", Text), ("position", Int)], refs: &[("pipeline", "pipeline", Gone::Take)] },
+    Table { kind: "stage", name: "stages", cols: &[("id", Text), ("pipeline", Text), ("name", Text), ("outcome", Text), ("position", Int), ("chance", Int), ("stale_days", Int)], refs: &[("pipeline", "pipeline", Gone::Take)] },
     Table { kind: "field", name: "fields", cols: &[("id", Text), ("on", Text), ("name", Text), ("kind", Text), ("options", List), ("position", Int), ("removed", Flag)], refs: &[] },
     Table { kind: "company", name: "companies", cols: &[("id", Text), ("name", Text), ("domain", Text), ("address", Text), ("phone", Text), ("country", Text), ("tax_id", Text), ("created", Text)], refs: &[] },
     Table {

@@ -377,6 +377,10 @@ div[role=status] > dl.compact { margin: 12px 0 20px; }
 .col > small { display: block; min-height: 19px; }
 .col ul { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 10px; }
 .dealcard { border: 1px solid var(--l); border-radius: var(--r); background: var(--p); padding: 12px; display: grid; gap: 6px; cursor: grab; min-width: 0; }
+.steps ol { list-style: none; padding: 0; display: grid; gap: 8px; }
+.steps li { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.steps li input[type=text] { flex: 1 1 180px; min-width: 0; }
+.steps li input[type=number] { width: 76px; }
 .dealcard:hover { border-color: var(--b); }
 .dealcard .rowname { max-width: 100%; white-space: normal; text-align: left; font-weight: 600; color: var(--t); }
 .dealcard .amount { font-size: 17px; line-height: 22px; }

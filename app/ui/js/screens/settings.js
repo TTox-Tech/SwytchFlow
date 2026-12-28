@@ -1,7 +1,7 @@
 // Settings: a list of sections on the left, plain rows on the right. A row says what is set and has
 // the buttons that change it.
-import { el, button, chip, quiet, busy, head, line, lines, confirm, say, activity, connectionProblem } from "../ui.js";
-import { S, setAssistant } from "../state.js";
+import { el, button, chip, quiet, busy, head, line, lines, confirm, form, say, activity, connectionProblem } from "../ui.js";
+import { S, fieldsOf, setAssistant } from "../state.js";
 import { AGENTS, askAgentKey, askGeminiKey, canStart, codeBox, installAgent, modelName, restartHermes, signInChatGPT, startHermes, stopHermes } from "../gateway.js";
 import { chooseWorkspace } from "../workspace.js";
 import { businessFields } from "./setup.js";
@@ -50,7 +50,60 @@ function business() {
   return lines(
     line(t("business.name"), b.name, null, button(t("settings.change"), edit)),
     line(t("business.kind"), kind?.name ?? "", t("business.stages", { stages: b.stages.filter(s => s.outcome !== "lost").map(s => s.name).join(" → ") })),
-    line(t("business.currency"), t(`currency.${b.currency}`), t("business.currencyNote")));
+    line(t("business.currency"), t(`currency.${b.currency}`), t("business.currencyNote")),
+    ...b.pipelines.map((p, i) => line(t(i ? "pipe.other" : "pipe.first"), p.name, b.stages.filter(s => s.pipeline === p.id).map(s => s.name).join(" → "),
+      button(t("pipe.steps"), () => editSteps(p)), button(t("pipe.rename"), () => namePipeline(p), { flat: true }),
+      i ? button(t("pipe.remove"), () => confirm({ title: t("pipe.removeTitle", { name: p.name }), text: t("pipe.removeText"), yes: t("pipe.remove"), run: async () => { await quiet("remove_pipeline", { id: p.id }); await refresh(); } }), { flat: true }) : null)),
+    line(t("pipe.more"), "", t("pipe.moreNote"), button(t("pipe.add"), () => namePipeline(null))),
+    ...["contact", "deal"].map(on => line(t(`field.on.${on}`), fieldsOf(on).map(f => f.name).join(", ") || t("field.none"), null, button(t("field.manage"), () => editFields(on)))));
+}
+
+const namePipeline = p => form({ title: t(p ? "pipe.rename" : "pipe.add"), yes: t("page.save"), fields: [{ key: "name", label: t("contact.name"), value: p?.name }],
+  save: async v => { await quiet("save_pipeline", { id: p?.id ?? null, name: v.name }); await refresh(); } });
+
+/** Every step of a pipeline in one list. Nothing changes until Save, and then all of it at once. */
+function editSteps(p) {
+  const old = S.crm.business.stages.filter(s => s.pipeline === p.id), steps = old.map(s => ({ ...s })), moves = {};
+  const box = el("div", { className: "steps" });
+  const num = (s, key, max) => el("input", { type: "number", min: 0, max, value: s[key] ?? "", placeholder: t(`pipe.${key}`), ariaLabel: t(`pipe.${key}Of`, { name: s.name }), oninput: ev => { s[key] = ev.target.value === "" ? null : Number(ev.target.value); } });
+  const mark = (sign, label, run, disabled = false) => { const b = button(sign, run, { flat: true, title: label, disabled }); b.ariaLabel = label; return b; };
+  const swap = (i, to) => { [steps[i], steps[to]] = [steps[to], steps[i]]; paint(); box.querySelectorAll("li")[to]?.querySelector("input").focus(); };
+  const paint = () => {
+    const gone = old.filter(o => !steps.some(s => s.id === o.id));
+    box.replaceChildren(el("ol", {}, ...steps.map((s, i) => el("li", {},
+      el("input", { type: "text", value: s.name, maxLength: 60, ariaLabel: t("pipe.stepName", { n: i + 1 }), oninput: ev => { s.name = ev.target.value; } }),
+      el("small", {}, t(`pipe.${s.outcome}`)), num(s, "chance", 100), num(s, "stale_days", 3650),
+      mark("↑", t("pipe.up", { name: s.name }), () => swap(i, i - 1), !i), mark("↓", t("pipe.down", { name: s.name }), () => swap(i, i + 1), i === steps.length - 1),
+      mark("×", t("pipe.drop", { name: s.name }), () => { steps.splice(i, 1); paint(); })))),
+      el("div", { className: "actions" }, ...["open", "won", "lost"].map(outcome => button(t(`pipe.add.${outcome}`), () => { steps.push({ id: null, name: "", outcome, chance: null, stale_days: null }); paint(); box.querySelector("li:last-child input").focus(); }, { flat: true }))),
+      ...gone.map(g => el("label", { className: "field" }, el("span", {}, t("pipe.moveTo", { name: g.name })), el("select", { onchange: ev => { moves[g.id] = ev.target.value; } },
+        el("option", { value: "" }, t("pipe.choose")), ...steps.filter(s => s.id).map(s => el("option", { value: s.id, selected: moves[g.id] === s.id }, s.name))))));
+  };
+  paint();
+  confirm({ title: t("pipe.stepsOf", { name: p.name }), text: [el("p", { className: "small quiet" }, t("pipe.stepsText")), box], yes: t("page.save"), roomy: true, run: async () => {
+    const chosen = Object.fromEntries(Object.entries(moves).filter(([from, to]) => to && !steps.some(s => s.id === from)));
+    await quiet("save_stages", { pipeline: p.id, moves: chosen, stages: steps.map(({ id, name, outcome, chance, stale_days }) => ({ id, name, outcome, chance, stale_days })) });
+    await refresh();
+  } });
+}
+
+/** The custom fields of one kind of record: rename, remove, put back, add. */
+function editFields(on) {
+  const all = S.crm.business.fields.filter(f => f.on === on);
+  const save = (f, input) => quiet("save_field", { id: f?.id ?? null, on, kind: f?.kind ?? input.kind, input: input.input });
+  const one = f => form({ title: f?.name ?? t("field.add"), yes: t("page.save"), note: f ? t(`field.kind.${f.kind}`) : t("field.kindNote"),
+    fields: [{ key: "name", label: t("contact.name"), value: f?.name },
+      ...(f ? [] : [{ key: "kind", label: t("field.kind"), options: ["text", "number", "date", "choice", "yes_no", "link"].map(k => [k, t(`field.kind.${k}`)]) }]),
+      ...(!f || f.kind === "choice" ? [{ key: "options", label: t("field.options"), value: f?.options.join(", "), hint: t("field.optionsHint") }] : [])],
+    save: async v => {
+      const options = (v.options ?? "").split(",").map(x => x.trim()).filter(Boolean);
+      await save(f, { kind: v.kind, input: { name: v.name, options } });
+      await refresh();
+    } });
+  const d = confirm({ title: t(`field.on.${on}`), yes: t("field.add"), no: t("page.close"), note: t("field.removeNote"), run: () => { setTimeout(() => one(null)); },
+    text: [el("ul", { className: "rows" }, ...all.map(f => el("li", {}, el("div", { className: "grow" }, el("strong", {}, f.name), el("small", {}, t(f.removed ? "field.removed" : `field.kind.${f.kind}`))),
+      f.removed ? null : button(t("contact.edit"), () => { d.close(); one(f); }, { flat: true, title: t("field.editOf", { name: f.name }) }),
+      button(t(f.removed ? "field.back" : "deal.remove"), async () => { try { await save(f, { input: { removed: !f.removed } }); d.close(); await refresh(); } catch (e) { say(String(e), true); } }, { flat: true, title: t(f.removed ? "field.backOf" : "field.removeOf", { name: f.name }) }))))] });
 }
 
 async function swytchcode(out) {

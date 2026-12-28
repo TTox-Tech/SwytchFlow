@@ -32,7 +32,7 @@ pub(crate) use kernel::day;
 pub use outbox::{Action, Draft, DraftRow, DraftState, Sent};
 pub use records::{Company, CompanyInput, Consent, ConsentState, Contact, ContactInput, ContactRow, Legal, Note};
 pub use sales::{Column, Deal, DealInput, DealRow};
-pub use setup::{templates, Business, Outcome, Pipeline, Stage, Template};
+pub use setup::{templates, Business, Outcome, Pipeline, Stage, StageInput, Template};
 pub use store::{Change, Crm, Event};
 pub use views::{ContactCard, Hit, Home, Summary};
 pub use work::{Task, TaskInput, TaskRow};

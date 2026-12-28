@@ -3,10 +3,12 @@
 
 use super::fields::{self, Field, FieldKind};
 use super::kernel::{line, By, CURRENCIES};
-use super::store::{find, record, rows, Crm, Step};
+use super::store::{find, get, record, rows, Crm, Step};
+use crate::files::new_id;
 use anyhow::{ensure, Context, Result};
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -31,8 +33,25 @@ pub struct Stage {
     pub name: String,
     pub outcome: Outcome,
     pub position: i64,
+    /// How likely a deal here is won, 0 to 100.
+    pub chance: Option<i64>,
+    /// After this many days in this stage a deal is shown as stuck.
+    pub stale_days: Option<i64>,
 }
 record!(Stage, "stage");
+
+/// One stage in the list a person saves. Without an id it is a new one.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StageInput {
+    pub id: Option<String>,
+    pub name: String,
+    pub outcome: Outcome,
+    #[serde(default)]
+    pub chance: Option<i64>,
+    #[serde(default)]
+    pub stale_days: Option<i64>,
+}
 
 /// The business as it is saved: one row.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -93,7 +112,7 @@ impl Template {
     fn stages(&self) -> Vec<Stage> {
         let open = self.stages.iter().map(|s| (*s, Outcome::Open));
         let all = open.chain([(self.won, Outcome::Won), (self.lost, Outcome::Lost)]);
-        all.enumerate().map(|(i, (name, outcome))| Stage { id: slug(name), pipeline: MAIN.into(), name: name.into(), outcome, position: i as i64 }).collect()
+        all.enumerate().map(|(i, (name, outcome))| Stage { id: slug(name), pipeline: MAIN.into(), name: name.into(), outcome, position: i as i64, chance: None, stale_days: None }).collect()
     }
 }
 
@@ -116,9 +135,9 @@ impl Business {
         self.stage(stage).map_or(Outcome::Open, |s| s.outcome)
     }
 
-    /// The first pipeline's first stage: where a new deal starts.
+    /// The first pipeline's first open stage: where a new deal starts.
     pub fn first_stage(&self) -> Result<&Stage> {
-        self.stages.first().context("There is no stage to put a deal in.")
+        self.stages.iter().find(|s| s.outcome == Outcome::Open).context("There is no stage to put a deal in.")
     }
 }
 
@@ -159,6 +178,98 @@ impl Crm {
             }
             step.put(old.as_ref(), &Main { id: MAIN.into(), name: name.clone(), template: to.id.into(), currency: currency.into() })?;
             Ok((format!("Set up {name}"), ()))
+        })
+    }
+}
+
+const MAX_PIPELINES: usize = 20;
+const MAX_STAGES: usize = 30;
+
+fn pipeline_name(t: &Connection, id: &str, name: &str) -> Result<String> {
+    let name = line("The pipeline name", name, 60)?;
+    ensure!(!name.is_empty(), "Enter a name for the pipeline.");
+    let all: Vec<Pipeline> = rows(t, "", &[])?;
+    ensure!(!all.iter().any(|p| p.id != id && p.name.to_lowercase() == name.to_lowercase()), "There is already a pipeline called {name}.");
+    ensure!(all.len() < MAX_PIPELINES || all.iter().any(|p| p.id == id), "At most {MAX_PIPELINES} pipelines.");
+    Ok(name)
+}
+
+fn deals_in(t: &Connection, stage: &str) -> Result<i64> {
+    Ok(t.prepare_cached("SELECT count(*) FROM deals WHERE stage = ?1")?.query_row([stage], |r| r.get(0))?)
+}
+
+impl Crm {
+    /// A new pipeline starts with the stages of the first one, to be changed from there.
+    pub fn add_pipeline(&mut self, name: &str) -> Result<Pipeline> {
+        self.change(By::Person, |t, step| {
+            let b = need_business(t)?;
+            let last = b.pipelines.last().context("There is no pipeline yet.")?.position;
+            let p = Pipeline { id: new_id(), name: pipeline_name(t, "", name)?, position: last + 1 };
+            step.put(None, &p)?;
+            for s in b.stages.iter().filter(|s| s.pipeline == b.pipelines[0].id) {
+                step.put(None, &Stage { id: new_id(), pipeline: p.id.clone(), ..s.clone() })?;
+            }
+            Ok((format!("Added the pipeline {}", p.name), p))
+        })
+    }
+
+    pub fn rename_pipeline(&mut self, id: &str, name: &str) -> Result<Pipeline> {
+        self.change(By::Person, |t, step| {
+            let old: Pipeline = get(t, id)?;
+            let p = Pipeline { name: pipeline_name(t, id, name)?, ..old.clone() };
+            step.put(Some(&old), &p)?;
+            Ok((format!("Renamed the pipeline {} to {}", old.name, p.name), p))
+        })
+    }
+
+    /// Only an empty pipeline can be removed, and never the first one: new deals start there.
+    pub fn remove_pipeline(&mut self, id: &str) -> Result<()> {
+        self.change(By::Person, |t, step| {
+            let p: Pipeline = get(t, id)?;
+            ensure!(id != MAIN, "The first pipeline can't be removed. Rename it or change its stages.");
+            for s in rows::<Stage>(t, "WHERE r.pipeline = ?1", &[id.to_owned().into()])? {
+                ensure!(deals_in(t, &s.id)? == 0, "There are still deals in {}. Move them first.", p.name);
+            }
+            step.remove(t, "pipeline", id)?;
+            Ok((format!("Removed the pipeline {}", p.name), ()))
+        })
+    }
+
+    /// Save the stages of a pipeline as the person arranged them. `moves` says for each stage that
+    /// goes away which one gets its deals; without that, a stage with deals in it stays.
+    pub fn set_stages(&mut self, pipeline: &str, list: &[StageInput], moves: &BTreeMap<String, String>) -> Result<()> {
+        self.change(By::Person, |t, step| {
+            let p: Pipeline = get(t, pipeline)?;
+            let old: Vec<Stage> = rows(t, "WHERE r.pipeline = ?1 ORDER BY r.position", &[pipeline.to_owned().into()])?;
+            ensure!(list.len() <= MAX_STAGES, "At most {MAX_STAGES} stages.");
+            let mut new: Vec<Stage> = vec![];
+            for (i, s) in list.iter().enumerate() {
+                let was = s.id.as_ref().map(|id| old.iter().find(|o| o.id == *id).context("That stage is gone. Open the list again.")).transpose()?;
+                let name = line("The stage name", &s.name, 60)?;
+                ensure!(!name.is_empty(), "Enter a name for every stage.");
+                ensure!(!new.iter().any(|n| n.name.to_lowercase() == name.to_lowercase() || Some(&n.id) == s.id.as_ref()), "There are two stages called {name}.");
+                ensure!(was.is_none_or(|w| w.outcome == s.outcome), "{name} can't change between open, won and lost. Add a new stage and move the deals there.");
+                ensure!(s.chance.is_none_or(|c| (0..=100).contains(&c)), "The chance is a number from 0 to 100.");
+                ensure!(s.stale_days.is_none_or(|d| (1..=3650).contains(&d)), "The days are a number from 1 to 3650.");
+                let id = was.map_or_else(new_id, |w| w.id.clone());
+                new.push(Stage { id, pipeline: p.id.clone(), name, outcome: s.outcome, position: i as i64, chance: s.chance, stale_days: s.stale_days });
+            }
+            for (outcome, word) in [(Outcome::Open, "open"), (Outcome::Won, "won"), (Outcome::Lost, "lost")] {
+                ensure!(new.iter().any(|s| s.outcome == outcome), "Keep at least one {word} stage.");
+            }
+            for s in &new {
+                step.put(old.iter().find(|o| o.id == s.id), s)?;
+            }
+            for gone in old.iter().filter(|o| !new.iter().any(|n| n.id == o.id)) {
+                if deals_in(t, &gone.id)? > 0 {
+                    let to = moves.get(&gone.id).with_context(|| format!("There are still deals in {}. Choose where they go.", gone.name))?;
+                    ensure!(new.iter().any(|n| n.id == *to), "Choose a stage that stays.");
+
+                    step.repoint(t, "deal", "stage", &gone.id, to)?;
+                }
+                step.remove(t, "stage", &gone.id)?;
+            }
+            Ok((format!("Changed the stages of {}", p.name), ()))
         })
     }
 }

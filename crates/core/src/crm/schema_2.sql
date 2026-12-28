@@ -8,7 +8,9 @@ CREATE TABLE stages (
   pipeline TEXT NOT NULL REFERENCES pipelines (id) DEFERRABLE INITIALLY DEFERRED,
   name TEXT NOT NULL,
   outcome TEXT NOT NULL CHECK (outcome IN ('open', 'won', 'lost')),
-  position INTEGER NOT NULL
+  position INTEGER NOT NULL,
+  chance INTEGER,
+  stale_days INTEGER
 ) STRICT;
 CREATE INDEX stage_order ON stages (pipeline, position);
 CREATE INDEX stage_outcome ON stages (outcome, id);

@@ -47,7 +47,7 @@ function backend() {
       if (!contact) throw "That contact is gone.";
       return structuredClone({ contact, company: company(contact), deals: of("deals"), tasks: of("tasks"), notes: of("notes"), drafts: of("drafts") });
     },
-    crm_board: () => store.business.stages.map(s => { const here = store.deals.filter(d => d.stage === s.id); return structuredClone({ stage: s.id, count: here.length, value: value(here), deals: here.map(named) }); }),
+    crm_board: a => store.business.stages.filter(s => s.pipeline === a.pipeline).map(s => { const here = store.deals.filter(d => d.stage === s.id); return structuredClone({ stage: s.id, count: here.length, value: value(here), deals: here.map(named) }); }),
     past_drafts: () => store.drafts.filter(d => !needs(d)).map(named),
     set_business: a => {
       if (!a.name.trim()) throw "Enter the name of your business.";
@@ -62,6 +62,9 @@ function backend() {
       did(`Added ${rest.name}`);
       return put("contacts", a.id, { ...rest, company_id: c?.id ?? null }, { more_emails: [], more_phones: [], legal: "", consent: {} });
     },
+    save_stages: a => { store.business.stages = a.stages.map(s => ({ ...s, id: s.id ?? id(), pipeline: a.pipeline })); for (const d of store.deals) d.stage = a.moves[d.stage] ?? d.stage; },
+    save_pipeline: a => { const p = { id: id(), name: a.name }; store.business.stages.push(...store.business.stages.map(s => ({ ...s, id: id(), pipeline: p.id }))); store.business.pipelines.push(p); },
+    save_field: a => { const f = store.business.fields.find(x => x.id === a.id); if (f) return Object.assign(f, a.input); store.business.fields.push({ id: id(), on: a.on, kind: a.kind, removed: false, options: [], ...a.input }); },
     save_company: a => put("companies", a.id, a.input),
     save_deal: a => {
       const input = { ...a.input };
@@ -263,6 +266,32 @@ function backend() {
     await page.locator(".line").first().waitFor();
     await shot(`8-${tab.toLowerCase().replaceAll(" ", "-")}`);
   }
+  await nav("Settings");
+  await page.locator(".setnav").getByRole("button", { name: "Business" }).click();
+  await click("Change steps");
+  await dialog.getByLabel("Name of step 1").fill("Lead");
+  await dialog.getByLabel("Days until a deal is stuck in Negotiation").fill("2");
+  await dialog.getByRole("button", { name: "Remove Discovery call" }).click();
+  await dialog.getByLabel("Deals in Discovery call go to").selectOption({ label: "Lead" });
+  await dialog.getByRole("button", { name: "Move Negotiation up" }).click();
+  await shot("8-steps");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await see("Lead → Negotiation → Proposal sent → Signed → Lost");
+  assert.deepEqual((await last("save_stages")).moves, { discovery_call: "enquiry" });
+  await page.getByRole("group", { name: "Extra fields on deals" }).getByRole("button").click();
+  await dialog.getByRole("button", { name: "Add field" }).click();
+  await dialog.getByLabel("Name", { exact: true }).fill("Handover");
+  await dialog.getByLabel("What it holds").selectOption("date");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await see("Service, Handover");
+  await click("Add pipeline");
+  await dialog.getByLabel("Name", { exact: true }).fill("Renewals");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await see("Renewals");
+  await nav("Deals");
+  await see(/^Stuck: 3 days/);
+  await page.getByLabel("Pipeline", { exact: true }).selectOption({ label: "Renewals" });
+  await page.waitForFunction(() => !document.querySelector(".dealcard"));
   await nav("Apps");
   await see("Swytchcode passes it on");
   await see("Razorpay");

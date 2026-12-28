@@ -388,6 +388,88 @@ fn search_works_in_hindi_by_phone_and_follows_renames() {
     assert!(crm.contacts(&ListQuery { search: "-".into(), ..Default::default() }).unwrap().rows.is_empty());
 }
 
+// ---------- pipelines
+
+fn keep(s: &Stage) -> StageInput {
+    StageInput { id: Some(s.id.clone()), name: s.name.clone(), outcome: s.outcome, chance: s.chance, stale_days: s.stale_days }
+}
+
+fn stages_of(crm: &Crm, pipeline: &str) -> Vec<Stage> {
+    crm.business().unwrap().unwrap().stages.into_iter().filter(|s| s.pipeline == pipeline).collect()
+}
+
+#[test]
+fn a_stage_with_deals_goes_only_when_they_have_a_place() {
+    let _key = test_key();
+    let (_dir, mut crm) = open();
+    let c = person(&mut crm, "Asha");
+    let d = deal_for(&mut crm, &c.id);
+    let old = stages_of(&crm, "main");
+    // Everything at once: a rename, a new stage in front, another order, and the first one gone.
+    let mut list: Vec<StageInput> = old[1..].iter().map(keep).collect();
+    list[0].name = "First call".into();
+    list[0].chance = Some(20);
+    list[0].stale_days = Some(14);
+    list.swap(1, 2);
+    list.insert(0, StageInput { id: None, name: "Referred".into(), outcome: Outcome::Open, chance: None, stale_days: None });
+    let moves = |to: &str| std::collections::BTreeMap::from([(d.stage.clone(), to.to_string())]);
+    assert!(crm.set_stages("main", &list, &Default::default()).unwrap_err().to_string().contains("still deals in Enquiry"));
+    assert!(crm.set_stages("main", &list, &moves("enquiry")).is_err(), "it goes away too");
+    assert_eq!(stages_of(&crm, "main"), old, "nothing changed halfway");
+    crm.set_stages("main", &list, &moves("discovery_call")).unwrap();
+    let now = stages_of(&crm, "main");
+    assert_eq!(now.iter().map(|s| s.name.as_str()).collect::<Vec<_>>(), ["Referred", "First call", "Negotiation", "Proposal sent", "Signed", "Lost"]);
+    assert_eq!((now[1].chance, now[1].stale_days, crm.deal(&d.id).unwrap().stage.as_str()), (Some(20), Some(14), "discovery_call"));
+    assert_eq!(deal_for(&mut crm, &c.id).stage, now[0].id, "new deals start in the first open stage");
+    let newest = crm.history(1).unwrap()[0].seq;
+    crm.undo(newest).unwrap();
+    crm.undo(newest - 1).unwrap();
+    assert_eq!((stages_of(&crm, "main"), crm.deal(&d.id).unwrap().stage), (old.clone(), d.stage.clone()));
+
+    let all: Vec<StageInput> = old.iter().map(keep).collect();
+    type Edit = fn(&mut Vec<StageInput>);
+    let bad: [(&str, Edit); 7] = [
+        ("no won stage", |l| l.retain(|s| s.outcome != Outcome::Won)),
+        ("an open stage turned won", |l| l[1].outcome = Outcome::Won),
+        ("two with one name", |l| l[1].name = "ENQUIRY".into()),
+        ("no name", |l| l[1].name = " ".into()),
+        ("a chance over 100", |l| l[1].chance = Some(101)),
+        ("zero days", |l| l[1].stale_days = Some(0)),
+        ("an unknown id", |l| l[1].id = Some("elsewhere".into())),
+    ];
+    for (why, edit) in bad {
+        let mut list = all.clone();
+        edit(&mut list);
+        assert!(crm.set_stages("main", &list, &Default::default()).is_err(), "{why}");
+    }
+}
+
+#[test]
+fn a_second_pipeline_has_its_own_board() {
+    let _key = test_key();
+    let (_dir, mut crm) = open();
+    let c = person(&mut crm, "Asha");
+    let p = crm.add_pipeline("Renewals").unwrap();
+    let theirs = stages_of(&crm, &p.id);
+    assert_eq!(theirs.len(), stages_of(&crm, "main").len());
+    assert!(crm.add_pipeline("renewals").is_err() && crm.add_pipeline("").is_err());
+    let d = deal_for(&mut crm, &c.id);
+    crm.update_deal(By::Person, &d.id, &DealInput { stage: Some(theirs[1].id.clone()), ..Default::default() }).unwrap();
+    // Said by name, a stage means the one in the pipeline the deal is in.
+    assert_eq!(crm.update_deal(By::Agent, &d.id, &DealInput { stage: Some("Proposal sent".into()), ..Default::default() }).unwrap().stage, theirs[2].id);
+    let count = |crm: &Crm, id: &str| crm.board(id, 9).unwrap().iter().map(|c| c.count).sum::<i64>();
+    assert_eq!((count(&crm, "main"), count(&crm, &p.id)), (0, 1));
+    assert!(crm.remove_pipeline(&p.id).is_err(), "it has a deal");
+    assert!(crm.remove_pipeline("main").is_err(), "new deals start there");
+    crm.rename_pipeline(&p.id, "Yearly renewals").unwrap();
+    crm.delete_deal(&d.id).unwrap();
+    crm.remove_pipeline(&p.id).unwrap();
+    assert_eq!(crm.business().unwrap().unwrap().pipelines.len(), 1);
+    let seq = crm.history(1).unwrap()[0].seq;
+    crm.undo(seq).unwrap();
+    assert_eq!(stages_of(&crm, &p.id), theirs);
+}
+
 // ---------- people and companies
 
 #[test]

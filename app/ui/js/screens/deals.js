@@ -4,6 +4,10 @@ import { S, dealWord, fieldsOf } from "../state.js";
 import { go, refresh } from "../app.js";
 import { t, plural } from "../strings.js";
 
+let shown = null;  // the pipeline on the board
+/** Steps to choose from, with the pipeline in front once there is more than one. */
+const stepOptions = b => b.stages.map(s => [s.id, b.pipelines.length > 1 ? `${b.pipelines.find(p => p.id === s.pipeline)?.name}: ${s.name}` : s.name]);
+
 const INPUT = { number: "text", date: "date", link: "url", text: "text" };
 /** The form field for a custom field, and what was typed in all of them. */
 export const fieldInput = (f, value) => ({ key: `field:${f.id}`, label: f.name, value: value ?? "", type: INPUT[f.kind],
@@ -30,7 +34,7 @@ export async function editDeal(d, contact = null) {
       { key: "contact_id", label: t("deal.contact"), value: own?.id ?? people[0].id, options: people.map(c => [c.id, [c.name, c.company].filter(Boolean).join(", ")]) },
       { key: "amount", label: t("deal.amount"), value: d?.amount == null ? "" : String(d.amount / 100), hint: t("deal.amountHint") },
       { key: "currency", label: t("business.currency"), value: d?.currency ?? b.currency, options: S.crm.currencies.map(c => [c, t(`currency.${c}`)]) },
-      { key: "stage", label: t("deal.stage"), value: d?.stage ?? b.stages[0].id, options: b.stages.map(s => [s.id, s.name]) },
+      { key: "stage", label: t("deal.stage"), value: d?.stage ?? b.stages.find(s => s.outcome === "open" && s.pipeline === (shown ?? s.pipeline))?.id, options: stepOptions(b) },
       ...fields.map(f => fieldInput(f, d?.fields[f.id])),
     ],
     save: async v => {
@@ -42,20 +46,22 @@ export async function editDeal(d, contact = null) {
 
 function card(d) {
   const b = S.crm.business;
-  const stage = el("select", { ariaLabel: t("deal.stageOf", { title: d.title }), onchange: () => { stage.blur(); move(d, stage.value); } }, ...b.stages.map(s => el("option", { value: s.id, selected: s.id === d.stage }, s.name)));
-  const days = Math.floor((Date.now() - new Date(d.stage_since)) / 864e5);
+  const stage = el("select", { ariaLabel: t("deal.stageOf", { title: d.title }), onchange: () => { stage.blur(); move(d, stage.value); } }, ...stepOptions(b).map(([id, name]) => el("option", { value: id, selected: id === d.stage }, name)));
+  const days = Math.floor((Date.now() - new Date(d.stage_since)) / 864e5), limit = b.stages.find(s => s.id === d.stage)?.stale_days, stuck = limit && days >= limit;
   const c = el("li", { className: "dealcard", draggable: true, ondragstart: ev => { ev.dataTransfer.setData("text/plain", d.id); ev.dataTransfer.effectAllowed = "move"; } },
     el("button", { type: "button", className: "link rowname", onclick: () => editDeal(d) }, d.title),
     el("div", { className: "num amount" }, money(d.amount, d.currency) || t("deal.noAmount")),
-    el("div", { className: "dealfoot" }, face(d.contact), el("small", { className: "grow" }, d.contact), days > 0 ? el("small", { className: "age" }, icon("clock", 14), plural("deal.days", days)) : null),
+    el("div", { className: "dealfoot" }, face(d.contact), el("small", { className: "grow" }, d.contact), days > 0 ? el("small", { className: stuck ? "age bad" : "age" }, icon("clock", 14), stuck ? t("deal.stuck", { days: plural("deal.days", days) }) : plural("deal.days", days)) : null),
     stage);
   return c;
 }
 
 export default {
   async render(main) {
-    const b = S.crm.business, columns = await quiet("crm_board", { pipeline: b.pipelines[0].id });
+    const b = S.crm.business, columns = await quiet("crm_board", { pipeline: (b.pipelines.find(p => p.id === shown) ?? b.pipelines[0]).id });
     main.append(head(t("deal.title"), moneys(S.crm.summary.open_value) ? t("deal.openValue", { value: moneys(S.crm.summary.open_value) }) : null, button(t("deal.addOne", { deal: dealWord() }), () => editDeal(null), { primary: true, ico: "add" })));
+    if (b.pipelines.length > 1) main.append(el("div", { className: "toolbar" }, el("select", { ariaLabel: t("pipe.show"), onchange: ev => { shown = ev.target.value; ev.target.blur(); refresh(); } },
+      ...b.pipelines.map(p => el("option", { value: p.id, selected: p.id === shown }, p.name)))));
     main.append(el("div", { className: "board", tabIndex: 0, role: "region", ariaLabel: t("deal.title") }, ...columns.map(({ stage, count, value, deals: here }) => {
       const s = b.stages.find(x => x.id === stage);
       const col = el("section", { className: `col ${s.outcome}`, ariaLabel: s.name },
