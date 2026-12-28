@@ -53,6 +53,11 @@ pub(super) fn of_contact(c: &Connection, id: &str, limit: usize) -> Result<Vec<T
     rows(c, &format!("WHERE r.contact_id = ?1 ORDER BY r.done, r.due = '', r.due LIMIT {limit}"), &[id.to_owned().into()])
 }
 
+/// One deal's tasks, open ones first.
+pub(super) fn of_deal(c: &Connection, id: &str, limit: usize) -> Result<Vec<Task>> {
+    rows(c, &format!("WHERE r.deal_id = ?1 ORDER BY r.done, r.due = '', r.due LIMIT {limit}"), &[id.to_owned().into()])
+}
+
 impl Crm {
     pub fn open_tasks(&self, limit: usize) -> Result<Vec<TaskRow>> {
         open(self.db(), limit)

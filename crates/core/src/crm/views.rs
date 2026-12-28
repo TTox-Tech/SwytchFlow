@@ -61,6 +61,18 @@ pub struct CompanyCard {
     pub deals: Vec<DealRow>,
 }
 
+/// One deal with everything about it. Long lists are cut at 50.
+#[derive(Debug, Serialize)]
+pub struct DealCard {
+    pub deal: Deal,
+    pub contact: Contact,
+    pub company: Option<Company>,
+    /// Who else is on it.
+    pub people: Vec<PartRow>,
+    pub tasks: Vec<Task>,
+    pub drafts: Vec<Draft>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct Hit {
     pub kind: String,
@@ -114,6 +126,21 @@ impl Crm {
                 tasks: work::of_contact(c, id, CARD)?,
                 notes: notes(c, id, CARD)?,
                 drafts: outbox::of_contact(c, id, CARD)?,
+                contact,
+            })
+        })
+    }
+
+    pub fn deal_card(&self, id: &str) -> Result<DealCard> {
+        self.snapshot(|c| {
+            let deal: Deal = get(c, id)?;
+            let contact: Contact = get(c, &deal.contact_id)?;
+            Ok(DealCard {
+                company: contact.company_id.as_ref().map(|k| find(c, k)).transpose()?.flatten(),
+                people: sales::people_on(c, id, CARD)?,
+                tasks: work::of_deal(c, id, CARD)?,
+                drafts: outbox::of_deal(c, id, CARD)?,
+                deal,
                 contact,
             })
         })

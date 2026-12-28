@@ -7,6 +7,7 @@ import { t, plural } from "./strings.js";
 const OPS = { text: ["has", "has_not", "is", "is_not", "empty", "filled"], choice: ["is", "is_not", "empty", "filled"], tags: ["has", "has_not", "empty", "filled"], number: ["is", "more", "less"],
   day: ["older", "within", "ahead", "before", "after", "is", "empty", "filled"] };
 const alone = op => op === "empty" || op === "filled", DAYS = ["older", "within", "ahead"];
+const READ = { contact: "crm_contacts", company: "crm_companies", deal: "crm_deals" };
 const KIND = { number: "number", date: "day", choice: "choice", yes_no: "choice" };
 export const yesNo = () => [["yes", t("field.yes")], ["no", t("field.no")]];
 /** The custom fields of a kind of record, as something to filter by. */
@@ -44,9 +45,9 @@ function editFilter(filter, fields, done) {
 }
 
 /** Which columns the list shows. */
-function editColumns(cols, shown, done) {
+export function editColumns(cols, shown, done, title = t("columns.title")) {
   const boxes = cols.map(c => el("input", { type: "checkbox", checked: shown.includes(c.key), value: c.key }));
-  confirm({ title: t("columns.title"), text: el("div", { className: "choices" }, ...cols.map((c, i) => el("label", { className: "row" }, boxes[i], el("span", {}, c.label)))), yes: t("columns.show"), run: () => done(boxes.filter(b => b.checked).map(b => b.value)) });
+  confirm({ title, text: el("div", { className: "choices" }, ...cols.map((c, i) => el("label", { className: "row" }, boxes[i], el("span", {}, c.label)))), yes: t("columns.show"), run: () => done(boxes.filter(b => b.checked).map(b => b.value)) });
 }
 
 /**
@@ -78,7 +79,7 @@ export async function views({ on, state, ready, cols, usual, fields, redraw }) {
   return { tabs, tools: [
     button(rules ? plural("filter.count", rules) : t("filter.title"), () => editFilter(look.filter, [...fields, ...own(on)], async filter => {
       // Asked once before the dialog closes, so a rule that does not fit is said in it.
-      if (filter.rules.length) await quiet(on === "contact" ? "crm_contacts" : "crm_companies", { query: { filter, limit: 1 } });
+      if (filter.rules.length) await quiet(READ[on], { query: { filter, limit: 1 } });
       state.filter = filter;
       return redraw();
     }), { ico: "filter" }),

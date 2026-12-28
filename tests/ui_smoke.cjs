@@ -33,7 +33,8 @@ function backend() {
   };
   const needs = d => ["waiting", "sending", "unknown"].includes(d.state);
   const company = c => store.companies.find(x => x.id === c.company_id) ?? null;
-  const named = x => ({ ...x, contact: store.contacts.find(c => c.id === x.contact_id)?.name ?? null, deal: store.deals.find(d => d.id === x.deal_id)?.title ?? null });
+  const named = x => ({ ...x, contact: store.contacts.find(c => c.id === x.contact_id)?.name ?? null, deal: store.deals.find(d => d.id === x.deal_id)?.title ?? null,
+    ...("stage_since" in x ? { company: company(store.contacts.find(c => c.id === x.contact_id))?.name ?? null, next_task: store.tasks.find(k => k.deal_id === x.id && !k.done)?.title ?? null, next_due: store.tasks.find(k => k.deal_id === x.id && !k.done)?.due ?? null } : {}) });
   const value = deals => { const sum = {}; for (const d of deals) if (d.amount != null) sum[d.currency] = (sum[d.currency] ?? 0) + d.amount; return sum; };
   const listeners = {}, calls = window.calls = [];
   const commands = {
@@ -64,11 +65,19 @@ function backend() {
     duplicates: () => { const same = store.contacts.filter(c => c.phone && store.contacts.some(o => o !== c && o.phone === c.phone)); return same.length ? [{ why: "phone", contacts: structuredClone(same) }] : []; },
     merge_contacts: a => { const [k, g] = [a.keep, a.gone].map(x => store.contacts.find(c => c.id === x)); for (const f of a.take) k[f] = g[f]; store.contacts = store.contacts.filter(c => c !== g); did(`Merged ${g.name} into ${k.name}`); return k; },
     crm_search: a => { const has = x => JSON.stringify(x).toLowerCase().includes(a.words.toLowerCase()); return [...store.contacts.filter(c => has([c, company(c)?.name])).map(c => ({ kind: "contact", id: c.id, title: c.name, detail: company(c)?.name ?? "" })), ...store.deals.filter(has).map(d => ({ kind: "deal", id: d.id, title: d.title, detail: named(d).contact })), ...store.companies.filter(has).map(k => ({ kind: "company", id: k.id, title: k.name, detail: k.domain ?? "" }))]; },
-    crm_deal: a => store.deals.find(d => d.id === a.id),
-    deal_people: a => store.parts.filter(p => p.deal_id === a.deal).map(named),
+    deal_card: a => { const deal = store.deals.find(d => d.id === a.id), of = list => store[list].filter(x => x.deal_id === a.id); if (!deal) throw "That deal is gone."; const contact = store.contacts.find(c => c.id === deal.contact_id); return structuredClone({ deal, contact, company: company(contact), people: of("parts").map(named), tasks: of("tasks"), drafts: of("drafts") }); },
+    crm_forecast: a => {
+      const months = {}, of = d => store.business.stages.find(s => s.id === d.stage), won = store.deals.filter(d => of(d).pipeline === a.pipeline && of(d).outcome === "won");
+      for (const d of store.deals.filter(d => of(d).pipeline === a.pipeline && of(d).outcome === "open")) { const m = months[d.closes.slice(0, 7)] ??= { count: 0, value: {}, likely: {} }; m.count++; if (d.amount != null) { m.value[d.currency] = (m.value[d.currency] ?? 0) + d.amount; if (of(d).chance != null) m.likely[d.currency] = (m.likely[d.currency] ?? 0) + Math.round(d.amount * of(d).chance / 100); } }
+      return { months: Object.entries(months).map(([month, m]) => ({ month, ...m })).sort((x, y) => (x.month || "9").localeCompare(y.month || "9")), won: won.length, won_value: value(won) };
+    },
     link_person: a => put("parts", null, { deal_id: a.deal, contact_id: a.contact, role: a.role }),
     unlink_person: a => { store.parts = store.parts.filter(p => p.id !== a.id); },
-    crm_deals: ({ query }) => ({ rows: store.deals.map(named).filter(d => JSON.stringify(d).toLowerCase().includes((query.search ?? "").toLowerCase())), next: null }),
+    crm_deals: ({ query }) => {
+      const at = d => store.business.stages.find(s => s.id === d.stage), has = { is: (v, x) => v === x, after: (v, x) => v && v > x, before: (v, x) => v && v < x, empty: v => !v, ahead: v => !!v, older: (v, x) => v && v < new Date(Date.now() - x * 864e5).toISOString().slice(0, 10) };
+      const all = store.deals.map(named).filter(d => (query.filter?.rules ?? []).every(r => has[r.op]({ outcome: at(d).outcome, pipeline: at(d).pipeline, stuck: "no" }[r.field] ?? d[r.field] ?? "", r.value)));
+      return { rows: all.filter(d => JSON.stringify(d).toLowerCase().includes((query.search ?? "").toLowerCase())), next: null };
+    },
     contact_card: a => {
       const contact = store.contacts.find(c => c.id === a.id), of = list => store[list].filter(x => x.contact_id === a.id);
       if (!contact) throw "That contact is gone.";
@@ -90,8 +99,9 @@ function backend() {
       return put("contacts", a.id, { ...rest, ...(company === undefined ? {} : { company_id: c?.id ?? null }) }, { more_emails: [], more_phones: [], legal: "", consent: {} });
     },
     add_activity: a => put("activities", null, { ...a.input, at: new Date(a.input.at).toISOString() }),
-    contact_timeline: a => {
-      const of = (list, make) => store[list].filter(x => x.contact_id === a.id).map(make);
+    deal_timeline: a => commands.contact_timeline(a, "deal_id"),
+    contact_timeline: (a, key = "contact_id") => {
+      const of = (list, make) => store[list].filter(x => x[key] === a.id).map(make);
       return { next: null, rows: [...of("activities", x => ({ ...x, detail: x.text })), ...of("notes", x => ({ at: x.created, kind: "note", id: x.id, title: "", detail: x.text })), ...of("tasks", x => ({ at: x.created, kind: "task", id: x.id, title: x.title, detail: x.due })),
         ...of("drafts", x => ({ at: x.updated, kind: "draft", id: x.id, title: x.action.subject ?? x.action.title, detail: x.state }))].sort((x, y) => y.at.localeCompare(x.at)) };
     },
@@ -104,16 +114,18 @@ function backend() {
     save_deal: a => {
       const input = { ...a.input };
       if ("amount" in input) input.amount = input.amount ? Math.round(Number(input.amount) * 100) : null;
-      did(a.id ? "Changed a deal" : `Added ${input.title}`);
-      return put("deals", a.id, input, { stage_since: new Date(Date.now() - 3 * 864e5).toISOString() });
+      const was = store.deals.find(d => d.id === a.id);
+      did(!was ? `Added ${input.title}` : input.stage && input.stage !== was.stage ? `Moved ${was.title}` : `Changed ${was.title}`);
+      if (was && input.fields) input.fields = { ...was.fields, ...input.fields };
+      return put("deals", a.id, input, { stage_since: new Date(Date.now() - 3 * 864e5).toISOString(), closes: "", lost_reason: "", fields: {} });
     },
-    add_task: a => { did(`Added task ${a.input.title}`); return put("tasks", null, { contact_id: null, deal_id: null, ...a.input }, { done: false }); },
+    add_task: a => { did(`Added task ${a.input.title}`); return put("tasks", null, { contact_id: store.deals.find(d => d.id === a.input.deal_id)?.contact_id ?? null, deal_id: null, ...a.input }, { done: false }); },
     finish_task: a => put("tasks", a.id, { done: a.done }),
-    add_note: a => put("notes", null, { contact_id: a.contactId, text: a.text }),
+    add_note: a => put("notes", null, { contact_id: a.contactId, deal_id: a.dealId, text: a.text }),
     delete_contact: a => { store.contacts = store.contacts.filter(c => c.id !== a.id); },
     crm_history: a => store.history.slice(0, a.limit),
     undo_change: a => { store.history.find(x => x.seq === a.seq).undone = true; return "Undone."; },
-    draft_email: a => put("drafts", null, { contact_id: a.contactId, deal_id: null, by: "person", state: "waiting", note: "", hash: "h1", action: { kind: "email", to: store.contacts.find(c => c.id === a.contactId).email, subject: a.subject, body: a.body, marketing: a.marketing } }),
+    draft_email: a => put("drafts", null, { contact_id: a.contactId, deal_id: a.dealId, by: "person", state: "waiting", note: "", hash: "h1", action: { kind: "email", to: store.contacts.find(c => c.id === a.contactId).email, subject: a.subject, body: a.body, marketing: a.marketing } }),
     edit_draft: a => put("drafts", a.id, { action: a.action, hash: "h2" }),
     renew_draft: a => put("drafts", a.id, { state: "waiting" }),
     reject_draft: a => put("drafts", a.id, { state: "rejected" }),
@@ -155,7 +167,7 @@ function backend() {
   }).listen(0, "127.0.0.1");
   await new Promise(r => server.once("listening", r));
   const browser = await chromium.launch();
-  const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: SHOTS ? 2 : 1 });
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, hasTouch: true, deviceScaleFactor: SHOTS ? 2 : 1 });
   page.setDefaultTimeout(5000);
   require.main.page = page;
   const problems = [];
@@ -218,17 +230,85 @@ function backend() {
     await dialog.getByLabel("Amount").fill(amount);
     await dialog.getByLabel("Step").selectOption(stage);
     await dialog.getByRole("button", { name: "Add", exact: true }).click();
-    await page.getByRole("button", { name: title }).waitFor();
+    await page.getByRole("button", { name: title, exact: true }).waitFor();
   }
   await see("₹3,70,000.50 open");
   await shot("2-deals");
-  await page.getByLabel("Step of Product photos").selectOption("discovery_call");
-  await page.locator(".col", { hasText: "Discovery call" }).getByRole("button", { name: "Product photos" }).waitFor();
+  // A deal moves with the keyboard, the mouse or a finger. Afterwards the keyboard is still on it.
+  const col = name => page.locator(".col", { hasText: name }), menu = page.locator(".menu"), deal = (title, where = page) => where.getByRole("button", { name: title, exact: true });
+  await page.getByRole("button", { name: "Move Product photos" }).press("Enter");
+  await page.keyboard.press("ArrowUp");
+  assert.equal(await page.evaluate(() => document.activeElement.innerText), "Lost", "the arrows go round in the menu");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await deal("Product photos", col("Discovery call")).waitFor();
   assert.deepEqual((await last("save_deal")).input, { stage: "discovery_call" });
-  // Both ends of the drag in view first: a scroll while the button is down would pick up the card next to it.
-  await page.locator(".col.won").evaluate(c => { c.parentElement.scrollLeft = c.offsetLeft + c.offsetWidth - c.parentElement.offsetLeft - c.parentElement.clientWidth; });
-  await page.locator(".dealcard", { hasText: "Product photos" }).dragTo(page.locator(".col.won"));
-  await page.locator(".col.won").getByRole("button", { name: "Product photos" }).waitFor();
+  await page.waitForFunction(() => document.activeElement.getAttribute("aria-label") === "Move Product photos");
+  await see("Moved Product photos", page.locator("#live"));
+  await page.locator(".dealcard", { hasText: "Product photos" }).dragTo(col("Proposal sent"));
+  await deal("Product photos", col("Proposal sent")).waitFor();
+  assert.match(await col("Proposal sent").innerText(), /₹3,30,000\.50/, "the total follows");
+  await page.getByRole("button", { name: "Move Product photos" }).tap();
+  await menu.getByRole("button", { name: "Signed" }).tap();
+  await page.locator(".col.won small", { hasText: "1" }).waitFor();
+  await page.locator(".col.won button").click();
+  await deal("Product photos", page.locator(".col.won")).waitFor();
+  await click("Cards");
+  await dialog.getByLabel("Should close on").check();
+  await dialog.getByRole("button", { name: "Show", exact: true }).click();
+  // The page of one deal.
+  await click("Website redesign");
+  await page.getByRole("heading", { name: "Website redesign", exact: true }).waitFor();
+  await see("Nothing is planned");
+  await click("Edit Should close on");
+  await page.getByLabel("Should close on", { exact: true }).fill("2026-11-20");
+  await page.keyboard.press("Enter");
+  await see(/^It should have closed on/);
+  assert.deepEqual((await last("save_deal")).input, { closes: "2026-11-20" });
+  await page.getByPlaceholder("What needs doing?").fill("Ask about the logo");
+  await click("Add");
+  await see("Ask about the logo");
+  await page.getByPlaceholder("Write a note").fill("They want a shop too.");
+  await click("Save note");
+  await see("They want a shop too.");
+  await shot("2-deal");
+  await click("Lost");
+  await dialog.getByLabel("Why it was lost").selectOption({ label: "Price" });
+  await dialog.getByLabel("More about it").fill("20% over budget");
+  await shot("2-lost");
+  await dialog.getByRole("button", { name: "Mark as lost" }).click();
+  await see("Lost: Price: 20% over budget.");
+  await click("Proposal sent");
+  await see(/^It should have closed on/);
+  // The list and the forecast.
+  await nav("Deals");
+  await click("Forecast");
+  await see("November 2026");
+  await see(/^These steps have no chance to win/);
+  await click("Set the chances");
+  await dialog.getByLabel("Chance to win in Proposal sent, in percent").fill("40");
+  await dialog.getByLabel("Chance to win in Negotiation, in percent").fill("75");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await see("₹1,00,000");
+  assert.equal(await page.getByText(/^These steps have no chance/).count(), 0);
+  await shot("2-forecast");
+  await click("November 2026");
+  await page.waitForFunction(() => document.querySelectorAll("tbody tr").length === 1);
+  assert.deepEqual((await last("crm_deals")).query.filter.rules.slice(2), [{ field: "closes", op: "after", value: "2026-10-31" }, { field: "closes", op: "before", value: "2026-12-01" }]);
+  await page.getByRole("button", { name: "All", exact: true }).click();
+  await page.waitForFunction(() => document.querySelectorAll("tbody tr").length === 3);
+  await click("Edit Amount of Monthly retainer");
+  await page.getByLabel("Amount of Monthly retainer").fill("45000");
+  await page.keyboard.press("Enter");
+  await see("₹45,000");
+  assert.deepEqual((await last("save_deal")).input, { amount: "45000" });
+  await shot("2-deal-list");
+  await click("Quick look at Monthly retainer");
+  await see("Nothing is planned", page.locator("#dock"));
+  await page.locator("#dock").getByRole("button", { name: "Close the panel" }).click();
+  await click("Board");
+  await page.locator(".board").waitFor();
+  await shot("2-board");
 
   await nav("Contacts");
   await page.getByLabel("Search contacts").fill("kaveri");
@@ -248,7 +328,7 @@ function backend() {
   await page.keyboard.press("ArrowDown");
   assert.match(await page.evaluate(() => document.activeElement.innerText), /Asha/);
   await click("Quick look at Asha Rao");
-  await see("Nothing is planned", page.locator("#dock"));
+  await see("Ask about the logo", page.locator("#dock"));
   await shot("3-list");
   // A list that can't be read says so, and can be asked again.
   await page.evaluate(() => { window.broken = true; });
@@ -376,15 +456,12 @@ function backend() {
   await shot("3-company");
   // Who else is on a deal.
   await click("Website redesign");
-  await dialog.getByRole("button", { name: "People" }).click();
-  await dialog.getByRole("button", { name: "Add a person" }).click();
+  await click("Add a person");
   await dialog.getByLabel("Contact", { exact: true }).fill("tom");
   await dialog.getByRole("option", { name: /Tom Reed/ }).click();
   await dialog.getByLabel("What they do here").fill("Signs");
   await dialog.getByRole("button", { name: "Add a person" }).click();
-  await see("People on Website redesign", dialog);
-  await see("Signs", dialog);
-  await dialog.getByRole("button", { name: "Close" }).click();
+  await see("Signs");
 
   await nav("Settings");
   await click("Assistant");
@@ -472,6 +549,12 @@ function backend() {
   await see(/^Stuck: 3 days/);
   await page.getByLabel("Pipeline", { exact: true }).selectOption({ label: "Renewals" });
   await page.waitForFunction(() => !document.querySelector(".dealcard"));
+  await page.getByLabel("Pipeline", { exact: true }).selectOption({ label: "Sales" });
+  await page.getByRole("button", { name: "Move Monthly retainer" }).click();
+  await menu.getByRole("button", { name: "To Renewals" }).click();
+  await see("Moved Monthly retainer", page.locator("#live"));
+  await page.getByLabel("Pipeline", { exact: true }).selectOption({ label: "Renewals" });
+  await deal("Monthly retainer", col("Lead")).waitFor();
   await nav("Apps");
   await see("Swytchcode passes it on");
   await see("Razorpay");
@@ -524,7 +607,7 @@ function backend() {
   // What a person can press on each page, by name. A phone may show it elsewhere, never leave it out.
   const actions = () => page.evaluate(() => [...document.querySelectorAll("#main :is(button, select, input, textarea)")].filter(x => x.checkVisibility()).map(x => x.getAttribute("aria-label") ?? x.labels?.[0]?.innerText ?? x.innerText).map(x => x.trim()).filter(Boolean));
   const places = ["Today", "Contacts", "Companies", "Deals", "Approvals", "Assistant", "Apps", "Settings"], bar = page.locator("#bar");
-  const pages = [...places.map(p => [p, async () => {}]), ["Contacts", () => click("Asha Rao", false)], ["Companies", () => click("Kaveri Foods", false)]];
+  const pages = [...places.map(p => [p, async () => {}]), ["Contacts", () => click("Asha Rao", false)], ["Companies", () => click("Kaveri Foods", false)], ["Deals", () => click("Monthly retainer")], ["Deals", () => click("List")], ["Deals", () => click("Forecast")], ["Deals", () => click("Board")]];
   const onComputer = [];
   for (const [place, then] of pages) { await nav(place); await then(); await page.waitForTimeout(150); onComputer.push(await actions()); }
   await page.setViewportSize({ width: 800, height: 700 });
@@ -538,9 +621,10 @@ function backend() {
     await page.waitForTimeout(150);
     const here = new Set(await actions());
     if (place === "Approvals") { await page.locator(".queued").first().click(); for (const a of await actions()) here.add(a); }
-    const elsewhere = { Contacts: ["Changed"], Assistant: ["See the apps"] }[place] ?? [];  // under Sort, and under More
-    assert.deepEqual(onComputer[i].filter(a => !here.has(a) && !elsewhere.includes(a)), [], `${place} is missing something on a phone`);
-    await shot(`9-phone-${place.toLowerCase()}${i < places.length ? "" : "-one"}`);
+    // Orders are under Sort, the apps under More, and what a deal's row leaves out is changed on its page.
+    const elsewhere = { Contacts: /^Changed$/, Assistant: /^See the apps$/, Deals: /^(Amount|Should close on)$|^Edit .+ of / }[place];
+    assert.deepEqual(onComputer[i].filter(a => !here.has(a) && !elsewhere?.test(a)), [], `${place} is missing something on a phone`);
+    await shot(`9-phone-${place.toLowerCase()}${i < places.length ? "" : `-${i}`}`);
   }
   await bar.getByRole("button", { name: "More" }).click();
   await shot("9-phone-more");

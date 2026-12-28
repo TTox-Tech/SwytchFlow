@@ -1,7 +1,7 @@
 // The CRM screens: records, history, and the drafts a person decides on.
 use super::*;
 use std::collections::BTreeMap;
-use swytchflow_core::crm::{self, Action, Activity, ActivityInput, Alike, Bulk, By, Column, Company, CompanyCard, CompanyInput, CompanyRow, Contact, ContactCard, ContactInput, ContactRow, Deal, DealInput, DealRow, Draft, DraftRow, DraftState, Event, Field, FieldInput, FieldKind, Hit, Home, ListQuery, Moment, Note, Page, Part, PartRow, Pipeline, StageInput, Task, TaskInput, Template, View as SavedView, ViewInput};
+use swytchflow_core::crm::{self, Action, Activity, ActivityInput, Alike, Bulk, By, Column, Company, CompanyCard, CompanyInput, CompanyRow, Contact, ContactCard, ContactInput, ContactRow, Deal, DealCard, DealInput, DealRow, Draft, DraftRow, DraftState, Event, Field, FieldInput, FieldKind, Forecast, Hit, Home, ListQuery, Moment, Note, Page, Part, Pipeline, StageInput, Task, TaskInput, Template, View as SavedView, ViewInput};
 
 fn open() -> R<crm::Crm> {
     ctx()?.crm().map_err(e)
@@ -186,13 +186,13 @@ pub(crate) async fn crm_search(words: String) -> R<Vec<Hit>> {
 }
 
 #[tauri::command]
-pub(crate) async fn crm_deal(id: String) -> R<Deal> {
-    blocking(move || open()?.deal(&id).map_err(e)).await
+pub(crate) async fn deal_card(id: String) -> R<DealCard> {
+    blocking(move || open()?.deal_card(&id).map_err(e)).await
 }
 
 #[tauri::command]
-pub(crate) async fn deal_people(deal: String) -> R<Vec<PartRow>> {
-    blocking(move || open()?.deal_people(&deal).map_err(e)).await
+pub(crate) async fn crm_forecast(pipeline: String) -> R<Forecast> {
+    blocking(move || open()?.forecast(&pipeline).map_err(e)).await
 }
 
 #[tauri::command]
@@ -246,6 +246,11 @@ pub(crate) async fn add_activity(input: ActivityInput) -> R<Activity> {
 #[tauri::command]
 pub(crate) async fn contact_timeline(id: String, after: Option<String>) -> R<Page<Moment>> {
     blocking(move || open()?.contact_timeline(&id, after.as_deref(), 30).map_err(e)).await
+}
+
+#[tauri::command]
+pub(crate) async fn deal_timeline(id: String, after: Option<String>) -> R<Page<Moment>> {
+    blocking(move || open()?.deal_timeline(&id, after.as_deref(), 30).map_err(e)).await
 }
 
 #[tauri::command]

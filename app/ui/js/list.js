@@ -6,9 +6,9 @@ import { t, plural } from "./strings.js";
  * state: { search, filter, sort, descending }, kept by the caller so the list looks the same on return.
  * cols: [{ label, cell(row), sort, num, minor }]. The first one is the record's name; a minor one goes when there is little room.
  * tools: more buttons beside the search. bulk: [{ label, ico, exactly, run(ids) }], what can be done to the ticked ones.
- * open(row) opens a record, peek(row) shows it beside the list.
+ * name(row) is what it is called. open(row) opens a record, peek(row) shows it beside the list.
  */
-export function list({ command, state, cols, title, hint, tools = [], bulk, open, peek }) {
+export function list({ command, state, cols, title, hint, tools = [], bulk, open, peek, name = r => r.name }) {
   const search = el("input", { type: "search", value: state.search ?? "", placeholder: hint, ariaLabel: hint });
   const body = el("tbody", {}), more = el("div", {}), note = el("div", { role: "status" });
   let asked = 0, wait;
@@ -19,7 +19,7 @@ export function list({ command, state, cols, title, hint, tools = [], bulk, open
     boxes().forEach(b => { b.checked = ticked.has(b.value); });
     every.checked = ticked.size > 0 && boxes().every(b => b.checked);
   };
-  const tick = r => el("td", { className: "tickcell" }, el("input", { type: "checkbox", className: "tick", value: r.id, ariaLabel: t("list.tick", { name: reveal(r.name) }), onchange: ev => { if (ev.target.checked) ticked.add(r.id); else ticked.delete(r.id); mark(); } }));
+  const tick = r => el("td", { className: "tickcell" }, el("input", { type: "checkbox", className: "tick", value: r.id, ariaLabel: t("list.tick", { name: reveal(name(r)) }), onchange: ev => { if (ev.target.checked) ticked.add(r.id); else ticked.delete(r.id); mark(); } }));
   const every = el("input", { type: "checkbox", ariaLabel: t("list.tickAll"), onchange: () => { for (const b of boxes()) if (every.checked) ticked.add(b.value); else ticked.delete(b.value); mark(); } });
 
   const row = r => {
@@ -28,8 +28,8 @@ export function list({ command, state, cols, title, hint, tools = [], bulk, open
       return el("td", { className: [c.num && "num", c.minor && "minor"].filter(Boolean).join(" ") }, i ? content
         : el("button", { type: "button", className: "link rowname", onclick: () => open(r) }, content));
     });
-    return el("tr", { onclick: ev => { if (!ev.target.closest("button, .tickcell") && !String(getSelection())) open(r); } }, bulk ? tick(r) : null, ...cells,
-      el("td", { className: "act" }, el("button", { type: "button", className: "flat bare", ariaLabel: t("list.look", { name: r.name }), title: t("list.lookShort"), onclick: () => peek(r) }, icon("eye", 20))));
+    return el("tr", { onclick: ev => { if (!ev.target.closest("button, input, select, .tickcell") && !String(getSelection())) open(r); } }, bulk ? tick(r) : null, ...cells,
+      el("td", { className: "act" }, el("button", { type: "button", className: "flat bare", ariaLabel: t("list.look", { name: name(r) }), title: t("list.lookShort"), onclick: () => peek(r) }, icon("eye", 20))));
   };
   const read = async after => {
     const mine = ++asked;

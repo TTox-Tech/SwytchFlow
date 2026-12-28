@@ -62,7 +62,7 @@ const namePipeline = p => form({ title: t(p ? "pipe.rename" : "pipe.add"), yes: 
   save: async v => { await quiet("save_pipeline", { id: p?.id ?? null, name: v.name }); await refresh(); } });
 
 /** Every step of a pipeline in one list. Nothing changes until Save, and then all of it at once. */
-function editSteps(p) {
+export function editSteps(p) {
   const old = S.crm.business.stages.filter(s => s.pipeline === p.id), steps = old.map(s => ({ ...s })), moves = {};
   const box = el("div", { className: "steps" });
   const num = (s, key, max) => el("input", { type: "number", min: 0, max, value: s[key] ?? "", placeholder: t(`pipe.${key}`), ariaLabel: t(`pipe.${key}Of`, { name: s.name }), oninput: ev => { s[key] = ev.target.value === "" ? null : Number(ev.target.value); } });

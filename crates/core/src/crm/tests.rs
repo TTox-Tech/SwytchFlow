@@ -3,6 +3,7 @@ use super::kernel::line;
 use super::*;
 use crate::vault::test_key;
 use std::cell::RefCell;
+use std::collections::BTreeMap;
 
 fn open() -> (tempfile::TempDir, Crm) {
     let dir = tempfile::tempdir().unwrap();
@@ -412,7 +413,7 @@ fn a_stage_with_deals_goes_only_when_they_have_a_place() {
     list[0].stale_days = Some(14);
     list.swap(1, 2);
     list.insert(0, StageInput { id: None, name: "Referred".into(), outcome: Outcome::Open, chance: None, stale_days: None });
-    let moves = |to: &str| std::collections::BTreeMap::from([(d.stage.clone(), to.to_string())]);
+    let moves = |to: &str| BTreeMap::from([(d.stage.clone(), to.to_string())]);
     assert!(crm.set_stages("main", &list, &Default::default()).unwrap_err().to_string().contains("still deals in Enquiry"));
     assert!(crm.set_stages("main", &list, &moves("enquiry")).is_err(), "it goes away too");
     assert_eq!(stages_of(&crm, "main"), old, "nothing changed halfway");
@@ -829,6 +830,10 @@ fn screens(contact: &str, field: &str) -> Vec<Screen> {
         ("deals by amount", Box::new(|c| drop(c.deals(&ListQuery { sort: "amount".into(), ..Default::default() }).unwrap()))),
         ("deals by a custom field", Box::new(move |c| drop(c.deals(&ListQuery { sort: field.clone(), limit: 5, ..Default::default() }).unwrap()))),
         ("board", Box::new(|c| drop(c.board("main", 20).unwrap()))),
+        ("deals to close", Box::new(|c| drop(c.deals(&ListQuery { sort: "closes".into(), filter: filter(&[("outcome", Op::Is, "open"), ("stuck", Op::Is, "no"), ("closes", Op::Empty, "")]), ..Default::default() }).unwrap()))),
+        ("deal", Box::new(|c| drop(c.deal_card(&c.deals(&ListQuery { limit: 1, ..Default::default() }).unwrap().rows[0].deal.id).unwrap()))),
+        ("deal timeline", Box::new(|c| drop(c.deal_timeline(&c.deals(&ListQuery { limit: 1, ..Default::default() }).unwrap().rows[0].deal.id, None, 30).unwrap()))),
+        ("forecast", Box::new(|c| drop(c.forecast("main").unwrap()))),
         ("contact", Box::new(move |c| drop(c.contact_card(&contact).unwrap()))),
         ("timeline", Box::new(move |c| drop(c.contact_timeline(&same, None, 30).unwrap()))),
         ("search", Box::new(|c| drop(c.search("person 1", 20).unwrap()))),
@@ -897,6 +902,9 @@ fn lists_stay_fast_at_10_000_contacts() {
          SELECT 'c' || n, 'Person ' || n, 'p' || n || '@x.example', '[]', '98' || (10000000 + n), '[]', 'k' || (n % 2000 + 1), '', '', '', '[]', 0, '{\"state\":\"\",\"source\":\"\",\"day\":\"\"}', '{}', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z' FROM i;
          INSERT INTO notes SELECT 'n' || n, 'Hello', id, NULL, '2026-02-01T00:00:00Z' FROM contacts;
          INSERT INTO activities SELECT 'a' || n, 'call', '', '', '2026-03-01T00:00:00Z', NULL, id, NULL, '2026-03-01T00:00:00Z' FROM contacts;
+         INSERT INTO deals (id, title, contact_id, stage, amount, currency, fields, created, updated, stage_since, closes)
+         SELECT 'd' || n, 'Deal ' || n, id, CASE n % 3 WHEN 0 THEN 'enquiry' WHEN 1 THEN 'negotiation' ELSE 'signed' END, n * 100, 'INR', '{}', created, updated, created, '2027-0' || (n % 9 + 1) || '-10' FROM contacts;
+         INSERT INTO tasks (id, title, due, done, contact_id, deal_id, created) SELECT 't' || n, 'Call', '2026-05-01', 0, contact_id, id, created FROM deals;
          COMMIT; ANALYZE;",
     ).unwrap();
     let mut took = vec![];
@@ -914,8 +922,11 @@ fn lists_stay_fast_at_10_000_contacts() {
     time("no match", &|| crm.contacts(&find(&[("last_touch", Op::Within, "1"), ("place", Op::Has, "Goa")])).unwrap().rows.len());
     time("companies", &|| crm.companies(&q).unwrap().rows.len());
     time("duplicates", &|| crm.duplicates().unwrap().len());
+    time("board", &|| crm.board("main", 50).unwrap().iter().map(|c| c.deals.len()).sum());
+    time("forecast", &|| crm.forecast("main").unwrap().months.len());
+    time("deals that match nothing", &|| crm.deals(&find(&[("outcome", Op::Is, "open"), ("next_task", Op::Empty, "")])).unwrap().rows.len());
     println!("{took:?}");
-    assert_eq!(took.iter().map(|t| t.1).collect::<Vec<_>>(), [50, 50, 50, 0, 50, 0]);
+    assert_eq!(took.iter().map(|t| t.1).collect::<Vec<_>>(), [50, 50, 50, 0, 50, 0, 150, 6, 0]);
     // The target is 50 ms in the real app. This is an unoptimised build on a shared machine.
     assert!(took.iter().all(|t| t.2 < 1000), "{took:?}");
 }
@@ -1129,6 +1140,99 @@ fn a_deal_knows_who_else_is_on_it() {
     crm.undo(crm.history(1).unwrap()[0].seq).unwrap();
     crm.unlink_person(&on[0].part.id).unwrap();
     assert!(crm.deal_people(&d.id).unwrap().is_empty());
+}
+
+// ---------- deals: the day they close, why they are lost, the forecast
+
+fn put_deal(crm: &mut Crm, who: &str, amount: &str, currency: &str, stage: &str, closes: &str) -> Deal {
+    crm.add_deal(By::Person, &DealInput { title: Some("Work".into()), contact_id: Some(who.into()), amount: Some(amount.into()), currency: Some(currency.into()), stage: Some(stage.into()), closes: Some(closes.into()), ..Default::default() }).unwrap()
+}
+
+#[test]
+fn a_lost_deal_says_why_until_it_is_open_again() {
+    let _key = test_key();
+    let (_dir, mut crm) = open();
+    let c = person(&mut crm, "Asha");
+    let d = deal_for(&mut crm, &c.id);
+    let why = |s: &str| DealInput { lost_reason: Some(s.into()), ..Default::default() };
+    assert!(crm.update_deal(By::Person, &d.id, &why("Price")).is_err(), "it is not lost");
+    let lost = crm.update_deal(By::Agent, &d.id, &DealInput { stage: Some("lost".into()), ..why("Price") }).unwrap();
+    assert_eq!(lost.lost_reason, "Price");
+    assert_eq!(crm.update_deal(By::Person, &d.id, &DealInput { title: Some("Site".into()), ..Default::default() }).unwrap().lost_reason, "Price");
+    assert_eq!(crm.update_deal(By::Person, &d.id, &DealInput { stage: Some("negotiation".into()), ..Default::default() }).unwrap().lost_reason, "");
+    crm.undo(crm.history(1).unwrap()[0].seq).unwrap();
+    assert_eq!(crm.deal(&d.id).unwrap().lost_reason, "Price");
+    for bad in ["31 Dec", "2026-02-30"] {
+        assert!(crm.update_deal(By::Person, &d.id, &DealInput { closes: Some(bad.into()), ..Default::default() }).is_err());
+    }
+}
+
+#[test]
+fn the_forecast_is_the_sum_of_each_deal_times_its_chance() {
+    let _key = test_key();
+    let (_dir, mut crm) = open();
+    let c = person(&mut crm, "Asha");
+    let mut steps: Vec<StageInput> = stages_of(&crm, "main").iter().map(keep).collect();
+    (steps[0].chance, steps[1].chance, steps[2].chance) = (Some(33), Some(50), Some(0));
+    crm.set_stages("main", &steps, &BTreeMap::new()).unwrap();
+    // 0.01 at 33% three times is 0.0099: rounded together one paisa, rounded one by one nothing.
+    for _ in 0..3 {
+        put_deal(&mut crm, &c.id, "0.01", "INR", "enquiry", "2027-01-05");
+    }
+    put_deal(&mut crm, &c.id, "100.01", "USD", "discovery_call", "2027-01-31");
+    put_deal(&mut crm, &c.id, "9999999999999.99", "INR", "discovery_call", "2026-11-30");
+    put_deal(&mut crm, &c.id, "9999999999999.99", "INR", "proposal_sent", "2026-11-01");
+    put_deal(&mut crm, &c.id, "700", "INR", "negotiation", "");  // no chance was set for this stage
+    put_deal(&mut crm, &c.id, "", "INR", "enquiry", "");
+    put_deal(&mut crm, &c.id, "50", "INR", "signed", "2026-11-30");
+    put_deal(&mut crm, &c.id, "60", "INR", "lost", "2026-11-30");
+    let sums = |v: &[(&str, i64)]| v.iter().map(|(c, n)| ((*c).to_owned(), *n)).collect::<BTreeMap<_, _>>();
+    let month = |m: &str, count, value: &[(&str, i64)], likely: &[(&str, i64)]| Month { month: m.into(), count, value: sums(value), likely: sums(likely) };
+    let f = crm.forecast("main").unwrap();
+    assert_eq!(f.months, [
+        month("2026-11", 2, &[("INR", 1_999_999_999_999_998)], &[("INR", 500_000_000_000_000)]),
+        month("2027-01", 4, &[("INR", 3), ("USD", 10_001)], &[("INR", 1), ("USD", 5_001)]),
+        month("", 2, &[("INR", 70_000)], &[]),
+    ]);
+    assert_eq!((f.won, f.won_value), (1, sums(&[("INR", 5_000)])));
+    crm.db().execute("UPDATE deals SET stage_since = '2026-01-05T00:00:00Z' WHERE stage = 'signed'", []).unwrap();
+    assert_eq!(crm.forecast("main").unwrap().won, 0, "won in another month");
+    assert!(crm.forecast("other").unwrap().months.is_empty());
+}
+
+#[test]
+fn deals_are_found_by_what_holds_them_up() {
+    let _key = test_key();
+    let (_dir, mut crm) = open();
+    let c = person(&mut crm, "Asha");
+    let mut steps: Vec<StageInput> = stages_of(&crm, "main").iter().map(keep).collect();
+    steps[0].stale_days = Some(5);
+    crm.set_stages("main", &steps, &BTreeMap::new()).unwrap();
+    let old = put_deal(&mut crm, &c.id, "10", "INR", "enquiry", "2026-01-31");
+    let new = put_deal(&mut crm, &c.id, "20.50", "INR", "enquiry", "");
+    let won = put_deal(&mut crm, &c.id, "30", "USD", "signed", "2026-01-01");
+    crm.db().execute("UPDATE deals SET stage_since = '2026-01-05T00:00:00Z' WHERE id IN (?1, ?2)", [&old.id, &won.id]).unwrap();
+    crm.add_task(By::Person, &TaskInput { title: "Call".into(), deal_id: Some(new.id.clone()), ..Default::default() }).unwrap();
+    for (rules, want) in [
+        (vec![("stuck", Op::Is, "yes")], vec![&old]),
+        (vec![("outcome", Op::Is, "open"), ("next_task", Op::Empty, "")], vec![&old]),
+        (vec![("outcome", Op::Is, "open"), ("closes", Op::Older, "0")], vec![&old]),
+        (vec![("amount", Op::More, "20")], vec![&new, &won]),
+        (vec![("stage", Op::Is, "enquiry"), ("contact", Op::Has, "ash")], vec![&old, &new]),
+        (vec![("pipeline", Op::IsNot, "main")], vec![]),
+    ] {
+        let mut got: Vec<String> = crm.deals(&ListQuery { filter: filter(&rules), ..Default::default() }).unwrap().rows.into_iter().map(|d| d.deal.id).collect();
+        let mut want: Vec<String> = want.into_iter().map(|d| d.id.clone()).collect();
+        got.sort();
+        want.sort();
+        assert_eq!(got, want, "{rules:?}");
+    }
+    let by_day = crm.deals(&ListQuery { sort: "closes".into(), ..Default::default() }).unwrap().rows;
+    assert_eq!(by_day.iter().map(|d| d.deal.closes.as_str()).collect::<Vec<_>>(), ["2026-01-01", "2026-01-31", ""]);
+    assert_eq!(by_day[2].next_task.as_deref(), Some("Call"));
+    crm.add_view("deal", ViewInput { name: Some("Stuck".into()), look: Some(Look { filter: filter(&[("stuck", Op::Is, "yes")]), ..Default::default() }), pinned: None }).unwrap();
+    let card = crm.deal_card(&new.id).unwrap();
+    assert_eq!((card.contact.name.as_str(), card.tasks.len(), card.people.len()), ("Asha", 1, 0));
 }
 
 // ---------- the move from the first form of the file

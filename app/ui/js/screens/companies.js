@@ -6,7 +6,6 @@ import { look } from "../frame.js";
 import { list } from "../list.js";
 import { views } from "../views.js";
 import { contactForm } from "./contacts.js";
-import { editDeal } from "./deals.js";
 import { t, plural } from "../strings.js";
 
 const shown = {};
@@ -65,7 +64,7 @@ function one(main, card) {
   main.append(...recordPage(top, { facts: facts(card),
     details: [el("section", {}, el("h2", {}, t("contact.details")), companyFacts(k)), el("p", { className: "danger" }, button(t("company.removeYes"), remove, { flat: true, ico: "remove" }))],
     story: [el("section", {}, el("h2", {}, t("company.people")), people(card))],
-    next: [el("section", {}, el("h2", {}, t("deal.title")), card.deals.length ? el("ul", { className: "rows" }, ...card.deals.map(d => el("li", {}, el("div", { className: "grow" }, el("button", { type: "button", className: "link rowname", onclick: () => editDeal(d) }, d.title),
+    next: [el("section", {}, el("h2", {}, t("deal.title")), card.deals.length ? el("ul", { className: "rows" }, ...card.deals.map(d => el("li", {}, el("div", { className: "grow" }, el("button", { type: "button", className: "link rowname", onclick: () => go("deals", { id: d.id }) }, d.title),
       el("small", {}, [d.contact, stageOf(d)?.name].filter(Boolean).join(", "))), el("span", { className: "num" }, money(d.amount, d.currency))))) : el("p", { className: "quiet" }, t("deal.noneHere")))] }));
 }
 

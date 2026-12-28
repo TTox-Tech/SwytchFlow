@@ -224,21 +224,24 @@ export function form({ title, note, fields, yes, save, extra = [] }) {
   return d;
 }
 
-/** One detail of a record. With edit { value, type, options, save(value) } it can be changed right where it stands. */
-export function fact(name, label, value, edit) {
-  const dd = el("dd", { className: value ? "" : "quiet" });
-  const show = () => dd.replaceChildren(edit ? el("button", { type: "button", className: "inplace", ariaLabel: `${t("contact.edit")} ${label}`, title: t("contact.edit"), onclick: change }, el("span", {}, value || t("contact.missing")), icon("edit", 14)) : value || t("contact.missing"));
+/** A value that can be changed right where it stands. edit: { value, type, options, bad, save(value) }. */
+export function inplace(label, value, edit) {
+  const box = el("div", { className: value ? "" : "quiet" });
+  const show = () => box.replaceChildren(el("button", { type: "button", className: edit.bad ? "inplace bad" : "inplace", ariaLabel: `${t("contact.edit")} ${label}`, title: t("contact.edit"), onclick: change }, el("span", {}, value || t("contact.missing")), icon("edit", 14)));
   const change = () => {
     const input = edit.options ? el("select", { ariaLabel: label }, ...edit.options.map(([v, l]) => el("option", { value: v, selected: v === (edit.value ?? "") }, l))) : el("input", { type: edit.type ?? "text", ariaLabel: label, value: edit.value ?? "" });
-    const back = () => { show(); $("button", dd).focus(); };
+    const back = () => { show(); $("button", box).focus(); };
     const save = button(t("page.save"), () => busy(save, async () => { if (input.value === (edit.value ?? "")) return back(); try { await edit.save(input.value); } catch (e) { say(String(e?.message ?? e), true); input.focus(); } }));
-    input.onkeydown = ev => { if (ev.key === "Enter") { ev.preventDefault(); save.click(); } else if (ev.key === "Escape") { ev.stopPropagation(); back(); } };
-    dd.replaceChildren(el("div", { className: "changing" }, input, save, button(t("page.cancel"), back, { flat: true })));
+    input.onkeydown = ev => { ev.stopPropagation(); if (ev.key === "Enter") { ev.preventDefault(); save.click(); } else if (ev.key === "Escape") back(); };
+    box.replaceChildren(el("div", { className: "changing" }, input, save, button(t("page.cancel"), back, { flat: true })));
     input.focus();
   };
   show();
-  return el("div", {}, el("dt", {}, icon(name, 18), label), dd);
+  return box;
 }
+
+/** One detail of a record, with `edit` as above when it can be changed. */
+export const fact = (name, label, value, edit) => el("div", {}, el("dt", {}, icon(name, 18), label), el("dd", { className: value ? "" : "quiet" }, edit ? inplace(label, value, edit) : value || t("contact.missing")));
 
 let pickers = 0;
 /** A box that finds one record by typing. Its .value is the record's id, or "" when none is chosen. */
