@@ -2,16 +2,9 @@
    colour marks what to do next and the solid part of an icon. Proza Libre is for titles, Mukta (drawn
    for Hindi and English together) for everything you read or type. Only floating layers cast a shadow.
    A status is always a dot and a word. */
-@font-face { font-family: "Proza Libre"; font-weight: 600; font-display: swap; src: url(fonts/ProzaLibre-600-latin.woff2) format("woff2"); }
-@font-face { font-family: "Mukta"; font-weight: 400; font-display: swap; src: url(fonts/Mukta-400-latin.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+2215; }
-@font-face { font-family: "Mukta"; font-weight: 400; font-display: swap; src: url(fonts/Mukta-400-latin-ext.woff2) format("woff2"); unicode-range: U+0100-0130, U+0132-0137, U+0139-0151, U+0154-017E, U+0192, U+01FC-01FF, U+0218-021B, U+1E0C-1EF3, U+2020, U+20B9; }
-@font-face { font-family: "Mukta"; font-weight: 400; font-display: swap; src: url(fonts/Mukta-400-devanagari.woff2) format("woff2"); unicode-range: U+0900-097F, U+1CD0-1CF4, U+200C-200D, U+25CC, U+A8FB; }
-@font-face { font-family: "Mukta"; font-weight: 500; font-display: swap; src: url(fonts/Mukta-500-latin.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+2215; }
-@font-face { font-family: "Mukta"; font-weight: 500; font-display: swap; src: url(fonts/Mukta-500-latin-ext.woff2) format("woff2"); unicode-range: U+0100-0130, U+0132-0137, U+0139-0151, U+0154-017E, U+0192, U+01FC-01FF, U+0218-021B, U+1E0C-1EF3, U+2020, U+20B9; }
-@font-face { font-family: "Mukta"; font-weight: 500; font-display: swap; src: url(fonts/Mukta-500-devanagari.woff2) format("woff2"); unicode-range: U+0900-097F, U+1CD0-1CF4, U+200C-200D, U+25CC, U+A8FB; }
-@font-face { font-family: "Mukta"; font-weight: 600; font-display: swap; src: url(fonts/Mukta-600-latin.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02C6, U+02DA, U+02DC, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2039-203A, U+2044, U+20AC, U+2122, U+2212, U+2215; }
-@font-face { font-family: "Mukta"; font-weight: 600; font-display: swap; src: url(fonts/Mukta-600-latin-ext.woff2) format("woff2"); unicode-range: U+0100-0130, U+0132-0137, U+0139-0151, U+0154-017E, U+0192, U+01FC-01FF, U+0218-021B, U+1E0C-1EF3, U+2020, U+20B9; }
-@font-face { font-family: "Mukta"; font-weight: 600; font-display: swap; src: url(fonts/Mukta-600-devanagari.woff2) format("woff2"); unicode-range: U+0900-097F, U+1CD0-1CF4, U+200C-200D, U+25CC, U+A8FB; }
+@font-face { font-family: "Anek Devanagari"; font-weight: 400 700; font-display: swap; src: url(fonts/AnekDevanagari-devanagari.woff2) format("woff2"); unicode-range: U+0900-097F, U+1CD0-1CF4, U+1CF7-1CF9, U+200C-200D, U+20A8, U+20B9, U+20F0, U+25CC, U+A830-A839, U+A8E0-A8FF, U+11B00-11B0A; }
+@font-face { font-family: "Anek Latin"; font-weight: 400 700; font-display: swap; src: url(fonts/AnekLatin-latin-ext.woff2) format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Anek Latin"; font-weight: 400 700; font-display: swap; src: url(fonts/AnekLatin-latin.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 @font-face { font-family: "IBM Plex Mono"; font-weight: 400; font-display: swap; src: url(fonts/IBMPlexMono-400-latin.woff2) format("woff2"); }
 @font-face { font-family: "IBM Plex Mono"; font-weight: 500; font-display: swap; src: url(fonts/IBMPlexMono-500-latin.woff2) format("woff2"); }
 
@@ -24,7 +17,7 @@
   --ok: #17633F; --warn: #784A00; --bad: #A12B30; --blue: #195589;
   --l: #DEDAD1; --on: #EEEAE1; --shade: #16161466; --lift: 0 24px 64px #16161433;
   --logo: url(img/primary-on-light.svg); --symbol: url(img/symbol-on-light.svg);
-  --d: "Proza Libre", "Mukta", sans-serif; --ui: "Mukta", system-ui, sans-serif;
+  --ui: "Anek Latin", "Anek Devanagari", system-ui, sans-serif;
   --m: "IBM Plex Mono", ui-monospace, monospace;
   --edge: 1px solid var(--l);
   --r: 8px; --r-lg: 16px; --pill: 999px;
@@ -73,7 +66,6 @@ input:is([type=checkbox], [type=radio]):disabled { opacity: .4; }
 .sr { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
 
 h1, h2, h3, p { margin: 0; }
-h1 { font-family: var(--d); }
 h1 { font-size: 26px; font-weight: 600; line-height: 34px; }
 h2 { font-size: 16px; font-weight: 600; line-height: 24px; }
 h2.day { margin: 20px 0 8px; }
@@ -253,7 +245,7 @@ main:has(> .chat) { padding: 0; max-width: none; }
 .chattop .actions { margin-left: auto; flex: none; flex-wrap: nowrap; }
 .thread { flex: 1; min-height: 0; overflow: auto; padding: 24px var(--side); display: grid; gap: 18px; align-content: start; }
 .thread.fresh { align-content: center; }
-.starters h2 { font: 600 26px/34px var(--d); }
+.starters h2 { font: 600 26px/34px var(--ui); }
 .starters ul { list-style: none; margin: 16px 0 0; padding: 0; }
 .starters li { border-top: var(--edge); }
 .starters li button { width: 100%; justify-content: flex-start; min-height: 48px; padding: 0; gap: 12px; border-radius: 0; color: var(--t); font-weight: 400; }
@@ -412,7 +404,7 @@ div[role=status] > dl.compact { margin: 12px 0 20px; }
 .queued svg { color: var(--q); } .queued strong { font-weight: 500; display: block; overflow-wrap: anywhere; } .queued small { display: block; } .queued .state { font-size: 13.5px; }
 .queued[aria-current] { background: var(--on); border-radius: var(--r); } .queued[aria-current] strong { font-weight: 600; }
 .reader { background: var(--p); border: 1px solid var(--l); border-radius: var(--r-lg); padding: 20px 28px 0; }
-.reader h2 { font: 600 22px/30px var(--d); overflow-wrap: anywhere; }
+.reader h2 { font: 600 22px/30px var(--ui); overflow-wrap: anywhere; }
 .reader .letter { max-width: 640px; padding: 18px 0 20px; font-size: 16px; line-height: 26px; }
 .reader > .actions { margin-inline: -28px; padding: 14px 28px; }
 .kind, .promise { display: inline-flex; align-items: center; gap: 8px; color: var(--q); } .promise { overflow-wrap: anywhere; }
