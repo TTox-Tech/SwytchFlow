@@ -51,6 +51,7 @@ function backend() {
       const rows = store.contacts.map(c => ({ ...c, company: company(c)?.name ?? "", next_task: "", next_due: "", open_deals: 0 }));
       return { rows: rows.filter(c => JSON.stringify(c).toLowerCase().includes((query.search ?? "").toLowerCase())), next: null };
     },
+    crm_deals: ({ query }) => ({ rows: store.deals.map(named).filter(d => JSON.stringify(d).toLowerCase().includes((query.search ?? "").toLowerCase())), next: null }),
     contact_card: a => {
       const contact = store.contacts.find(c => c.id === a.id), of = list => store[list].filter(x => x.contact_id === a.id);
       if (!contact) throw "That contact is gone.";
@@ -147,7 +148,7 @@ function backend() {
   await page.addInitScript({ path: path.join(__dirname, "vendor/axe-core/axe.min.js") });
   const shot = async name => {
     // A page may scroll down, never sideways.
-    const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    const wide = await page.evaluate(() => Math.max(...[document.documentElement, document.querySelector("#main"), document.querySelector("#dock")].map(x => x.scrollWidth - x.clientWidth)));
     assert.equal(wide, 0, `${name} is wider than the window`);
     // Every page is checked in both themes.
     for (const theme of ["light", "dark"]) {
@@ -158,7 +159,7 @@ function backend() {
     if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${name}-${theme}.png`) });
     }
   };
-  const click = (name, exact = true) => page.getByRole("button", { name, exact }).first().click();
+  const click = (name, exact = true) => page.locator("#main").getByRole("button", { name, exact }).first().click();
   const nav = name => page.locator(`#nav button[data-go=${name.toLowerCase()}]`).click();
   const dialog = page.locator("dialog");
   const text = () => page.locator("#main").innerText();
@@ -341,8 +342,45 @@ function backend() {
   await click("Sign in with browser");
   await see("Sign in to Swytchcode");
   await click("Cancel");
-  await page.keyboard.press("Alt+3");
+  await page.keyboard.press("Alt+4");
   await page.locator(".board").waitFor();
+
+  // One search reaches a contact, a deal and a page.
+  await page.keyboard.press("Control+k");
+  await page.keyboard.type("asha");
+  await dialog.getByRole("option", { name: "Asha Rao Kaveri Foods" }).waitFor();
+  await shot("8-find");
+  await page.keyboard.press("Enter");
+  await page.getByRole("heading", { name: "Asha Rao", exact: true }).waitFor();
+  await page.locator("#top").getByRole("button", { name: "Add" }).click();
+  await page.locator(".menu").getByRole("button", { name: "Add contact" }).click();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  // The assistant opens beside the page, is as wide as you like, and never squeezes the page away.
+  await page.keyboard.press("Control+j");
+  const dock = page.locator("#dock"), wide = () => dock.evaluate(d => d.offsetWidth);
+  await see("I wrote an invitation for Asha Rao.", dock);
+  await shot("8-panel");
+  const grip = page.getByRole("separator"), before = await wide(), at = await grip.boundingBox();
+  await page.mouse.move(at.x + 5, 300);
+  await page.mouse.down();
+  await page.mouse.move(at.x - 95, 300);
+  await page.mouse.up();
+  assert.equal(await wide(), before + 100);
+  await grip.press("ArrowRight");
+  assert.equal(await wide(), before + 76);
+  await page.mouse.move(at.x - 71, 300);
+  await page.mouse.down();
+  await page.mouse.move(0, 300);
+  await page.mouse.up();
+  assert.equal(await wide(), 1280 - 560);
+  await shot("8-panel-wide");
+  await page.keyboard.press("Escape");
+  await dock.waitFor({ state: "hidden" });
+  await page.getByRole("button", { name: "Show the names in the menu" }).click();
+  await shot("8-menu-narrow");
+  await page.reload();
+  await page.getByRole("heading", { name: "Contacts" }).waitFor();
+  assert.ok(await page.locator("#app.slim").count(), "the menu stays narrow");
 
   await page.setViewportSize({ width: 700, height: 700 });
   for (const place of ["Today", "Contacts", "Deals", "Approvals", "Assistant", "Apps", "Settings"]) { await nav(place); await page.waitForTimeout(100); await shot(`9-narrow-${place.toLowerCase()}`); }

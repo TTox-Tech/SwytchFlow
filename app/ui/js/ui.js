@@ -34,8 +34,8 @@ export function chip(kind, label) {
   return el("span", { className: `state ${kind}` }, el("span", { className: "dot", ariaHidden: "true" }), label);
 }
 
-export function button(label, onclick, { primary = false, flat = false, disabled = false, ico, title } = {}) {
-  return el("button", { type: "button", className: primary ? "primary" : flat ? "flat" : "", onclick, disabled, title }, ico ? icon(ico, 16) : null, label);
+export function button(label, onclick, { primary = false, dark = false, flat = false, disabled = false, ico, title } = {}) {
+  return el("button", { type: "button", className: primary ? "primary" : dark ? "dark" : flat ? "flat" : "", onclick, disabled, title }, ico ? icon(ico, 16) : null, label);
 }
 
 /** The initials of a person, beside their name. The name is always there too, so this is decoration. */
@@ -174,7 +174,7 @@ export function dialog({ title, body, actions, wide = false }) {
   d.replaceChildren(
     el("div", { className: "dialoghead" }, el("h2", { id: "dialog-title" }, title), button(t("page.close"), () => d.close(), { flat: true, ico: "close" })),
     el("div", { className: "content" }, ...[].concat(body)),
-    actions?.length ? el("div", { className: "dialogfoot" }, ...actions) : null);
+    actions?.length ? el("div", { className: "dialogfoot" }, ...actions) : "");
   // A closed dialog is emptied, so work that watches its own part of it (a sign-in that polls) stops.
   d.onclose = () => { if (!d.open) d.replaceChildren(); };
   if (!d.open) d.showModal();

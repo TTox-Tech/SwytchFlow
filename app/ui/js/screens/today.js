@@ -78,7 +78,7 @@ export default {
     const history = await quiet("crm_history", { limit: more ? 100 : 6 }).catch(() => []);
     const open = S.crm.tasks;
     const date = new Date().toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" });
-    main.append(head(t("today.title"), date, button(t("contact.add"), () => addContact(), { primary: !waiting.length, ico: "add" })));
+    main.append(head(t("today.title"), date, button(t("contact.add"), () => addContact(), { dark: true, ico: "add" })));
     main.append(el("div", { className: "desk" },
       el("div", { className: "stack" }, waiting.length ? queue(waiting) : "",
         !s.contacts ? el("section", { className: "start" }, icon("lead", 32), el("h2", {}, t("today.start")), el("p", { className: "quiet" }, t("today.startText"))) : "",

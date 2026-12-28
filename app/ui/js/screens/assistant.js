@@ -2,7 +2,8 @@
 // approves them under Approvals. Replies are plain text (textContent).
 import { icon, el, button, quiet, dialog, busy, listen } from "../ui.js";
 import { S, load } from "../state.js";
-import { go, counts } from "../app.js";
+import { go } from "../app.js";
+import { counts } from "../frame.js";
 import { AGENTS as NAMES, startHermes } from "../gateway.js";
 import { liveTrace, savedTrace } from "../trace.js";
 import { flow } from "../flow.js";
@@ -97,8 +98,8 @@ function note(text, work = false) {
     .catch(() => { C.status = t("chat.unsaved"); paintAll(); });
 }
 
-/** Thread and composer for the current assistant, appended to host. */
-function mountChat(host) {
+/** Thread and composer for the current assistant, appended to host. In the side panel it has no side of its own. */
+export function mountChat(host, panel = false) {
   useChat(S.assistant);
   const name = NAMES[S.assistant];
   const agentic = S.assistant === "hermes";
@@ -132,7 +133,7 @@ function mountChat(host) {
   const card = (label, ...kids) => el("div", { className: "box card" }, el("h2", {}, label), ...kids);
 
   // Title and state of the open chat.
-  const title = el("h1", { id: "screen-title" }), state = el("span", { className: "quiet small" });
+  const title = panel ? el("h3", {}) : el("h1", { id: "screen-title" }), state = el("span", { className: "quiet small" });
   const chatsButton = button(t("chat.chats"), () => { C.listing = !C.listing; paintAll(); if (C.listing) search.focus(); }, { flat: true });
   const top = el("header", { className: "chattop" }, title, state, el("div", { className: "actions" }, chatsButton));
   const chatState = () => {
@@ -309,16 +310,18 @@ function mountChat(host) {
   const sendButton = button(t("chat.send"), () => send(), { disabled: !name, primary: true, ico: "send" });
   const composer = el("div", { className: "composer" }, ask, el("div", { className: "composerfoot" }, health, status, el("div", { className: "actions" }, usageMeter(), sendButton)));
   host.classList.add("chat");
+  if (panel) host.classList.add("panelchat");
   const rail = el("aside", { className: "rail", ariaLabel: t("flow.title") }, el("h2", {}, t("flow.title")));
   // Drawn again when a draft arrives, a run ends or the assistant starts or stops.
   let drawn = null;
   const paintRail = () => {
+    if (panel) return;
     const now = [S.crm.waiting.length, H.state, C.busy].join();
     if (now === drawn) return;
     drawn = now;
     flow({ upright: true }).then(f => { if (drawn === now) rail.replaceChildren(rail.firstChild, f, button(t("flow.apps"), () => go("apps"), { flat: true, ico: "apps" })); });
   };
-  host.append(el("div", { className: "talk" }, top, thread, composer, side), rail);
+  host.append(el("div", { className: "talk" }, top, thread, composer, side), panel ? "" : rail);
   const tracked = () => { if (!thread.isConnected) { painters.delete(tracked); return; } paint(); paintSide(); paintRail(); };
   painters.add(tracked);
   paint();

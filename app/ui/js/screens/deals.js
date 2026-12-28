@@ -59,7 +59,7 @@ function card(d) {
 export default {
   async render(main) {
     const b = S.crm.business, columns = await quiet("crm_board", { pipeline: (b.pipelines.find(p => p.id === shown) ?? b.pipelines[0]).id });
-    main.append(head(t("deal.title"), moneys(S.crm.summary.open_value) ? t("deal.openValue", { value: moneys(S.crm.summary.open_value) }) : null, button(t("deal.addOne", { deal: dealWord() }), () => editDeal(null), { primary: true, ico: "add" })));
+    main.append(head(t("deal.title"), moneys(S.crm.summary.open_value) ? t("deal.openValue", { value: moneys(S.crm.summary.open_value) }) : null, button(t("deal.addOne", { deal: dealWord() }), () => editDeal(null), { dark: true, ico: "add" })));
     if (b.pipelines.length > 1) main.append(el("div", { className: "toolbar" }, el("select", { ariaLabel: t("pipe.show"), onchange: ev => { shown = ev.target.value; ev.target.blur(); refresh(); } },
       ...b.pipelines.map(p => el("option", { value: p.id, selected: p.id === shown }, p.name)))));
     main.append(el("div", { className: "board", tabIndex: 0, role: "region", ariaLabel: t("deal.title") }, ...columns.map(({ stage, count, value, deals: here }) => {

@@ -1,7 +1,7 @@
 // The CRM screens: records, history, and the drafts a person decides on.
 use super::*;
 use std::collections::BTreeMap;
-use swytchflow_core::crm::{self, Action, Activity, ActivityInput, By, Column, Company, CompanyInput, Contact, ContactCard, ContactInput, ContactRow, Deal, DealInput, Draft, DraftRow, DraftState, Event, Field, FieldInput, FieldKind, Home, ListQuery, Moment, Note, Page, Pipeline, StageInput, Task, TaskInput, Template};
+use swytchflow_core::crm::{self, Action, Activity, ActivityInput, By, Column, Company, CompanyInput, Contact, ContactCard, ContactInput, ContactRow, Deal, DealInput, DealRow, Draft, DraftRow, DraftState, Event, Field, FieldInput, FieldKind, Home, ListQuery, Moment, Note, Page, Pipeline, StageInput, Task, TaskInput, Template};
 
 fn open() -> R<crm::Crm> {
     ctx()?.crm().map_err(e)
@@ -26,6 +26,11 @@ pub(crate) async fn crm_home() -> R<View> {
 #[tauri::command]
 pub(crate) async fn crm_contacts(query: ListQuery) -> R<Page<ContactRow>> {
     blocking(move || open()?.contacts(&query).map_err(e)).await
+}
+
+#[tauri::command]
+pub(crate) async fn crm_deals(query: ListQuery) -> R<Page<DealRow>> {
+    blocking(move || open()?.deals(&query).map_err(e)).await
 }
 
 #[tauri::command]

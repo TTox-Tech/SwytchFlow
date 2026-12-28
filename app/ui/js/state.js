@@ -1,6 +1,10 @@
 // What the window remembers between screens. Secrets never live here: they stay in the keychain.
 import { quiet } from "./ui.js";
 
+/** Small choices of this window, such as the width of a panel. Never a record. */
+export const kept = key => { try { return localStorage.getItem(key); } catch { return null; } };
+export const keep = (key, value) => { try { localStorage.setItem(key, value); } catch { /* it then lasts until the window closes */ } };
+
 export const S = {
   doctor: null,        // is Swytchcode signed in, does the keychain open
   crm: null,           // the last crm_home: the business, its totals, the next tasks and what waits for a person

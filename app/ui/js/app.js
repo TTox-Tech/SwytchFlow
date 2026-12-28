@@ -1,6 +1,6 @@
 // SwytchFlow desktop shell: the menu, the first-run gates and the keyboard. Screens live in their own files.
-import { $, $$, el, icon, button, listen, say, dialog, quiet } from "./ui.js";
-import { S, load, loadSettings } from "./state.js";
+import { $, el, icon, button, listen, say, dialog, quiet } from "./ui.js";
+import { S, kept, load, loadSettings } from "./state.js";
 import { locked, business } from "./screens/setup.js";
 import signin from "./screens/signin.js";
 import today from "./screens/today.js";
@@ -10,14 +10,15 @@ import approvals from "./screens/approvals.js";
 import assistant, { newChat } from "./screens/assistant.js";
 import apps from "./screens/apps.js";
 import settings from "./screens/settings.js";
+import { PLACES, assistant as panel, build, close, counts, docked, find, moved } from "./frame.js";
 import { autoStartHermes, chatOn } from "./gateway.js";
 import { t, applyStrings } from "./strings.js";
 
-const PLACES = ["today", "contacts", "deals", "approvals", "assistant", "apps", "settings"];
 const SCREENS = { locked, business, signin, today, contacts, deals, approvals, assistant, apps, settings };
 // Pages that come before the app: no menu, no shortcuts.
 const GATES = ["locked", "business", "signin"];
 let current = null, shown = {};
+export const place = () => current;
 
 export async function go(name, opts = {}) {
   const screen = SCREENS[name];
@@ -28,13 +29,14 @@ export async function go(name, opts = {}) {
   const route = `#/${name}`;
   if (location.hash !== route) history.replaceState(null, "", route);
   $("#app").classList.toggle("gate", GATES.includes(name));
-  $$("#nav button").forEach(b => (b.dataset.go === name ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current")));
+  moved(name);
   // Each render gets its own box. If another go() starts before this one finishes, this box is
   // already detached, so a slow render can't add a second copy of a screen.
-  const main = $("#main"), box = el("div", { className: "screen" });
+  const main = $("#main"), box = el("div", { className: "screen" }), at = opts.focus === false ? main.scrollTop : 0;
   main.replaceChildren(box);
   await screen.render(box, opts);
   if (!box.isConnected) return;
+  main.scrollTop = at;
   counts();
   $("#whose").replaceChildren(...(S.crm?.business ? [el("strong", {}, S.crm.business.name), el("small", {}, icon("lock", 14), t("shell.local"))] : []));
   document.title = `${$("#screen-title")?.textContent ?? "SwytchFlow"} · SwytchFlow`;
@@ -45,21 +47,6 @@ export async function go(name, opts = {}) {
 export async function refresh(opts = {}) {
   await load();
   return go(current, { ...shown, ...opts, focus: false });
-}
-
-export function counts() {
-  const waiting = S.crm?.waiting.length ?? 0;
-  const c = $("#nav .count");
-  if (c) c.textContent = waiting ? String(waiting) : "";
-}
-
-function buildChrome() {
-  applyStrings();
-  $("#nav").append(...PLACES.map((place, i) => {
-    const label = t(`nav.${place}`);
-    return el("button", { type: "button", "data-go": place, title: t("nav.withKey", { label, key: i + 1 }), onclick: () => { $("#live").textContent = ""; go(place); } }, icon(place, 20), el("span", { className: "place" }, label),
-      place === "approvals" ? el("span", { className: "count", title: t("nav.waiting") }) : null);
-  }));
 }
 
 // The assistant works in the same CRM, so a change can come from outside this window. Nothing is
@@ -79,7 +66,7 @@ async function follow() {
 listen("crm-changed", follow);
 document.addEventListener("focusout", () => { if (late) setTimeout(() => { if (late) follow(); }, 200); });
 
-const SHORTCUTS = [["Alt+1 … Alt+7", "places"], ["Ctrl+N", "newChat"], ["Escape", "escape"], ["?", "list"]];
+const SHORTCUTS = [["Ctrl+K", "find"], ["Alt+1 … Alt+7", "places"], ["Ctrl+J", "panel"], ["Ctrl+N", "newChat"], ["Escape", "escape"], ["?", "list"]];
 export function showShortcuts() {
   const d = dialog({ title: t("shortcuts.title"), body: [el("div", { className: "shortcuts" }, ...SHORTCUTS.flatMap(([k, v]) => [el("kbd", {}, k), el("span", {}, t(`shortcuts.${v}`))])),
     el("p", { className: "quiet small" }, t("shortcuts.never"))], actions: [button(t("page.close"), () => d.close())] });
@@ -93,6 +80,8 @@ document.addEventListener("keydown", ev => {
     newChat();
     return go("assistant").then(() => $("#main textarea")?.focus());
   }
+  if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && "kj".includes(ev.key.toLowerCase())) { ev.preventDefault(); return ev.key.toLowerCase() === "k" ? find() : panel(); }
+  if (ev.key === "Escape" && docked() && !$("[popover]:popover-open")) return close();
   if (ev.key === "?" && !typing) { ev.preventDefault(); showShortcuts(); }
 });
 window.addEventListener("unhandledrejection", e => { e.preventDefault(); if (!$("#live").textContent) say(String(e.reason), true); });
@@ -106,7 +95,8 @@ export async function start() {
   if (!S.crm.business) return go("business");
   await loadSettings();
   autoStartHermes();
-  return go(PLACES.includes(routed) ? routed : "today");
+  return go([routed, kept("place")].find(p => PLACES.includes(p)) ?? "today");
 }
-buildChrome();
+applyStrings();
+build();
 start();

@@ -47,7 +47,7 @@ export const addContact = () => contactForm(null);
 
 async function list(main) {
   const all = S.crm.summary.contacts;
-  main.append(head(t("contact.title"), all ? plural("contact.count", all) : null, button(t("contact.add"), addContact, { primary: true, ico: "add" })));
+  main.append(head(t("contact.title"), all ? plural("contact.count", all) : null, button(t("contact.add"), addContact, { dark: true, ico: "add" })));
   if (!all) { main.append(el("div", { className: "start" }, icon("contacts", 32), el("h2", {}, t("contact.none")), el("p", { className: "quiet" }, t("contact.noneText")))); return; }
   const search = el("input", { type: "search", value: query, placeholder: t("contact.search"), ariaLabel: t("contact.search") });
   const box = el("div", {}), now = today();
@@ -125,7 +125,7 @@ function one(main, { contact: c, company, deals, tasks, drafts }) {
     await refresh({ id: null });
   } });
   const top = subhead(t("contact.title"), () => go("contacts"), c.name, company?.name,
-    button(t("contact.edit"), () => contactForm(c, company?.name), { ico: "edit" }), button(t("draft.write"), () => writeEmail(c), { primary: true, ico: "email", disabled: !c.email || c.do_not_contact }));
+    button(t("contact.edit"), () => contactForm(c, company?.name), { ico: "edit" }), button(t("draft.write"), () => writeEmail(c), { dark: true, ico: "email", disabled: !c.email || c.do_not_contact }));
   top.querySelector(".head").prepend(face(c.name, true));
   main.append(top);
   if (c.do_not_contact) main.append(el("p", {}, chip("bad", t("contact.dncOn"))));
