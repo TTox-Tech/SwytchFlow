@@ -22,6 +22,7 @@ mod setup;
 mod store;
 #[cfg(test)]
 mod tests;
+mod timeline;
 mod views;
 mod work;
 
@@ -34,5 +35,6 @@ pub use records::{Company, CompanyInput, Consent, ConsentState, Contact, Contact
 pub use sales::{Column, Deal, DealInput, DealRow};
 pub use setup::{templates, Business, Outcome, Pipeline, Stage, StageInput, Template};
 pub use store::{Change, Crm, Event};
+pub use timeline::{Activity, ActivityInput, ActivityKind, Moment};
 pub use views::{ContactCard, Hit, Home, Summary};
 pub use work::{Task, TaskInput, TaskRow};

@@ -10,7 +10,7 @@ const CSP = JSON.parse(fs.readFileSync(path.join(__dirname, "../app/src-tauri/ta
 
 // Runs in the page. Only what the screens rely on; the real rules are tested in Rust.
 function backend() {
-  const store = JSON.parse(sessionStorage.getItem("db") || "null") ?? { business: null, contacts: [], companies: [], deals: [], tasks: [], drafts: [], notes: [], history: [] };
+  const store = JSON.parse(sessionStorage.getItem("db") || "null") ?? { business: null, contacts: [], companies: [], deals: [], tasks: [], drafts: [], notes: [], activities: [], history: [] };
   const stage = (name, outcome) => ({ id: name.toLowerCase().replaceAll(" ", "_"), pipeline: "main", name, outcome });
   const templates = [{ id: "general", name: "Any business", deal: "Deal", stages: ["New", "Talking", "Quote sent", "Deciding"], won: "Won", lost: "Lost", fields: [] },
     { id: "agency", name: "Agency or freelancer", deal: "Project", stages: ["Enquiry", "Discovery call", "Proposal sent", "Negotiation"], won: "Signed", lost: "Lost", fields: ["Service"] }];
@@ -61,6 +61,12 @@ function backend() {
       if (company && !c) store.companies.push(c = { id: id(), name: company, created: now() });
       did(`Added ${rest.name}`);
       return put("contacts", a.id, { ...rest, company_id: c?.id ?? null }, { more_emails: [], more_phones: [], legal: "", consent: {} });
+    },
+    add_activity: a => put("activities", null, { ...a.input, at: new Date(a.input.at).toISOString() }),
+    contact_timeline: a => {
+      const of = (list, make) => store[list].filter(x => x.contact_id === a.id).map(make);
+      return { next: null, rows: [...of("activities", x => ({ ...x, detail: x.text })), ...of("notes", x => ({ at: x.created, kind: "note", id: x.id, title: "", detail: x.text })), ...of("tasks", x => ({ at: x.created, kind: "task", id: x.id, title: x.title, detail: x.due })),
+        ...of("drafts", x => ({ at: x.updated, kind: "draft", id: x.id, title: x.action.subject ?? x.action.title, detail: x.state }))].sort((x, y) => y.at.localeCompare(x.at)) };
     },
     save_stages: a => { store.business.stages = a.stages.map(s => ({ ...s, id: s.id ?? id(), pipeline: a.pipeline })); for (const d of store.deals) d.stage = a.moves[d.stage] ?? d.stage; },
     save_pipeline: a => { const p = { id: id(), name: a.name }; store.business.stages.push(...store.business.stages.map(s => ({ ...s, id: id(), pipeline: p.id }))); store.business.pipelines.push(p); },
@@ -210,6 +216,13 @@ function backend() {
   await page.getByPlaceholder("Write a note").fill("Wants the new site before Holi.");
   await click("Save note");
   await see("Wants the new site before Holi.");
+  await click("Log a call or meeting");
+  await dialog.getByLabel("What was it about?").fill("Colours of the new site");
+  await dialog.getByLabel("When").fill("2026-12-20T15:30");
+  await dialog.getByLabel("Minutes").fill("20");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await see("Colours of the new site");
+  assert.match((await last("add_activity")).input.at, /^2026-12-20T15:30:00[+-]\d\d:\d\d$/);
   await page.getByPlaceholder("What needs doing?").fill("Send the revised quote");
   await page.getByLabel("Due date").focus();
   await page.getByLabel("Due date").fill("2026-12-01");

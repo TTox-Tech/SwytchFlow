@@ -54,6 +54,12 @@ pub const TABLES: &[Table] = &[
     Table { kind: "task", name: "tasks", cols: &[("id", Text), ("title", Text), ("due", Text), ("done", Flag), ("contact_id", Maybe), ("deal_id", Maybe), ("created", Text)], refs: &[("contact_id", "contact", Gone::Take), ("deal_id", "deal", Gone::Clear)] },
     Table { kind: "note", name: "notes", cols: &[("id", Text), ("text", Text), ("contact_id", Text), ("deal_id", Maybe), ("created", Text)], refs: &[("contact_id", "contact", Gone::Take), ("deal_id", "deal", Gone::Clear)] },
     Table {
+        kind: "activity",
+        name: "activities",
+        cols: &[("id", Text), ("kind", Text), ("title", Text), ("text", Text), ("at", Text), ("minutes", Int), ("contact_id", Text), ("deal_id", Maybe), ("created", Text)],
+        refs: &[("contact_id", "contact", Gone::Take), ("deal_id", "deal", Gone::Clear)],
+    },
+    Table {
         kind: "draft",
         name: "drafts",
         cols: &[("id", Text), ("contact_id", Text), ("deal_id", Maybe), ("action", Json), ("by", Text), ("state", Text), ("hash", Text), ("note", Text), ("created", Text), ("updated", Text)],

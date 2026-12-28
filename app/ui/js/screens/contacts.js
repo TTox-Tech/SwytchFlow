@@ -75,6 +75,43 @@ function companyForm(k) {
     save: async input => { await quiet("save_company", { id: k.id, input }); await refresh(); } });
 }
 
+const ICON = { call: "phone", meeting: "meeting", note: "note", task: "approvals", draft: "email", move: "deals" };
+/** Everything that happened with a contact, the newest first, a page at a time. */
+function timeline(id) {
+  const box = el("div", {}), list = el("ul", { className: "rows" });
+  const entry = m => el("li", {}, icon(ICON[m.kind], 18), el("div", { className: "grow" }, m.title ? el("strong", {}, m.title) : null,
+    m.kind === "task" ? el("small", {}, m.detail === "done" ? t("time.done") : t("time.task")) : m.kind === "draft" ? el("small", {}, t(`draft.${m.detail}`)) : m.detail ? el("p", { className: "said" }, m.detail) : null,
+    el("small", {}, [when(m.at), m.minutes ? plural("draft.min", m.minutes) : ""].filter(Boolean).join(", "))));
+  const read = async after => {
+    let page;
+    try { page = await quiet("contact_timeline", { id, after }); } catch (e) { return say(String(e), true); }
+    list.append(...page.rows.map(entry));
+    box.replaceChildren(list.children.length ? list : el("p", { className: "quiet" }, t("time.none")), page.next ? button(t("page.more"), () => read(page.next)) : "");
+  };
+  read(null);
+  return box;
+}
+
+/** The time a person typed, with the offset this computer has on that day. */
+function withOffset(local) {
+  const min = -new Date(local).getTimezoneOffset(), two = v => String(Math.trunc(v)).padStart(2, "0");
+  return `${local.slice(0, 16)}:00${min < 0 ? "-" : "+"}${two(Math.abs(min) / 60)}:${two(Math.abs(min) % 60)}`;
+}
+
+/** Write down a call or a meeting that took place. */
+function logActivity(c, deals) {
+  const now = new Date(), two = v => String(v).padStart(2, "0");
+  form({ title: t("time.logWith", { name: c.name }), yes: t("page.save"), note: t("time.logNote"),
+    fields: [{ key: "kind", label: t("time.kind"), options: ["call", "meeting"].map(k => [k, t(`time.${k}`)]) }, { key: "title", label: t("time.about") },
+      { key: "at", label: t("draft.when"), type: "datetime-local", value: `${today()}T${two(now.getHours())}:${two(now.getMinutes())}` }, { key: "minutes", label: t("draft.minutes"), type: "number" },
+      ...(deals.length ? [{ key: "deal_id", label: dealWord(), options: [["", ""], ...deals.map(d => [d.id, d.title])] }] : []), { key: "text", label: t("time.text"), rows: 4 }],
+    save: async v => {
+      if (!v.at) throw t("time.needsTime");
+      await quiet("add_activity", { input: { kind: v.kind, contact_id: c.id, deal_id: v.deal_id || null, title: v.title, text: v.text, at: withOffset(v.at), minutes: v.minutes ? Number(v.minutes) : null } });
+      await refresh();
+    } });
+}
+
 /** Write an email to this contact. It becomes a draft that waits for approval like any other. */
 function writeEmail(c) {
   form({ title: t("draft.writeTo", { name: c.name }), yes: t("draft.save"), note: t("draft.saveNote"),
@@ -82,7 +119,7 @@ function writeEmail(c) {
     save: async v => { await quiet("draft_email", { contactId: c.id, dealId: null, ...v }); say(t("draft.saved")); await refresh(); } });
 }
 
-function one(main, { contact: c, company, deals, tasks, notes, drafts }) {
+function one(main, { contact: c, company, deals, tasks, drafts }) {
   const remove = () => confirm({ title: t("contact.remove", { name: c.name }), text: t("contact.removeText"), note: t("contact.removeNote"), yes: t("contact.removeYes"), run: async () => {
     await quiet("delete_contact", { id: c.id });
     await refresh({ id: null });
@@ -102,8 +139,7 @@ function one(main, { contact: c, company, deals, tasks, notes, drafts }) {
     el("div", { className: "stack" },
       el("section", {}, el("h2", {}, t("today.tasks")), taskForm({ contact_id: c.id }), taskList(tasks, t("task.none"), true)),
       drafts.length ? el("section", {}, el("h2", {}, t("nav.approvals")), el("ul", { className: "rows" }, ...drafts.map(d => draftRow({ ...d, contact: "" })))) : "",
-      el("section", {}, el("h2", {}, t("note.title")), el("div", { className: "noteform" }, text, addNote),
-        el("ul", { className: "rows" }, ...notes.map(x => el("li", {}, icon("note", 18), el("div", { className: "grow" }, el("p", { className: "said" }, x.text), el("small", {}, when(x.created)))))))),
+      el("section", {}, el("div", { className: "sectionhead" }, el("h2", {}, t("time.title")), button(t("time.log"), () => logActivity(c, deals), { ico: "phone" })), el("div", { className: "noteform" }, text, addNote), timeline(c.id))),
     el("div", { className: "stack side" },
       el("section", {}, el("h2", {}, t("contact.details")), el("dl", { className: "facts" },
         fact("email", t("contact.email"), [c.email, ...c.more_emails].filter(Boolean).join(", ")), fact("phone", t("contact.phone"), [c.phone, ...c.more_phones].filter(Boolean).join(", ")),

@@ -12,6 +12,7 @@ const MAY_USE: &[(&str, &str, &[&str])] = &[
     ("sales", include_str!("sales.rs"), &["kernel", "store", "fields", "setup", "records"]),
     ("work", include_str!("work.rs"), &["kernel", "store", "records", "sales"]),
     ("outbox", include_str!("outbox.rs"), &["kernel", "store", "records"]),
+    ("timeline", include_str!("timeline.rs"), &["kernel", "store", "records", "outbox"]),
     ("views", include_str!("views.rs"), &["kernel", "store", "fields", "setup", "records", "sales", "work", "outbox"]),
     // Reads the first form of the file once. It may know everything; only `file` calls it.
     ("old", include_str!("old.rs"), &["file", "schema", "setup", "store"]),

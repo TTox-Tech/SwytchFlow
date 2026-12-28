@@ -470,6 +470,54 @@ fn a_second_pipeline_has_its_own_board() {
     assert_eq!(stages_of(&crm, &p.id), theirs);
 }
 
+// ---------- timeline
+
+#[test]
+fn the_timeline_is_in_order_across_time_zones_and_pages() {
+    let _key = test_key();
+    let (_dir, mut crm) = open();
+    let c = crm.add_contact(By::Person, &asha()).unwrap();
+    let d = deal_for(&mut crm, &c.id);
+    let other = person(&mut crm, "Ben");
+    let log = |crm: &mut Crm, kind, title: &str, at: &str, deal: Option<&str>| {
+        crm.add_activity(By::Person, &ActivityInput { kind, contact_id: c.id.clone(), deal_id: deal.map(Into::into), title: title.into(), text: String::new(), at: at.into(), minutes: Some(15) })
+    };
+    // The clocks on the walls say 15:00, 05:30 and 08:30. In truth they are an hour apart.
+    log(&mut crm, ActivityKind::Call, "from Kolkata", "2026-12-01T15:00:00+05:30", Some(&d.id)).unwrap();
+    log(&mut crm, ActivityKind::Meeting, "in New York", "2026-12-01T05:30:00-05:00", None).unwrap();
+    log(&mut crm, ActivityKind::Call, "from London", "2026-12-01T08:30:00+00:00", None).unwrap();
+    crm.add_note(By::Person, &c.id, Some(&d.id), "She liked it").unwrap();
+    crm.draft_email(By::Agent, &c.id, Some(&d.id), "Proposal", "Hello", false).unwrap();
+    crm.add_task(By::Person, &TaskInput { title: "Call back".into(), deal_id: Some(d.id.clone()), ..Default::default() }).unwrap();
+    crm.update_deal(By::Agent, &d.id, &DealInput { stage: Some("Proposal sent".into()), title: Some("New site".into()), ..Default::default() }).unwrap();
+    crm.update_deal(By::Agent, &d.id, &DealInput { amount: Some("5".into()), ..Default::default() }).unwrap();
+    // Give what was just made a time of its own.
+    for (table, col, at) in [("notes", "created", "2026-12-02"), ("drafts", "updated", "2026-12-03"), ("tasks", "created", "2026-12-04"), ("events", "at", "2026-12-05")] {
+        crm.db().execute(&format!("UPDATE {table} SET {col} = '{at}T00:00:00Z'"), []).unwrap();
+    }
+    let want = ["Moved New site to Proposal sent", "Call back", "Proposal", "", "in New York", "from Kolkata", "from London"];
+    let all = crm.contact_timeline(&c.id, None, 50).unwrap();
+    assert_eq!(all.rows.iter().map(|m| m.title.as_str()).collect::<Vec<_>>(), want);
+    assert_eq!((all.rows[5].at.as_str(), all.rows[3].detail.as_str(), all.rows[2].detail.as_str()), ("2026-12-01T09:30:00Z", "She liked it", "expired"));
+    for limit in 1..4 {
+        let (mut got, mut after) = (vec![], None);
+        loop {
+            let p = crm.contact_timeline(&c.id, after.as_deref(), limit).unwrap();
+            got.extend(p.rows);
+            after = p.next;
+            if after.is_none() { break; }
+        }
+        assert_eq!(got, all.rows, "{limit} at a time");
+    }
+    assert_eq!(crm.deal_timeline(&d.id, None, 50).unwrap().rows.len(), 5, "without the two calls about nothing");
+    assert!(crm.contact_timeline(&other.id, None, 50).unwrap().rows.is_empty());
+    for (title, at) in [("", "2026-12-01T15:00:00+05:30"), ("x", "2026-12-01T15:00:00"), ("x", "2026-02-30T15:00:00+05:30")] {
+        assert!(log(&mut crm, ActivityKind::Call, title, at, None).is_err(), "{title:?} {at}");
+    }
+    crm.delete_contact(&c.id).unwrap();
+    assert!(crm.contact_timeline(&c.id, None, 50).unwrap().rows.is_empty());
+}
+
 // ---------- people and companies
 
 #[test]
@@ -645,6 +693,7 @@ type Screen = (&'static str, Box<dyn Fn(&Crm)>);
 /// Every read a window or the assistant does. A new screen belongs in this list.
 fn screens(contact: &str, field: &str) -> Vec<Screen> {
     let (contact, field) = (contact.to_owned(), field.to_owned());
+    let same = contact.clone();
     vec![
         ("home", Box::new(|c| drop(c.home().unwrap()))),
         ("contacts", Box::new(|c| drop(c.contacts(&ListQuery::default()).unwrap()))),
@@ -659,6 +708,7 @@ fn screens(contact: &str, field: &str) -> Vec<Screen> {
         ("deals by a custom field", Box::new(move |c| drop(c.deals(&ListQuery { sort: field.clone(), limit: 5, ..Default::default() }).unwrap()))),
         ("board", Box::new(|c| drop(c.board("main", 20).unwrap()))),
         ("contact", Box::new(move |c| drop(c.contact_card(&contact).unwrap()))),
+        ("timeline", Box::new(move |c| drop(c.contact_timeline(&same, None, 30).unwrap()))),
         ("search", Box::new(|c| drop(c.search("person 1", 20).unwrap()))),
         ("past drafts", Box::new(|c| drop(c.past_drafts(30).unwrap()))),
         ("history", Box::new(|c| drop(c.history(50).unwrap()))),

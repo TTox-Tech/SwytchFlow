@@ -21,7 +21,7 @@ const LIFE: u64 = 24 * 3600;
 
 /// A waiting draft last touched before this has expired. Nothing runs at that moment: the state is
 /// saved as waiting and read as expired.
-fn cutoff() -> String {
+pub(super) fn cutoff() -> String {
     crate::audit::rfc3339(crate::audit::parse_rfc3339(&crate::audit::now()).unwrap_or(u64::MAX).saturating_sub(LIFE))
 }
 
@@ -113,7 +113,7 @@ fn hash(id: &str, contact_id: &str, action: &Action) -> Result<String> {
 
 /// `2026-12-30T15:00:00+05:30`: a day that exists, a time, and an offset, so nobody has to guess
 /// the time zone.
-fn moment(text: &str) -> Result<String> {
+pub(super) fn moment(text: &str) -> Result<String> {
     let t = text.trim();
     let two = |from: usize| t.get(from..from + 2).filter(|p| p.bytes().all(|b| b.is_ascii_digit())).and_then(|p| p.parse::<u32>().ok());
     let at = |i: usize| t.as_bytes().get(i).copied();

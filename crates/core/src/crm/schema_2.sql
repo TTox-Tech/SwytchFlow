@@ -101,6 +101,21 @@ CREATE TABLE notes (
 CREATE INDEX note_contact ON notes (contact_id, created, id);
 CREATE INDEX note_deal ON notes (deal_id);
 
+-- `at` is UTC, so activities from any time zone sort together.
+CREATE TABLE activities (
+  id TEXT PRIMARY KEY NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('call', 'meeting')),
+  title TEXT NOT NULL,
+  text TEXT NOT NULL,
+  at TEXT NOT NULL,
+  minutes INTEGER,
+  contact_id TEXT NOT NULL REFERENCES contacts (id) DEFERRABLE INITIALLY DEFERRED,
+  deal_id TEXT REFERENCES deals (id) DEFERRABLE INITIALLY DEFERRED,
+  created TEXT NOT NULL
+) STRICT;
+CREATE INDEX activity_contact ON activities (contact_id, at, id);
+CREATE INDEX activity_deal ON activities (deal_id, at, id);
+
 CREATE TABLE drafts (
   id TEXT PRIMARY KEY NOT NULL,
   contact_id TEXT NOT NULL REFERENCES contacts (id) DEFERRABLE INITIALLY DEFERRED,
@@ -115,7 +130,7 @@ CREATE TABLE drafts (
 ) STRICT;
 CREATE INDEX draft_state ON drafts (state, created, id);
 CREATE INDEX draft_created ON drafts (created, id);
-CREATE INDEX draft_contact ON drafts (contact_id, updated);
+CREATE INDEX draft_contact ON drafts (contact_id, updated, id);
 CREATE INDEX draft_deal ON drafts (deal_id);
 
 CREATE TABLE events (seq INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, "by" TEXT NOT NULL, what TEXT NOT NULL, undoes INTEGER) STRICT;

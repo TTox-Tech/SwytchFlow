@@ -1,7 +1,7 @@
 // The CRM screens: records, history, and the drafts a person decides on.
 use super::*;
 use std::collections::BTreeMap;
-use swytchflow_core::crm::{self, Action, By, Column, Company, CompanyInput, Contact, ContactCard, ContactInput, ContactRow, Deal, DealInput, Draft, DraftRow, DraftState, Event, Field, FieldInput, FieldKind, Home, ListQuery, Note, Page, Pipeline, StageInput, Task, TaskInput, Template};
+use swytchflow_core::crm::{self, Action, Activity, ActivityInput, By, Column, Company, CompanyInput, Contact, ContactCard, ContactInput, ContactRow, Deal, DealInput, Draft, DraftRow, DraftState, Event, Field, FieldInput, FieldKind, Home, ListQuery, Moment, Note, Page, Pipeline, StageInput, Task, TaskInput, Template};
 
 fn open() -> R<crm::Crm> {
     ctx()?.crm().map_err(e)
@@ -141,6 +141,16 @@ pub(crate) async fn finish_task(id: String, done: bool) -> R<Task> {
 #[tauri::command]
 pub(crate) async fn add_note(contact_id: String, deal_id: Option<String>, text: String) -> R<Note> {
     blocking(move || open()?.add_note(By::Person, &contact_id, deal_id.as_deref(), &text).map_err(e)).await
+}
+
+#[tauri::command]
+pub(crate) async fn add_activity(input: ActivityInput) -> R<Activity> {
+    blocking(move || open()?.add_activity(By::Person, &input).map_err(e)).await
+}
+
+#[tauri::command]
+pub(crate) async fn contact_timeline(id: String, after: Option<String>) -> R<Page<Moment>> {
+    blocking(move || open()?.contact_timeline(&id, after.as_deref(), 30).map_err(e)).await
 }
 
 #[tauri::command]
