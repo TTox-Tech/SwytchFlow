@@ -19,6 +19,10 @@ const count = name => name === "approvals" ? el("span", { className: "count", ti
 export function menu(opener, items) {
   const box = el("div", { className: "menu", popover: "auto" }, ...items.map(([ico, label, run]) => button(label, () => { box.hidePopover(); run(); }, { flat: true, ico })));
   box.addEventListener("toggle", ev => { if (ev.newState === "closed") box.remove(); });
+  box.onkeydown = ev => {
+    const step = { ArrowDown: 1, ArrowUp: -1 }[ev.key], all = $$("button", box);
+    if (step) { ev.preventDefault(); all.at((all.indexOf(document.activeElement) + step) % all.length).focus(); }
+  };
   document.body.append(box);
   box.showPopover();
   const at = opener.getBoundingClientRect();
@@ -32,7 +36,7 @@ const adding = () => [["lead", t("contact.add"), addContact], ["companies", t("c
 const HIT = {
   contact: h => ["person", h.title, h.detail, () => go("contacts", { id: h.id })],
   company: h => ["companies", h.title, h.detail || t("contact.company"), () => go("companies", { id: h.id })],
-  deal: h => ["deals", h.title, h.detail, async () => editDeal({ ...await quiet("crm_deal", { id: h.id }), contact: h.detail })],
+  deal: h => ["deals", h.title, h.detail, () => go("deals", { id: h.id })],
   task: h => ["task", h.title, h.detail ? dayName(h.detail) : t("time.task"), () => h.contact_id ? go("contacts", { id: h.contact_id }) : go("today")],
 };
 

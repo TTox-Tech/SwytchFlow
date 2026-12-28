@@ -902,6 +902,9 @@ fn lists_stay_fast_at_10_000_contacts() {
          SELECT 'c' || n, 'Person ' || n, 'p' || n || '@x.example', '[]', '98' || (10000000 + n), '[]', 'k' || (n % 2000 + 1), '', '', '', '[]', 0, '{\"state\":\"\",\"source\":\"\",\"day\":\"\"}', '{}', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z' FROM i;
          INSERT INTO notes SELECT 'n' || n, 'Hello', id, NULL, '2026-02-01T00:00:00Z' FROM contacts;
          INSERT INTO activities SELECT 'a' || n, 'call', '', '', '2026-03-01T00:00:00Z', NULL, id, NULL, '2026-03-01T00:00:00Z' FROM contacts;
+         INSERT INTO deals (id, title, contact_id, stage, amount, currency, fields, created, updated, stage_since, closes)
+         SELECT 'd' || n, 'Deal ' || n, id, CASE n % 3 WHEN 0 THEN 'enquiry' WHEN 1 THEN 'negotiation' ELSE 'signed' END, n * 100, 'INR', '{}', created, updated, created, '2027-0' || (n % 9 + 1) || '-10' FROM contacts;
+         INSERT INTO tasks (id, title, due, done, contact_id, deal_id, created) SELECT 't' || n, 'Call', '2026-05-01', 0, contact_id, id, created FROM deals;
          COMMIT; ANALYZE;",
     ).unwrap();
     let mut took = vec![];
@@ -919,8 +922,11 @@ fn lists_stay_fast_at_10_000_contacts() {
     time("no match", &|| crm.contacts(&find(&[("last_touch", Op::Within, "1"), ("place", Op::Has, "Goa")])).unwrap().rows.len());
     time("companies", &|| crm.companies(&q).unwrap().rows.len());
     time("duplicates", &|| crm.duplicates().unwrap().len());
+    time("board", &|| crm.board("main", 50).unwrap().iter().map(|c| c.deals.len()).sum());
+    time("forecast", &|| crm.forecast("main").unwrap().months.len());
+    time("deals that match nothing", &|| crm.deals(&find(&[("outcome", Op::Is, "open"), ("next_task", Op::Empty, "")])).unwrap().rows.len());
     println!("{took:?}");
-    assert_eq!(took.iter().map(|t| t.1).collect::<Vec<_>>(), [50, 50, 50, 0, 50, 0]);
+    assert_eq!(took.iter().map(|t| t.1).collect::<Vec<_>>(), [50, 50, 50, 0, 50, 0, 150, 6, 0]);
     // The target is 50 ms in the real app. This is an unoptimised build on a shared machine.
     assert!(took.iter().all(|t| t.2 < 1000), "{took:?}");
 }

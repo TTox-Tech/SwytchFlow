@@ -100,15 +100,15 @@ async function all(main) {
 }
 
 const ICON = { call: "call", meeting: "meeting", note: "note", task: "task", draft: "email", move: "deals" };
-/** Everything that happened with a contact, the newest first, a page at a time. */
-function timeline(id) {
+/** Everything that happened with a contact or a deal, the newest first, a page at a time. */
+export function timeline(command, id) {
   const box = el("div", {}), list = el("ul", { className: "rows" });
   const entry = m => el("li", {}, icon(ICON[m.kind], 18), el("div", { className: "grow" }, m.title ? el("strong", {}, m.title) : null,
     m.kind === "task" ? el("small", {}, m.detail === "done" ? t("time.done") : t("time.task")) : m.kind === "draft" ? el("small", {}, t(`draft.${m.detail}`)) : m.detail ? el("p", { className: "said" }, m.detail) : null,
     el("small", {}, [when(m.at), m.minutes ? plural("draft.min", m.minutes) : ""].filter(Boolean).join(", "))));
   const read = async after => {
     let page;
-    try { page = await quiet("contact_timeline", { id, after }); } catch (e) { return say(String(e), true); }
+    try { page = await quiet(command, { id, after }); } catch (e) { return say(String(e), true); }
     list.append(...page.rows.map(entry));
     box.replaceChildren(list.children.length ? list : el("p", { className: "quiet" }, t("time.none")), page.next ? button(t("page.more"), () => read(page.next)) : "");
   };
@@ -123,12 +123,12 @@ function withOffset(local) {
 }
 
 /** Write down a call or a meeting that took place. */
-function logActivity(c, deals) {
+export function logActivity(c, deals, about = "") {
   const now = new Date(), two = v => String(v).padStart(2, "0");
   form({ title: t("time.logWith", { name: c.name }), yes: t("page.save"), note: t("time.logNote"),
     fields: [{ key: "kind", label: t("time.kind"), options: ["call", "meeting"].map(k => [k, t(`time.${k}`)]) }, { key: "title", label: t("time.about") },
       { key: "at", label: t("draft.when"), type: "datetime-local", value: `${today()}T${two(now.getHours())}:${two(now.getMinutes())}` }, { key: "minutes", label: t("draft.minutes"), type: "number" },
-      ...(deals.length ? [{ key: "deal_id", label: dealWord(), options: [["", ""], ...deals.map(d => [d.id, d.title])] }] : []), { key: "text", label: t("time.text"), rows: 4 }],
+      ...(deals.length ? [{ key: "deal_id", label: dealWord(), value: about, options: [["", ""], ...deals.map(d => [d.id, d.title])] }] : []), { key: "text", label: t("time.text"), rows: 4 }],
     save: async v => {
       if (!v.at) throw t("time.needsTime");
       await quiet("add_activity", { input: { kind: v.kind, contact_id: c.id, deal_id: v.deal_id || null, title: v.title, text: v.text, at: withOffset(v.at), minutes: v.minutes ? Number(v.minutes) : null } });
@@ -136,14 +136,23 @@ function logActivity(c, deals) {
     } });
 }
 
-/** Write an email to this contact. It becomes a draft that waits for approval like any other. */
-function writeEmail(c) {
-  form({ title: t("draft.writeTo", { name: c.name }), yes: t("draft.save"), note: t("draft.saveNote"),
-    fields: [{ key: "subject", label: t("draft.subject") }, { key: "body", label: t("draft.body"), rows: 8 }, { key: "marketing", label: t("draft.marketing"), type: "checkbox" }],
-    save: async v => { await quiet("draft_email", { contactId: c.id, dealId: null, ...v }); say(t("draft.saved")); await refresh(); } });
+/** A box to write a note in, about a contact or one of their deals. */
+export function noteForm(contactId, dealId = null) {
+  const text = el("textarea", { rows: 2, placeholder: t("note.hint"), ariaLabel: t("note.hint"), maxLength: 4000 });
+  return el("div", { className: "noteform" }, text, button(t("note.add"), async () => {
+    if (!text.value.trim()) return text.focus();
+    try { await quiet("add_note", { contactId, dealId, text: text.value }); await refresh(); } catch (e) { say(String(e), true); }
+  }));
 }
 
-const fieldText = (f, v) => !v ? "" : f.kind === "date" ? dayName(v) : f.kind === "yes_no" ? t(`field.${v}`) : v;
+/** Write an email to this contact. It becomes a draft that waits for approval like any other. */
+export function writeEmail(c, dealId = null) {
+  form({ title: t("draft.writeTo", { name: c.name }), yes: t("draft.save"), note: t("draft.saveNote"),
+    fields: [{ key: "subject", label: t("draft.subject") }, { key: "body", label: t("draft.body"), rows: 8 }, { key: "marketing", label: t("draft.marketing"), type: "checkbox" }],
+    save: async v => { await quiet("draft_email", { contactId: c.id, dealId, ...v }); say(t("draft.saved")); await refresh(); } });
+}
+
+export const fieldText = (f, v) => !v ? "" : f.kind === "date" ? dayName(v) : f.kind === "yes_no" ? t(`field.${v}`) : v;
 /** The details of a contact. On its own page each one can be changed in place. */
 function details(c, company) {
   const set = (key, value, more = {}) => company === undefined ? null : { value, ...more, save: v => quiet("save_contact", { id: c.id, input: more.input ? more.input(v) : { [key]: v } }).then(() => done()) };
@@ -188,25 +197,20 @@ function one(main, card) {
   const top = subhead(t("contact.title"), () => go("contacts"), c.name, [c.role, company?.name].filter(Boolean).join(", "),
     button(t("contact.edit"), () => contactForm(c, company?.name), { ico: "edit" }), button(t("time.log"), () => logActivity(c, deals), { ico: "call" }), button(t("draft.write"), () => writeEmail(c), { dark: true, ico: "email", disabled: !c.email || c.do_not_contact }));
   top.querySelector(".head").prepend(face(c.name, true));
-  const text = el("textarea", { rows: 2, placeholder: t("note.hint"), ariaLabel: t("note.hint"), maxLength: 4000 });
-  const addNote = button(t("note.add"), async () => {
-    if (!text.value.trim()) return text.focus();
-    try { await quiet("add_note", { contactId: c.id, dealId: null, text: text.value }); await refresh(); } catch (e) { say(String(e), true); }
-  });
   main.append(...recordPage(top, {
     ...summary(card),
     details: [
       el("section", {}, el("h2", {}, t("contact.details")), details(c, company)),
       company ? el("section", {}, el("div", { className: "sectionhead" }, el("h2", {}, t("contact.company")), button(t("company.open"), () => go("companies", { id: company.id }), { flat: true })), companyFacts(company)) : "",
       el("p", { className: "danger" }, button(t("contact.removeYes"), remove, { flat: true, ico: "remove" }))],
-    story: [el("section", {}, el("h2", {}, t("time.title")), el("div", { className: "noteform" }, text, addNote), timeline(c.id))],
+    story: [el("section", {}, el("h2", {}, t("time.title")), noteForm(c.id), timeline("contact_timeline", c.id))],
     next: [
       el("section", {}, el("h2", {}, t("contact.nextStep")), taskForm({ contact_id: c.id }), taskList(tasks, t("task.none"), true)),
       drafts.length ? el("section", {}, el("h2", {}, t("nav.approvals")), el("ul", { className: "rows" }, ...drafts.map(d => draftRow({ ...d, contact: "" })))) : "",
       el("section", {}, el("div", { className: "sectionhead" }, el("h2", {}, t("deal.title")), button(t("deal.addOne", { deal: dealWord() }), () => editDeal(null, c), { flat: true, ico: "add" })),
-        deals.length ? el("ul", { className: "rows" }, ...deals.map(d => el("li", {}, el("div", { className: "grow" }, el("button", { type: "button", className: "link rowname", onclick: () => editDeal(d, c) }, d.title), el("small", {}, stageOf(d)?.name)), el("span", { className: "num" }, money(d.amount, d.currency)))))
+        deals.length ? el("ul", { className: "rows" }, ...deals.map(d => el("li", {}, el("div", { className: "grow" }, el("button", { type: "button", className: "link rowname", onclick: () => go("deals", { id: d.id }) }, d.title), el("small", {}, stageOf(d)?.name)), el("span", { className: "num" }, money(d.amount, d.currency)))))
           : el("p", { className: "quiet" }, t("deal.noneHere")),
-        also.length ? el("div", {}, el("h3", {}, t("people.also")), el("ul", { className: "rows" }, ...also.map(p => el("li", {}, el("div", { className: "grow" }, el("div", {}, p.deal), el("small", {}, p.role)))))) : "")],
+        also.length ? el("div", {}, el("h3", {}, t("people.also")), el("ul", { className: "rows" }, ...also.map(p => el("li", {}, el("div", { className: "grow" }, el("button", { type: "button", className: "link rowname", onclick: () => go("deals", { id: p.deal_id }) }, p.deal), el("small", {}, p.role)))))) : "")],
   }));
 }
 
