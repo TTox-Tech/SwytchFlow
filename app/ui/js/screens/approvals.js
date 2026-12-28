@@ -5,7 +5,7 @@ import { S } from "../state.js";
 import { go, refresh } from "../app.js";
 import { t, plural } from "../strings.js";
 
-const STATE = { waiting: "pending", sending: "pending", sent: "ok", failed: "bad", unknown: "bad", rejected: "quiet" };
+const STATE = { waiting: "pending", expired: "quiet", sending: "pending", sent: "ok", failed: "bad", unknown: "bad", rejected: "quiet" };
 const kindIcon = d => d.action.kind === "email" ? "email" : "meeting";
 let picked = null;  // the draft that is open on the right
 const title = d => d.action.kind === "email" ? d.action.subject : d.action.title;
@@ -51,11 +51,14 @@ function reader(d) {
       email ? "" : row(t("draft.when"), meetingTime(a)), email ? "" : row(t("draft.length"), plural("draft.min", a.minutes)), d.deal ? row(t("draft.about"), d.deal) : ""),
     email ? el("p", { className: "letter" }, a.body) : null,
     d.state === "unknown" ? el("p", { className: "warn" }, t(email ? "draft.unknownText" : "draft.unknownMeeting")) : null,
+    d.state === "expired" ? el("p", { className: "warn" }, t("draft.expiredText")) : null,
     out,
     d.state === "waiting" ? el("p", { className: "small quiet promise" }, icon("lock", 16), t(email ? "draft.promise" : "draft.promiseMeeting", { to: email ? a.to : a.with })) : null,
     d.state === "waiting" ? el("div", { className: "actions" },
       act(t(email ? "draft.approve" : "draft.approveMeeting"), async () => { await quiet("approve_draft", { id: d.id, seen: d.hash }); say(t("draft.went")); await refresh(); }, { primary: true }),
       button(t("draft.edit"), () => edit(d)), act(t("draft.reject"), async () => { await quiet("reject_draft", { id: d.id }); picked = null; await refresh(); }, { flat: true }))
+      : d.state === "expired" ? el("div", { className: "actions" }, act(t("draft.renew"), async () => { await quiet("renew_draft", { id: d.id }); await refresh(); }, { primary: true }),
+        act(t("draft.reject"), async () => { await quiet("reject_draft", { id: d.id }); await refresh(); }, { flat: true }))
       : d.state === "unknown" ? el("div", { className: "actions" }, act(t("draft.itWent"), settle(true)),
         button(t("draft.itDidNot"), () => confirm({ title: t("draft.sureTitle"), text: t("draft.sureText"), yes: t("draft.itDidNot"), run: settle(false) }))) : null);
 }

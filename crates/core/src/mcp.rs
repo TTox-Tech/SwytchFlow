@@ -42,7 +42,7 @@ pub fn tools() -> Value {
         {"name": "add_note", "description": "Write a note on a contact, optionally about one deal.", "inputSchema": object(json!({"contact_id": id(), "deal_id": id(), "text": text(8000)}), &["contact_id", "text"])},
         {"name": "draft_email", "description": "Write an email to a contact. It waits under Approvals and is not sent. The app fills in the address. Returns the draft.", "inputSchema": object(json!({"contact_id": id(), "deal_id": id(), "subject": text(200), "body": text(20000)}), &["contact_id", "subject", "body"])},
         {"name": "draft_meeting", "description": "Write a calendar invitation to a contact. It waits under Approvals and is not sent. starts needs the time zone, like 2026-12-30T15:00:00+05:30.", "inputSchema": object(json!({"contact_id": id(), "deal_id": id(), "title": text(200), "starts": text(25), "minutes": {"type": "integer", "minimum": 5, "maximum": 480}}), &["contact_id", "title", "starts", "minutes"])},
-        {"name": "list_drafts", "description": "The newest drafts and what became of them: waiting, sending, sent, failed, unknown or rejected. Read-only.", "inputSchema": object(json!({}), &[])},
+        {"name": "list_drafts", "description": "The newest drafts and what became of them: waiting, expired (it waited a day and the person can renew it), sending, sent, failed, unknown or rejected. Read-only.", "inputSchema": object(json!({}), &[])},
         {"name": "withdraw_draft", "description": "Take back a draft you wrote that is still waiting.", "inputSchema": object(json!({"draft_id": id()}), &["draft_id"])}
     ])
 }

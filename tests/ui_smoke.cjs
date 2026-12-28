@@ -76,6 +76,7 @@ function backend() {
     undo_change: a => { store.history.find(x => x.seq === a.seq).undone = true; return "Undone."; },
     draft_email: a => put("drafts", null, { contact_id: a.contactId, deal_id: null, by: "person", state: "waiting", note: "", hash: "h1", action: { kind: "email", to: store.contacts.find(c => c.id === a.contactId).email, subject: a.subject, body: a.body } }),
     edit_draft: a => put("drafts", a.id, { action: a.action, hash: "h2" }),
+    renew_draft: a => put("drafts", a.id, { state: "waiting" }),
     reject_draft: a => put("drafts", a.id, { state: "rejected" }),
     settle_draft: a => put("drafts", a.id, { state: a.wentOut ? "sent" : "waiting" }),
     approve_draft: a => { if (store.drafts.find(d => d.id === a.id).hash !== a.seen) throw "This draft changed after you opened it. Read it again."; throw "Gmail is not connected yet."; },

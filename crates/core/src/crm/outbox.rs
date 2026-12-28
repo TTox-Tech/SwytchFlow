@@ -5,6 +5,7 @@
 //!   later change makes a new hash.
 //! * A draft is marked "sending" on disk before the call is made. If the app dies then, the draft
 //!   comes back as "unknown". It is never sent again by itself: a person checks first.
+//! * A draft waits 24 hours. After that a person has to renew it before it can be approved.
 
 use super::kernel::{day, line, prose, By};
 use super::records::{own_deal, Contact};
@@ -16,6 +17,13 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 const MAX_WAITING: usize = 200;
+const LIFE: u64 = 24 * 3600;
+
+/// A waiting draft last touched before this has expired. Nothing runs at that moment: the state is
+/// saved as waiting and read as expired.
+fn cutoff() -> String {
+    crate::audit::rfc3339(crate::audit::parse_rfc3339(&crate::audit::now()).unwrap_or(u64::MAX).saturating_sub(LIFE))
+}
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
@@ -29,6 +37,8 @@ pub enum Action {
 #[serde(rename_all = "snake_case")]
 pub enum DraftState {
     Waiting,
+    /// It waited too long. A person can renew it.
+    Expired,
     Sending,
     Sent,
     /// It certainly did not go out.
@@ -55,6 +65,15 @@ pub struct Draft {
 }
 
 record!(Draft, "draft");
+
+impl Draft {
+    fn aged(mut self) -> Draft {
+        if self.state == DraftState::Waiting && self.updated < cutoff() {
+            self.state = DraftState::Expired;
+        }
+        self
+    }
+}
 
 /// A draft with the names of the person it is for and the deal it is about.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -133,17 +152,19 @@ pub(super) fn idle(t: &Connection, col: &str, id: &str) -> Result<()> {
 
 /// The newest drafts of one contact.
 pub(super) fn of_contact(c: &Connection, id: &str, limit: usize) -> Result<Vec<Draft>> {
-    rows(c, &format!("WHERE r.contact_id = ?1 ORDER BY r.updated DESC LIMIT {limit}"), &[id.to_owned().into()])
+    Ok(rows::<Draft>(c, &format!("WHERE r.contact_id = ?1 ORDER BY r.updated DESC LIMIT {limit}"), &[id.to_owned().into()])?.into_iter().map(Draft::aged).collect())
 }
 
 /// Drafts that wait for a person: to approve them, or to look whether they went out.
 pub(super) fn needs_person(c: &Connection) -> Result<Vec<DraftRow>> {
-    rows_with::<Draft, _>(c, EXTRA, "WHERE r.state IN ('waiting', 'unknown') ORDER BY r.created DESC, r.id DESC", &[])
+    rows_with::<Draft, _>(c, EXTRA, "WHERE r.state IN ('waiting', 'unknown') AND (r.state = 'unknown' OR r.updated >= ?1) ORDER BY r.created DESC, r.id DESC", &[cutoff().into()])
 }
 
 /// The newest drafts nobody has to look at any more.
 pub(super) fn settled(c: &Connection, limit: usize) -> Result<Vec<DraftRow>> {
-    rows_with::<Draft, _>(c, EXTRA, &format!("WHERE r.state NOT IN ('waiting', 'unknown') ORDER BY r.created DESC, r.id DESC LIMIT {limit}"), &[])
+    let of = format!("WHERE r.state <> 'unknown' AND (r.state <> 'waiting' OR r.updated < ?1) ORDER BY r.created DESC, r.id DESC LIMIT {limit}");
+    let found: Vec<DraftRow> = rows_with::<Draft, _>(c, EXTRA, &of, &[cutoff().into()])?;
+    Ok(found.into_iter().map(|r| DraftRow { draft: r.draft.aged(), ..r }).collect())
 }
 
 fn keep(t: &Connection, d: &mut Draft) -> Result<()> {
@@ -154,7 +175,7 @@ fn keep(t: &Connection, d: &mut Draft) -> Result<()> {
 impl Crm {
     /// The newest drafts, whatever became of them.
     pub fn drafts(&self, limit: usize) -> Result<Vec<Draft>> {
-        rows(self.db(), &format!("ORDER BY r.created DESC, r.id DESC LIMIT {limit}"), &[])
+        Ok(rows::<Draft>(self.db(), &format!("ORDER BY r.created DESC, r.id DESC LIMIT {limit}"), &[])?.into_iter().map(Draft::aged).collect())
     }
 
     /// The newest drafts that no longer wait for anybody.
@@ -163,7 +184,7 @@ impl Crm {
     }
 
     pub fn draft(&self, id: &str) -> Result<Draft> {
-        get(self.db(), id)
+        Ok(get::<Draft>(self.db(), id)?.aged())
     }
 
     fn add_draft(&mut self, by: By, contact_id: &str, deal_id: Option<&str>, make: impl FnOnce(&Contact) -> Action) -> Result<Draft> {
@@ -204,6 +225,18 @@ impl Crm {
             }
             d.action = check(&who, &action)?;
             d.hash = hash(&d.id, &d.contact_id, &d.action)?;
+            keep(t, &mut d)?;
+            Ok(d)
+        })
+    }
+
+    /// The person still wants an expired draft. It is checked again and waits another 24 hours.
+    pub fn renew_draft(&mut self, id: &str) -> Result<Draft> {
+        self.transaction(|t| {
+            let mut d: Draft = get(t, id)?;
+            ensure!(d.clone().aged().state == DraftState::Expired, "This draft has not expired.");
+            let who: Contact = get(t, &d.contact_id)?;
+            ensure!(check(&who, &d.action)? == d.action, "The contact changed since this was written. Write it again.");
             keep(t, &mut d)?;
             Ok(d)
         })
@@ -282,7 +315,8 @@ impl Crm {
 }
 
 fn waiting(t: &Connection, id: &str, seen: &str) -> Result<Draft> {
-    let d: Draft = get(t, id)?;
+    let d = get::<Draft>(t, id)?.aged();
+    ensure!(d.state != DraftState::Expired, "This draft waited for more than 24 hours. Renew it and read it again.");
     ensure!(d.state == DraftState::Waiting, "This draft is no longer waiting.");
     ensure!(d.hash == seen, "This draft changed after you opened it. Read it again.");
     Ok(d)

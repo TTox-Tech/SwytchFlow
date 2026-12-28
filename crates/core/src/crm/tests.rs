@@ -277,6 +277,35 @@ fn a_send_cut_off_by_a_crash_is_never_repeated_by_itself() {
 }
 
 #[test]
+fn a_draft_expires_after_a_day_and_only_a_person_renews_it() {
+    let _key = test_key();
+    let (_dir, mut crm) = open();
+    let c = crm.add_contact(By::Person, &asha()).unwrap();
+    let d = crm.draft_email(By::Agent, &c.id, None, "Hi", "Hello").unwrap();
+    let ago = |crm: &Crm, secs: u64| {
+        let at = crate::audit::rfc3339(crate::audit::parse_rfc3339(&crate::audit::now()).unwrap() - secs);
+        crm.db().execute("UPDATE drafts SET updated = ?1", [at]).unwrap();
+    };
+    ago(&crm, 24 * 3600 - 60);
+    assert_eq!((crm.home().unwrap().waiting.len(), crm.past_drafts(9).unwrap().len()), (1, 0));
+    assert!(crm.renew_draft(&d.id).is_err(), "it still waits");
+    ago(&crm, 24 * 3600 + 60);
+    assert_eq!((crm.home().unwrap().waiting.len(), crm.past_drafts(9).unwrap()[0].draft.state), (0, DraftState::Expired));
+    assert_eq!((crm.draft(&d.id).unwrap().state, crm.contact_card(&c.id).unwrap().drafts[0].state), (DraftState::Expired, DraftState::Expired));
+    assert!(crm.approve_and_send(&d.id, &d.hash, |_| panic!("this must not be sent")).is_err());
+    assert!(crm.edit_draft(&d.id, &d.hash, &d.action).is_err());
+    assert_eq!(crm.renew_draft(&d.id).unwrap().state, DraftState::Waiting);
+    assert_eq!(crm.approve_and_send(&d.id, &d.hash, |_| Sent::Yes("m".into())).unwrap().state, DraftState::Sent);
+    ago(&crm, 48 * 3600);
+    assert_eq!(crm.draft(&d.id).unwrap().state, DraftState::Sent, "only waiting drafts expire");
+    let d = crm.draft_email(By::Agent, &c.id, None, "Hi", "Hello").unwrap();
+    ago(&crm, 48 * 3600);
+    crm.update_contact(By::Person, &c.id, &ContactInput { do_not_contact: Some(true), ..Default::default() }).unwrap();
+    assert!(crm.renew_draft(&d.id).is_err(), "the contact is checked again");
+    assert_eq!(crm.reject_draft(By::Person, &d.id).unwrap().state, DraftState::Rejected);
+}
+
+#[test]
 fn a_changed_contact_or_a_leaked_key_stops_the_draft() {
     let _key = test_key();
     let (_dir, mut crm) = open();

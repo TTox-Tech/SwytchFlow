@@ -135,6 +135,11 @@ pub(crate) async fn edit_draft(id: String, seen: String, action: Action) -> R<Dr
 }
 
 #[tauri::command]
+pub(crate) async fn renew_draft(id: String) -> R<Draft> {
+    blocking(move || open()?.renew_draft(&id).map_err(e)).await
+}
+
+#[tauri::command]
 pub(crate) async fn reject_draft(id: String) -> R<Draft> {
     blocking(move || open()?.reject_draft(By::Person, &id).map_err(e)).await
 }
