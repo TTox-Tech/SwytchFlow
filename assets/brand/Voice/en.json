@@ -1,0 +1,14 @@
+{
+  "draft": "Draft ready. Nothing sent.",
+  "approve": "Approve and send",
+  "edit": "Edit",
+  "skip": "Skip",
+  "sent": "Reply sent.",
+  "error": "Reply could not be sent. Check the address and try again.",
+  "unknown": "Send status unknown. Check your sent messages before trying again.",
+  "empty": "No replies waiting for review.",
+  "one": "{count} draft waiting",
+  "other": "{count} drafts waiting",
+  "meeting": "Review invitation",
+  "payment": "Review payment link"
+}

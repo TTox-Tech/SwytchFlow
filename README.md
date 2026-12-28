@@ -1,27 +1,38 @@
-# SwytchFlow
+<div align="center">
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: light)" srcset="assets/brand/logos/lockup-light.svg">
+  <source media="(prefers-reduced-motion: reduce)" srcset="assets/brand/logos/lockup-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset="assets/brand/logos/lockup-light-animated.svg">
+  <img src="assets/brand/logos/lockup-dark-animated.svg" alt="SwytchFlow" width="480" height="80">
+</picture>
+
+**A desktop CRM in development for Linux and Windows**
 
 [Start here](docs/START.md) · [Current state](docs/STATE.md) · [Build order](docs/PLAN.md) · [Pilot walkthrough](docs/PILOT.md) · [Contributing](CONTRIBUTING.md)
 
 Offline Rust CLI pilot. Synthetic data only. Use a private directory outside the checkout and a dedicated SQLite file. One trusted OS user owns the entire file. Data is plaintext and arguments may appear in shell history. No remote services or credentials.
+AI prepares the follow-up. You decide what gets sent.
 
-Build with Rust 1.100.1 and run bash verify.sh. Invoke the binary with a database path and workspace name followed by one operation.
+</div>
 
-| Operation | Fields in order |
-|---|---|
-| setup | locale, currency, zone, opening and closing minutes from midnight |
-| brand | brand name, sample email, address, account alias |
-| select | brand name, current revision from show |
-| show | none |
-| preview | editor or consultant |
+# SwytchFlow
 
-Supported locales are hi-IN, en-IN and en-US. Use INR or USD and Asia/Kolkata, America/New_York or UTC. Choose one daily interval within 0–1440. Identical setup retries preserve existing data. Conflicting setup is rejected.
+[Brand kit](assets/brand/) · [Brand guide](assets/brand/Brand-guide.pdf) · [Logo sheets](assets/brand/Boards/Comparison.pdf)
 
-See [plan](docs/PLAN.md), [verification](docs/STATE.md) and [fix history](docs/FIXES.md).
+SwytchFlow is being built for agencies and small service teams. It will help you review new leads, draft replies, suggest meetings and prepare payment links. You’ll see the recipient and the details before you approve an outgoing action.
 
-## Linux desktop
+## Explore the design
 
-Use Rust 1.100.1, pkg-config, GTK 3 and WebKitGTK 4.1 development libraries. Build with `cargo build --locked --bin desktop` and launch `target/debug/desktop`. Local state lives in the user data directory under swytchflow/workspace.db. Keep the directory private. Use the CLI with that same path only if you intend to access that workspace.
+[Download the repository ZIP](https://github.com/TTox-Tech/SwytchFlow/archive/refs/heads/main.zip), extract it and open [preview.html](assets/brand/preview.html) in your browser. Try editing, skipping or approving a sample reply. The demo works offline and sends no email.
 
-Choose a workspace name, locale, currency, zone and hours. Add a brand under Brands and select it. Review the identity and choose contact fields. Prepare a new review whenever fields change. Approve or decline the exact version. Review records expire after 24 hours. This decision covers only the local layout. It grants no external permission. Use Preferences to edit the business settings or Brands to edit the active identity. The CLI also supports `edit REVISION LOCALE CURRENCY ZONE START END`.
+![SwytchFlow approval card with a draft reply, recipient, and controls to approve, edit or skip](assets/brand/Design/approval-dark.png)
 
-[Native desktop](docs/screenshots/native.png) · [Setup](docs/screenshots/setup.png) · [Overview](docs/screenshots/overview.png) · [Brands](docs/screenshots/brands.png) · [Layout](docs/screenshots/layout.png) · [Recipes](docs/screenshots/recipes.png)
+## Use the kit
+
+- [Logo files](assets/brand/Logo/) and [app icons](assets/brand/Icons/)
+- [Light and dark animations](assets/brand/logos/) with static alternatives for reduced motion
+- [Design tokens and components](assets/brand/Design/) and [interface icons](assets/brand/UI/)
+- [Voice and copy](assets/brand/Voice/Copy.md) and [launch artwork](assets/brand/Launch/)
+
+Run `python3 assets/brand/Tools/check.py` to verify the kit. Keep the [font licences](assets/brand/Fonts/) with redistributed fonts.
