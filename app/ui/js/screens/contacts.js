@@ -1,13 +1,15 @@
 // Contacts: a list you can search, and one page for each person.
-import { el, icon, button, chip, confirm, dayName, face, form, head, money, quiet, say, subhead, table, today, when } from "../ui.js";
+import { blank, el, icon, button, confirm, dayName, face, factLine, form, head, money, moneys, quiet, recordPage, say, subhead, today, when } from "../ui.js";
 import { S, dealWord, fieldsOf, stageOf } from "../state.js";
 import { go, refresh } from "../app.js";
+import { look } from "../frame.js";
+import { list } from "../list.js";
 import { editDeal, fieldInput, fieldValues } from "./deals.js";
 import { draftRow } from "./approvals.js";
 import { taskForm, taskList } from "./today.js";
 import { t, plural } from "../strings.js";
 
-let query = "";
+const shown = {};  // what the list was searched for and sorted by
 const parts = typed => typed.split(",").map(x => x.trim()).filter(Boolean);
 
 function contactForm(c, company = "") {
@@ -45,27 +47,23 @@ function contactForm(c, company = "") {
 }
 export const addContact = () => contactForm(null);
 
-async function list(main) {
-  const all = S.crm.summary.contacts;
-  main.append(head(t("contact.title"), all ? plural("contact.count", all) : null, button(t("contact.add"), addContact, { dark: true, ico: "add" })));
-  if (!all) { main.append(el("div", { className: "start" }, icon("contacts", 32), el("h2", {}, t("contact.none")), el("p", { className: "quiet" }, t("contact.noneText")))); return; }
-  const search = el("input", { type: "search", value: query, placeholder: t("contact.search"), ariaLabel: t("contact.search") });
-  const box = el("div", {}), now = today();
-  let rows = [], asked = 0, wait;
-  const line = c => [el("div", { className: "person" }, face(c.name), el("div", {}, el("button", { type: "button", className: "link rowname", onclick: () => go("contacts", { id: c.id }) }, c.name), el("small", {}, c.company))), c.email, c.phone,
-    c.next_task ? el("span", { className: c.next_due && c.next_due < now ? "bad" : "" }, c.next_task) : "", { num: c.open_deals || "" }];
-  const read = async after => {
-    const mine = ++asked;
-    let page;
-    try { page = await quiet("crm_contacts", { query: { search: query, after: after ?? null } }); } catch (e) { return say(String(e), true); }
-    if (mine !== asked) return;  // something else was typed since
-    rows = after ? [...rows, ...page.rows] : page.rows;
-    box.replaceChildren(rows.length ? table([t("contact.name"), t("contact.email"), t("contact.phone"), t("contact.next"), `#${t("contact.openDeals")}`], rows.map(line), t("contact.title")) : el("p", { className: "quiet" }, t("contact.noMatch")),
-      page.next ? button(t("page.more"), () => read(page.next)) : "");
-  };
-  search.oninput = () => { query = search.value; clearTimeout(wait); wait = setTimeout(read, 120); };
-  main.append(el("div", { className: "toolbar" }, el("span", { className: "find" }, icon("search", 18), search)), box);
-  await read();
+async function all(main) {
+  const n = S.crm.summary.contacts, now = today();
+  main.append(head(t("contact.title"), n ? plural("contact.count", n) : null, button(t("contact.add"), addContact, { dark: true, ico: "add" })));
+  if (!n) return main.append(blank("contacts", t("contact.none"), t("contact.noneText")));
+  const { view, ready } = list({
+    command: "crm_contacts", state: shown, title: t("contact.title"), hint: t("contact.search"), open: c => go("contacts", { id: c.id }), peek: quickLook,
+    cols: [
+      { label: t("contact.name"), sort: "name", cell: c => el("span", { className: "person" }, face(c.name), el("span", {}, c.name, el("small", {}, c.company))) },
+      { label: t("contact.next"), cell: c => c.next_task ? el("span", { className: c.next_due && c.next_due < now ? "bad" : "" }, c.next_task) : "" },
+      { label: t("contact.email"), cell: c => c.email, minor: true },
+      { label: t("contact.phone"), cell: c => c.phone, minor: true },
+      { label: t("contact.openDeals"), cell: c => String(c.open_deals || ""), num: true, minor: true },
+      { label: t("contact.changed"), sort: "updated", cell: c => when(c.updated), minor: true },
+    ],
+  });
+  main.append(...view);
+  await ready;
 }
 
 function companyForm(k) {
@@ -119,44 +117,68 @@ function writeEmail(c) {
     save: async v => { await quiet("draft_email", { contactId: c.id, dealId: null, ...v }); say(t("draft.saved")); await refresh(); } });
 }
 
-function one(main, { contact: c, company, deals, tasks, drafts }) {
+const fact = (name, label, value) => el("div", {}, el("dt", {}, icon(name, 18), label), el("dd", { className: value ? "" : "quiet" }, value || t("contact.missing")));
+const details = c => el("dl", { className: "facts" },
+  fact("email", t("contact.email"), [c.email, ...c.more_emails].filter(Boolean).join(", ")), fact("phone", t("contact.phone"), [c.phone, ...c.more_phones].filter(Boolean).join(", ")),
+  c.legal ? fact("person", t("contact.legal"), t(`contact.legal.${c.legal}`)) : "", c.consent.state ? fact("shield", t("consent.title"), [t(`consent.${c.consent.state}`), c.consent.source, dayName(c.consent.day)].filter(Boolean).join(", ")) : "",
+  c.source ? fact("lead", t("contact.source"), c.source) : "", c.tags.length ? fact("tag", t("contact.tags"), c.tags.join(", ")) : "",
+  ...fieldsOf("contact").filter(f => c.fields[f.id]).map(f => fact("field", f.name, f.kind === "date" ? dayName(c.fields[f.id]) : f.kind === "yes_no" ? t(`field.${c.fields[f.id]}`) : c.fields[f.id])), fact("clock", t("contact.since"), dayName(c.created.slice(0, 10))));
+
+/** One sentence on where things stand, and the few numbers under it. */
+function summary({ contact: c, deals, tasks, drafts }) {
+  const waiting = drafts.filter(d => d.state === "waiting").length, now = today(), value = {};
+  const next = tasks.filter(x => !x.done).sort((a, b) => (a.due || "9").localeCompare(b.due || "9"))[0], open = deals.filter(d => stageOf(d)?.outcome === "open");
+  for (const d of open) if (d.amount != null) value[d.currency] = (value[d.currency] ?? 0) + d.amount;
+  const late = next?.due && next.due < now;
+  const stands = c.do_not_contact ? ["alert", t("stands.dnc")] : waiting ? ["approvals", plural("stands.waiting", waiting)]
+    : !next ? ["flag", t("stands.none")] : late ? ["clock", t("stands.late", { title: next.title, day: dayName(next.due) })] : ["task", next.due ? t("stands.next", { title: next.title, day: dayName(next.due) }) : t("stands.nextOpen", { title: next.title })];
+  return { stands, facts: [[t("contact.openDeals"), moneys(value) || String(open.length || t("contact.noOpen"))], [t("contact.nextDue"), next?.due ? dayName(next.due) : next ? t("contact.noDay") : t("contact.noOpen"), late ? "bad" : ""],
+    [t("consent.title"), t(`consent.${c.consent.state || "none"}`)]] };
+}
+
+async function quickLook({ id }) {
+  let card;
+  try { card = await quiet("contact_card", { id }); } catch (e) { return say(String(e), true); }
+  const { stands, facts } = summary(card), c = card.contact;
+  look(c.name, () => go("contacts", { id }), el("p", { className: "stands" }, icon(stands[0], 20), stands[1]), factLine(facts), el("h3", {}, t("contact.details")), details(c),
+    el("h3", {}, t("today.tasks")), taskList(card.tasks, t("task.none"), true));
+}
+
+function one(main, card) {
+  const { contact: c, company, deals, tasks, drafts } = card;
   const remove = () => confirm({ title: t("contact.remove", { name: c.name }), text: t("contact.removeText"), note: t("contact.removeNote"), yes: t("contact.removeYes"), run: async () => {
     await quiet("delete_contact", { id: c.id });
     await refresh({ id: null });
   } });
   const top = subhead(t("contact.title"), () => go("contacts"), c.name, company?.name,
-    button(t("contact.edit"), () => contactForm(c, company?.name), { ico: "edit" }), button(t("draft.write"), () => writeEmail(c), { dark: true, ico: "email", disabled: !c.email || c.do_not_contact }));
+    button(t("contact.edit"), () => contactForm(c, company?.name), { ico: "edit" }), button(t("time.log"), () => logActivity(c, deals), { ico: "call" }), button(t("draft.write"), () => writeEmail(c), { dark: true, ico: "email", disabled: !c.email || c.do_not_contact }));
   top.querySelector(".head").prepend(face(c.name, true));
-  main.append(top);
-  if (c.do_not_contact) main.append(el("p", {}, chip("bad", t("contact.dncOn"))));
   const text = el("textarea", { rows: 2, placeholder: t("note.hint"), ariaLabel: t("note.hint"), maxLength: 4000 });
   const addNote = button(t("note.add"), async () => {
     if (!text.value.trim()) return text.focus();
     try { await quiet("add_note", { contactId: c.id, dealId: null, text: text.value }); await refresh(); } catch (e) { say(String(e), true); }
   });
-  const fact = (name, label, value) => el("div", {}, el("dt", {}, icon(name, 18), label), el("dd", { className: value ? "" : "quiet" }, value || t("contact.missing")));
-  main.append(el("div", { className: "desk" },
-    el("div", { className: "stack" },
-      el("section", {}, el("h2", {}, t("today.tasks")), taskForm({ contact_id: c.id }), taskList(tasks, t("task.none"), true)),
-      drafts.length ? el("section", {}, el("h2", {}, t("nav.approvals")), el("ul", { className: "rows" }, ...drafts.map(d => draftRow({ ...d, contact: "" })))) : "",
-      el("section", {}, el("div", { className: "sectionhead" }, el("h2", {}, t("time.title")), button(t("time.log"), () => logActivity(c, deals), { ico: "call" })), el("div", { className: "noteform" }, text, addNote), timeline(c.id))),
-    el("div", { className: "stack side" },
-      el("section", {}, el("h2", {}, t("contact.details")), el("dl", { className: "facts" },
-        fact("email", t("contact.email"), [c.email, ...c.more_emails].filter(Boolean).join(", ")), fact("phone", t("contact.phone"), [c.phone, ...c.more_phones].filter(Boolean).join(", ")),
-        c.legal ? fact("person", t("contact.legal"), t(`contact.legal.${c.legal}`)) : "", c.consent.state ? fact("shield", t("consent.title"), [t(`consent.${c.consent.state}`), c.consent.source, dayName(c.consent.day)].filter(Boolean).join(", ")) : "",
-        c.source ? fact("lead", t("contact.source"), c.source) : "", c.tags.length ? fact("tag", t("contact.tags"), c.tags.join(", ")) : "", ...fieldsOf("contact").filter(f => c.fields[f.id]).map(f => fact("field", f.name, f.kind === "date" ? dayName(c.fields[f.id]) : f.kind === "yes_no" ? t(`field.${c.fields[f.id]}`) : c.fields[f.id])), fact("clock", t("contact.since"), dayName(c.created.slice(0, 10))))),
+  main.append(...recordPage(top, {
+    ...summary(card),
+    details: [
+      el("section", {}, el("h2", {}, t("contact.details")), details(c)),
       company ? el("section", {}, el("div", { className: "sectionhead" }, el("h2", {}, t("contact.company")), button(t("contact.edit"), () => companyForm(company), { flat: true, ico: "edit" })), el("dl", { className: "facts" },
         ...[["company", "contact.name", company.name], ["phone", "contact.phone", company.phone], ["globe", "company.domain", company.domain], ["pin", "company.address", company.address], ["flag", "company.country", company.country], ["invoice", "company.tax", company.tax_id]].filter(x => x[2]).map(([ico, label, value]) => fact(ico, t(label), value)))) : "",
-      el("section", {}, el("div", { className: "sectionhead" }, el("h2", {}, t("deal.title")), button(t("deal.addOne", { deal: dealWord() }), () => editDeal(null, c), { ico: "add" })),
+      el("p", { className: "danger" }, button(t("contact.removeYes"), remove, { flat: true, ico: "remove" }))],
+    story: [el("section", {}, el("h2", {}, t("time.title")), el("div", { className: "noteform" }, text, addNote), timeline(c.id))],
+    next: [
+      el("section", {}, el("h2", {}, t("contact.nextStep")), taskForm({ contact_id: c.id }), taskList(tasks, t("task.none"), true)),
+      drafts.length ? el("section", {}, el("h2", {}, t("nav.approvals")), el("ul", { className: "rows" }, ...drafts.map(d => draftRow({ ...d, contact: "" })))) : "",
+      el("section", {}, el("div", { className: "sectionhead" }, el("h2", {}, t("deal.title")), button(t("deal.addOne", { deal: dealWord() }), () => editDeal(null, c), { flat: true, ico: "add" })),
         deals.length ? el("ul", { className: "rows" }, ...deals.map(d => el("li", {}, el("div", { className: "grow" }, el("button", { type: "button", className: "link rowname", onclick: () => editDeal(d, c) }, d.title), el("small", {}, stageOf(d)?.name)), el("span", { className: "num" }, money(d.amount, d.currency)))))
-          : el("p", { className: "quiet" }, t("deal.noneHere"))),
-      el("p", { className: "danger" }, button(t("contact.removeYes"), remove, { flat: true, ico: "remove" })))));
+          : el("p", { className: "quiet" }, t("deal.noneHere")))],
+  }));
 }
 
 export default {
   async render(main, { id } = {}) {
     // The contact may have been removed since this page was opened.
     const card = id && await quiet("contact_card", { id }).catch(() => null);
-    return card ? one(main, card) : list(main);
+    return card ? one(main, card) : all(main);
   },
 };

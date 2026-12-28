@@ -1,6 +1,6 @@
 // Approvals: every message and meeting waits here until a person has read it. What is shown is what
 // goes out: Approve sends back the hash of the draft on this card, and the app refuses any other.
-import { el, icon, button, busy, chip, confirm, form, head, quiet, say, when } from "../ui.js";
+import { blank, el, icon, button, busy, chip, confirm, form, head, quiet, say, when } from "../ui.js";
 import { S } from "../state.js";
 import { go, refresh } from "../app.js";
 import { t, plural } from "../strings.js";
@@ -69,7 +69,7 @@ export default {
     if (opts.id) { picked = opts.id; delete opts.id; }  // a link opens its draft once; after that the person chooses
     main.append(head(t("nav.approvals"), t("draft.rule")));
     if (!waiting.length && !past.length) {
-      main.append(el("div", { className: "start" }, icon("approvals", 32), el("h2", {}, t("draft.none")), el("p", { className: "quiet" }, t("draft.noneText"))));
+      main.append(blank("approvals", t("draft.none"), t("draft.noneText")));
       return;
     }
     const list = el("div", { className: "queue" }), view = el("div", { className: "opened" });
@@ -82,7 +82,7 @@ export default {
       const open = all.find(d => d.id === picked);
       list.replaceChildren(el("h2", {}, t("draft.waiting")), waiting.length ? el("ul", {}, ...waiting.map(item)) : el("p", { className: "quiet small" }, t("draft.none")),
         ...(past.length ? [el("h2", {}, t("draft.past")), el("ul", {}, ...past.map(item))] : []));
-      view.replaceChildren(open ? reader(open) : el("div", { className: "start" }, icon("approvals", 32), el("h2", {}, t("draft.none")), el("p", { className: "quiet" }, t("draft.noneText"))));
+      view.replaceChildren(open ? reader(open) : blank("approvals", t("draft.none"), t("draft.noneText")));
     };
     paint();
     main.append(el("div", { className: "review" }, list, view));

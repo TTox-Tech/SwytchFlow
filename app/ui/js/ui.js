@@ -104,6 +104,16 @@ export function subhead(parent, back, title, note, ...actions) {
   return el("header", {}, button(parent, back, { flat: true, ico: "back" }), head(title, note, ...actions).firstChild);
 }
 
+/** A place with nothing to show yet, or one that failed: what it is, why, and what to do. */
+export const blank = (ico, title, text, ...actions) => el("div", { className: "start" }, icon(ico, 32), el("h2", {}, title), text ? el("p", { className: "quiet" }, text) : null, ...actions);
+
+/** The page of one record: who, where things stand, the facts, then details, story and next step side by side. */
+export function recordPage(top, { stands, facts, details, story, next }) {
+  return [top, stands ? el("p", { className: "stands" }, icon(stands[0], 20), stands[1]) : "", factLine(facts),
+    el("div", { className: "record" }, el("div", { className: "stack" }, ...details), el("div", { className: "stack" }, ...story), el("div", { className: "stack next" }, ...next))];
+}
+export const factLine = facts => el("dl", { className: "keyfacts" }, ...facts.map(([label, value, kind]) => el("div", {}, el("dt", {}, label), el("dd", { className: kind ?? "" }, value))));
+
 /** One line of a settings or account page: what it is, its value with a quiet note, and its buttons. */
 export function line(label, value, note, ...actions) {
   return el("div", { className: "line", role: "group", ariaLabel: label }, el("div", { className: "quiet" }, label),

@@ -49,6 +49,8 @@ function backend() {
     },
     crm_contacts: ({ query }) => {
       const rows = store.contacts.map(c => ({ ...c, company: company(c)?.name ?? "", next_task: "", next_due: "", open_deals: 0 }));
+      if (window.broken) throw "The disk is full.";
+      rows.sort((a, b) => a.name.localeCompare(b.name) * (query.descending ? -1 : 1));
       return { rows: rows.filter(c => JSON.stringify(c).toLowerCase().includes((query.search ?? "").toLowerCase())), next: null };
     },
     crm_deals: ({ query }) => ({ rows: store.deals.map(named).filter(d => JSON.stringify(d).toLowerCase().includes((query.search ?? "").toLowerCase())), next: null }),
@@ -213,7 +215,27 @@ function backend() {
   // A change from outside waits while someone types, then shows.
   await page.evaluate(() => window.fire("crm-changed"));
   assert.equal(await page.getByLabel("Search contacts").inputValue(), "kaveri");
-  await click("Asha Rao");
+  await page.getByLabel("Search contacts").fill("");
+  await page.waitForFunction(() => document.querySelectorAll("tbody tr").length === 3);
+  await click("Name");
+  await page.waitForFunction(() => document.querySelector("tbody tr").innerText.includes("Priya"));
+  await click("Name");
+  await page.waitForFunction(() => document.querySelector("tbody tr").innerText.includes("Tom"));
+  await page.locator("th[aria-sort=descending]", { hasText: "Name" }).waitFor();
+  // The keyboard goes from the search box down the names, and the eye shows a record beside the list.
+  await page.getByLabel("Search contacts").press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  assert.match(await page.evaluate(() => document.activeElement.innerText), /Asha/);
+  await click("Quick look at Asha Rao");
+  await see("Nothing is planned", page.locator("#dock"));
+  await shot("3-list");
+  // A list that can't be read says so, and can be asked again.
+  await page.evaluate(() => { window.broken = true; });
+  await page.getByLabel("Search contacts").fill("a");
+  await see("The disk is full.");
+  await page.evaluate(() => { window.broken = false; });
+  await click("Try again");
+  await page.locator("#dock").getByRole("button", { name: "Open the full page" }).last().click();
   await click("Edit");
   await dialog.getByLabel("Other emails").fill("asha@home.example, a.rao@example.com");
   await dialog.getByLabel("Marketing emails").selectOption("given");

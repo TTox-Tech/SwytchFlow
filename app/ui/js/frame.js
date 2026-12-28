@@ -134,9 +134,9 @@ export function look(title, full, ...body) {
 }
 
 /** A page was opened: mark its place, and let go of a panel that belongs to another one. */
-export function moved(name) {
+export function moved(name, again = false) {
   $$("[data-go]").forEach(b => (b.dataset.go === name ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current")));
-  if (open === "look" || name === "assistant" || !PLACES.includes(name)) close();
+  if ((open === "look" && !again) || name === "assistant" || !PLACES.includes(name)) close();
   if (PLACES.includes(name)) keep("place", name);
 }
 export function counts() {

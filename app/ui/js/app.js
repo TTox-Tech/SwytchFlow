@@ -1,5 +1,5 @@
 // SwytchFlow desktop shell: the menu, the first-run gates and the keyboard. Screens live in their own files.
-import { $, el, icon, button, listen, say, dialog, quiet } from "./ui.js";
+import { $, blank, el, icon, button, listen, say, dialog, quiet } from "./ui.js";
 import { S, kept, load, loadSettings } from "./state.js";
 import { locked, business } from "./screens/setup.js";
 import signin from "./screens/signin.js";
@@ -29,12 +29,20 @@ export async function go(name, opts = {}) {
   const route = `#/${name}`;
   if (location.hash !== route) history.replaceState(null, "", route);
   $("#app").classList.toggle("gate", GATES.includes(name));
-  moved(name);
+  moved(name, opts.focus === false);
   // Each render gets its own box. If another go() starts before this one finishes, this box is
   // already detached, so a slow render can't add a second copy of a screen.
   const main = $("#main"), box = el("div", { className: "screen" }), at = opts.focus === false ? main.scrollTop : 0;
   main.replaceChildren(box);
-  await screen.render(box, opts);
+  // A page that takes a moment says so, and one that fails says why.
+  const slow = setTimeout(() => { if (!box.childElementCount) box.append(el("p", { className: "quiet opening", role: "status" }, t("page.opening"))); }, 300);
+  try {
+    await screen.render(box, opts);
+    box.querySelector(".opening")?.remove();
+  } catch (e) {
+    box.replaceChildren(blank("alert", t("page.failed"), String(e?.message ?? e), button(t("page.again"), () => go(name, opts))));
+  }
+  clearTimeout(slow);
   if (!box.isConnected) return;
   main.scrollTop = at;
   counts();
