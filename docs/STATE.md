@@ -24,6 +24,7 @@ What works today, how we know, and what nobody has checked. Update it when that 
 | Export of a list, or of everything, for other programs | Works in tests | Store tests read the files back | Opening them in a real Excel |
 | First choice, sample data and the set-up list | Works | Store tests, browser smoke test | Connecting Gmail or Calendar from the list: neither is connected yet |
 | Frame: menu, one search, resizable assistant panel | Works in tests | Browser smoke test, in both themes | Dragging in the real window |
+| Installers: .deb, .rpm, AppImage and a Windows setup file | The .deb installs, opens and is removed, and the records stay | `installers.yml` does this on every change to them, on Ubuntu and on Windows | The .rpm and the AppImage are built but not opened. Nothing is signed, so Windows warns. No parts list (SBOM) yet. Updating from inside the app is off |
 | Phone layout, 360 px and up | Works in tests | Smoke test compares the actions on each page with the computer layout | A real phone; there is no phone app or online version yet |
 | Move from the first file format | Works in tests | Store tests, also when it is cut off halfway | A file made on a real computer |
 | Approvals with a 24-hour limit | Works | Store tests | |

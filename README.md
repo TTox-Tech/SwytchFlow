@@ -23,6 +23,10 @@ SwytchFlow is being built for agencies and small service teams. It will help you
 consent, history with undo, approvals and encrypted backups work. No app is connected yet, so an approved draft
 answers "Gmail is not connected yet." What is tested and what is not is in [docs/STATE.md](docs/STATE.md).
 
+## Install it
+
+Installers for Linux and Windows are built for trying out; see [docs/INSTALL.md](docs/INSTALL.md). There is no release yet.
+
 ## Run it
 
 You need Rust, Node 22 and, on Ubuntu, `libwebkit2gtk-4.1-dev libgtk-3-dev
