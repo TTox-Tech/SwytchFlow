@@ -1,5 +1,11 @@
 # SP01 verification
 
+## Where we are
+
+SwytchFlow is a separate Rust project. SP01 is a local synthetic pilot. [Runtime](architecture/RUNTIME.md) and [desktop contracts](DESKTOP.md) describe what runs. The [handbook](START.md) links future plans and evidence. Historical planning holds and name candidates predate the decision to build SwytchFlow. The proposed hosted API and production schema remain unimplemented.
+
+## Recorded pilot checks
+
 Linux · Rust 1.100.1 · locked rusqlite 0.44.0 with bundled SQLite · GTK 3 and WebKitGTK 4.1. Only synthetic data was exercised.
 
 - `bash verify.sh` passed formatting, locked Clippy with warnings denied, 9 unit tests, 2 restart tests and locked build.

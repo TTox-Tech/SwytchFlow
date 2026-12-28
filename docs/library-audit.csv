@@ -1,0 +1,422 @@
+ordinal,provider,result,libraries,names,versions,permission
+1,1Password,empty,0,,,none
+2,AGCO Advanced Telemetry Solutions,single,1,agco_ats,v1,none
+3,AI Customer Support Agent,single,1,ai_customer_support_agent_api,1.0.0,none
+4,AI21,single,1,ai21,1.0,none
+5,Ably,empty,0,,,none
+6,Acuity Scheduling,multiple,2,"acuityenterprise, acuityscheduling","1.1, 2",none
+7,Adafruit,single,1,adafruit,v2.0.0,none
+8,Addepar,single,1,addepar,v1,none
+9,Addresszen,single,1,addresszen,3.0.3,none
+10,Adobe,multiple,2,"adobe, adobe_cc_libraries","adobe.experience.manager.aem.api.v3.7.1-pre.0, v1",none
+11,Adyen,multiple,4,"checkout, disputes, management, recurring","v3, v30, v68, v72",none
+12,Adyntel,single,1,adyntel,3.1.0,none
+13,Affinity,single,1,affinity,2026-07-15,none
+14,Afterpay,multiple,5,"checkouts, configuration, disputes, orders, payments",2.0.0,none
+15,AgentQL,single,1,agentql,3.1.0,none
+16,Aha!,single,1,aha,1.0.0,none
+17,Ahrefs,single,1,ahrefs,3.2.0,none
+18,Aimfox,single,1,aimfox,2.0,none
+19,Aircall,single,1,aircall,2.0,none
+20,Airtable,multiple,2,"airtable, airtable_enterprise",1.0,none
+21,Airwallex,multiple,2,"airwallex, core",1.0.0,none
+22,Akeneo,single,1,akeneo,v1.0.0,none
+23,Alchemy Payments,single,1,alchemy_payments,v1,none
+24,Algolia,single,1,algolia_search,v1,none
+25,Amadeus,single,1,amadeus,v2.2.0,none
+26,Amazon Bedrock,empty,0,,,none
+27,Amazon SP E-Commerce,multiple,8,"amazon_sp_e_commerce_aplus_content_model_apluscontent, amazon_sp_e_commerce_external_fulfillment_externalfulfill, amazon_sp_e_commerce_listings_items_model_listingsite, amazon_sp_e_commerce_reports_model_2021_06_30, amazon_sp_e_commerce_seller_wallet_model_sellerwallet, amazon_sp_e_commerce_sellers_model, amazon_sp_e_commerce_shipping_model_shippingv2, amazon_sp_e_commerce_vehicles_model_2024_11","apluscontent.2020.11.01.v2020-11-01, externalfulfillmentreturns.2024.09.11.v2024-09-11, listingsitems.2021.08.01.v2021-08-01, reports.2021.06.30.v2021-06-30, sellers.v1, sellerwallet.2024.03.01.v2024-03-01, shippingv2.v2, vehicles.2024.11.01.v2024-11-01",none
+28,Amazon Selling Partner,single,1,amazon_sp,v0,none
+29,Anchore,single,1,anchore,v0.1.20,none
+30,Anthropic,empty,0,,,none
+31,Apache Airflow,single,1,apache_airflow,0.1.0,none
+32,Apideck,single,1,apideck,v10.30.0,none
+33,Apify,single,1,apify,1.0.0,none
+34,Apimatic,single,1,apimatic,v1.0,none
+35,Apollo,single,1,apollo,1.0,none
+36,AppVeyor,single,1,appveyor,v1.0.0,none
+37,Appwrite,single,1,appwrite,0.8.0,none
+38,Aptos,single,1,aptos,1.2.0,none
+39,Archive,single,1,archive,v1.0.0,none
+40,Are.na,single,1,arena,1.0,none
+41,Argo CD,single,1,argo_cd,version.not.set,none
+42,Argo Workflows,single,1,argo_workflows,vVERSION,none
+43,Art19,single,1,art19,v1.0.0,none
+44,Asana,single,1,asana,1.0,none
+45,Ashby,single,1,ashby,1.0.0,none
+46,AssemblyAI,single,1,assemblyai,v1,none
+47,Atlassian,single,1,atlassian,1001.0.0-SNAPSHOT-be157d60442fb7548013b4767802040c43c2e44c,none
+48,Attio,single,1,attio,3.1.0,none
+49,Auth0,multiple,3,"management, myaccount, organization","1.0, 1.0.0, 2.0",none
+50,Autodesk,single,1,autodesk,2.0.0,none
+51,Avalara,single,1,avalara,2.0.0,none
+52,Avaza,single,1,avaza,v1,none
+53,Aviator,single,1,aviator,1.0.0,none
+54,Axesso,single,1,axesso,v1.0.0,none
+55,Azure,single,1,azure,v2017-05-15,none
+56,Azure Foundry,single,1,azure_foundry,2024.02.15.prev,none
+57,BBCi,single,1,bbci,v1.0,none
+58,BC Laws,single,1,bclaws,v1.0.0,none
+59,BTCPay,single,1,btcpay,v1,none
+60,BVNK,single,1,bvnk,1.0.1,none
+61,BambooHR,single,1,bamboohr,1.0,none
+62,Bandsintown,single,1,bandsintown,v3.0.0,none
+63,Basecamp,single,1,basecamp,2026-09-02,none
+64,Baseten,single,1,baseten,1.0.0,none
+65,Beehiiv,single,1,beehiiv,1.0,none
+66,Beezup,single,1,beezup,v2.0,none
+67,Benchling,single,1,benchling,3.0.0,none
+68,BetterStack,multiple,3,"errors, telemetry, uptime",1.0.0,none
+69,Big Commerce,multiple,7,"admin_catalog_brands, admin_content_email_templates, admin_content_themes, admin_management_customers, admin_management_geography, admin_management_orders, admin_management_price_lists","1.0.0, 3",none
+70,BigRedCloud,single,1,bigredcloud,v1,none
+71,Bill,single,1,bill,v3,none
+72,Billbee,single,1,billbee,vV1,none
+73,Billingo,single,1,billingo,v3,none
+74,Binance,single,1,binance,v1,none
+75,Bing Webmasters,single,1,webmasters,1.0.0,none
+76,Bintable,single,1,bintable,v1.0.0-oas3,none
+77,BitGo,single,1,bitgo,v1,none
+78,Bitbucket,single,1,bitbucket,bitbucket.api.v2.0,none
+79,Bitly,single,1,bitly,4.0.0,none
+80,Blindpay,single,1,blindpay,1.0.0,none
+81,BoldSign,single,1,boldsign,3.0.4,none
+82,Boss Insights,single,1,bossinsights_api,1.26.0,none
+83,Botify,single,1,botify,v1.0.0,none
+84,Botsonic,single,1,botsonic,3.0.2,none
+85,Box,single,1,box,2024.0,none
+86,Brandfetch,single,1,brandfetch,3.0.1,none
+87,Brevo,single,1,brevo,v3,none
+88,Brex,single,1,brex,2021.12,none
+89,Bridge,single,1,bridge,v0,none
+90,Browserless,single,1,browserless,3.0.0,none
+91,Browshot,single,1,browshot,v1.17.0,none
+92,Buffer,single,1,bufferapp,v1,none
+93,BuiltWith,single,1,builtwith,3.1.0,none
+94,BulkSMS,single,1,bulksms,v1.1.0,none
+95,Bungie,single,1,bungie,v2.21.9,none
+96,ByAutomata,single,1,byautomata,v1.0.1,none
+97,CNAB Online,single,1,cnab_online,v1.0.0,none
+98,Cal.com,single,1,cal_com,2.0.0,none
+99,CalendarHero,single,1,calendarhero,2.0,none
+100,Calendly,single,1,calendly,2.0.0,none
+101,Call Control,single,1,callcontrol,v2015-11-01,none
+102,CallFire,single,1,callfire,vV2,none
+103,Canva,single,1,canva,v1,none
+104,Cenit,single,1,cenit,v1,none
+105,Ceph Storage Cluster,single,1,ceph_storage_cluster,v1,none
+106,Channel4,single,1,channel4,v1.0.0,none
+107,Chargebee,single,1,chargebee,1.0.0,none
+108,ChompThis,single,1,chompthis,v1.0.0-oas3,none
+109,ChromaDB,single,1,chromadb,0.1.0,none
+110,Circl,single,1,circl,v1.3,none
+111,Circle,single,1,circle_api,1.0.0,none
+112,CircleCI,single,1,circleci,v2,none
+113,Clay,single,1,clay,0,none
+114,ClearBank,multiple,2,"clearbank, fwff","1, 1.0.0",none
+115,Clever,single,1,clever,v1.2.0,none
+116,ClickHouse,single,1,clickhouse,1.0,none
+117,Climate Data API,single,1,climate,v4.0.11,none
+118,Close CRM,single,1,close,3.1.0,none
+119,Cloud Elements,single,1,cloud_elements,vapi-v2,none
+120,Cloudflare,multiple,2,cloudflare,4.0.0,none
+121,Cloudinary,single,1,cloudinary,1.1,none
+122,Cloudmersive,single,1,cloudmersive,v1,none
+123,Clubhouse,single,1,clubhouse,v1,none
+124,CockroachDB,single,1,cockroachdb,1.0.0,none
+125,Codat,single,1,codat,v3.0.0,none
+126,CodeSearch,single,1,codesearch,v1.4.0,none
+127,Cohere,single,1,cohere,v1,none
+128,Coinswitch,multiple,2,"coinswitch, hft","2.0, 5.0",none
+129,College Football Data,single,1,collegefootballdata,v5.22.0,none
+130,Color ,single,1,color,v1.1.0,none
+131,Combell,single,1,combell,v2,none
+132,ConfigCat,single,1,configcat,v1,none
+133,Confluence,single,1,confluence,v1,none
+134,Confluent Kafka,single,1,confluent_kafka,v1,none
+135,Conjur,empty,0,,,none
+136,Connecteam,single,1,connecteam,3.1.0,none
+137,Context.dev,single,1,context_dev,1.0.0,none
+138,Contribly,single,1,contribly,v1.0.0,none
+139,Conversion Tools,single,1,conversion_tools,3.0.3,none
+140,CreateOS,single,1,sandbox,0.1.0,none
+141,Credas,single,1,credas,v1,none
+142,Crypto APIs,single,1,cryptoapis,v1,none
+143,Customer.io,single,1,app_api,1.0.0,none
+144,Cybrid,single,1,cybrid,v1,none
+145,Cycat,single,1,cycat,v0.9,none
+146,D7 Networks,single,1,d7networks,v1.0.2,none
+147,Daily Video,single,1,daily_video,1.1.1,none
+148,DailyBot,single,1,dailybot,3.1.0,none
+149,DaniWeb,single,1,daniweb,v4,none
+150,Data USA,single,1,datausa,v1,none
+151,Data2CRM,single,1,data2crm,v1,none
+152,Databricks,single,1,databricks,0.1,none
+153,Datadog,empty,0,,,none
+154,Daytona,single,1,daytona,3.0.0,none
+155,Deel,single,1,deel,1.25.0,none
+156,Deep Art Effects,single,1,deeparteffects,v2017-02-10T16.24.46Z,none
+157,DeepL,single,1,deepl,v1,none
+158,DeepSeek,single,1,deepseek,1.0.0,none
+159,Deepgram,single,1,deepgram,v1,none
+160,Dev ,single,1,dev,v1.0.0,none
+161,Digital Linguistics,single,1,digitallinguistics,v0.3.1,none
+162,DigitalNZ,single,1,digitalnz,v3,none
+163,DigitalOcean,single,1,digitalocean,digitalocean.api.v2.0,none
+164,Directus,single,1,directus,11.17.4,none
+165,Discord,single,1,discord,v1,none
+166,Discourse,single,1,discourse,vlatest,none
+167,Docker,single,1,docker,v1.33,none
+168,DocuSign,single,1,docusign,v1,none
+169,Dodo Analytics,single,1,dodo,v1.7.0,none
+170,DriveWealth,single,1,drivewealth,1.0.0,none
+171,Dropbox,single,1,hellosign_v1,1.0.0,none
+172,Duffel,single,1,flights,2,none
+173,Dwolla,single,1,dwolla,2.0,none
+174,EOS Blockchain,single,1,eos,1.0.0,none
+175,ETSI,single,1,etsi,v2.1.1,none
+176,EVE Online Tech,single,1,evetech,v1.36,none
+177,Easy Flow,multiple,2,"notion, resend",v1,none
+178,Easy PDF Server,single,1,easypdfserver,v1.0,none
+179,Elastic Cloud,single,1,elastic_cloud,v1,none
+180,Elasticsearch,single,1,elasticsearch,v1.0,none
+181,ElevenLabs,single,1,elevenlabs,v1.0,none
+182,Elmah,single,1,elmah,v3,none
+183,Envoice,single,1,envoice,v1,none
+184,Esputnik,single,1,esputnik,3.0.1,none
+185,ExaVault,single,1,exavault,v2.0,none
+186,ExchangeRate,failed,0,,,none
+187,Exchangerate,failed,0,,,none
+188,ExtendsClass,single,1,extendsclass,v0.1,none
+189,FaceCheck,single,1,facecheck,v1.02,none
+190,Faretrotter,single,1,faretrotter,v2.0,none
+191,Fathom Analytics,single,1,fathom,v1,none
+192,Figma,single,1,figma,v1,none
+193,Figshare,single,1,figshare,v2.0,none
+194,Finicity,single,1,finicity,1.46.1,none
+195,Fire ,single,1,fire,v1.0,none
+196,Firebase,multiple,5,"firebaseappdistribution, firebaseapphosting, firebasedataconnect, firebaserules, firestore",v1,none
+197,Fireblocks,single,1,fireblocks,v1,none
+198,Firecrawl,single,1,firecrawl,v2,none
+199,Fireworks,single,1,fireworks,5.10.0,none
+200,Flickr,single,1,flickr,v1.0.0,none
+201,ForceManager,single,1,forcemanager,3.0.3,none
+202,FormAPI,single,1,formapi,v1,none
+203,FreeAgent,single,1,freeagent,2.0.0,none
+204,FreeTV,single,1,freetv,v1,none
+205,Freesound,single,1,freesound,v2.0.0,none
+206,FreshBooks,single,1,freshbooks,1.0.0,none
+207,FreshDesk,single,1,freshdesk,2.0.0,none
+208,Front,single,1,front_core,1.0.0,none
+209,Front Channel,single,1,front_channel,1.0.0,none
+210,Front Core,single,1,front_core,1.0.0,none
+211,Fulfillment,single,1,fulfillment,v2,none
+212,Fun Translations,single,1,funtranslations,v2.3,none
+213,Furkot,single,1,furkot,v1.0.0,none
+214,FusionAuth,single,1,fusionauth,v1,none
+215,Gemini,single,1,gemini,v1beta-2026-08-17,none
+216,GetProspect,single,1,getprospect,3.0.0,none
+217,GetTheData,single,1,getthedata,v1.0,none
+218,Getty Images,single,1,gettyimages,v1,none
+219,Giphy,single,1,giphy,v1.0,none
+220,GitHub,multiple,4,github,1.1.4,none
+221,GitLab,multiple,2,gitlab,v4,none
+222,Gladia,single,1,gladia,3.1.0,none
+223,Gmail,multiple,2,"gmail, gmailpostmastertools","v1, v2",none
+224,Gnani,single,1,gnani,v1,none
+225,Go UPC,single,1,go_upc,v1.0.0,none
+226,GoCardless,single,1,gocardless,v2,none
+227,Google Ads,multiple,4,"adexchangebuyer2, adsense, adsenseplatform, realtimebidding","v1, v2, v2beta1",none
+228,Google Analytics,multiple,3,"analyticsadmin, analyticshub, tagmanager","v1, v1beta, v2",none
+229,Google BigQuery,multiple,4,"bigquery, bigqueryconnection, bigquerydatatransfer, bigqueryreservation","v1, v2",none
+230,Google Calendar,single,1,calendar,v3,none
+231,Google Cloud,multiple,7,"cloudbilling, cloudcommerceprocurement, cloudidentity, cloudprofiler, cloudsearch, pubsub","v1, v1beta, v1beta1, v1beta1a, v2",none
+232,Google Docs,single,1,docs,1.0.0,none
+233,Google Drive,multiple,2,"drive, drivelabels","v2, v3",none
+234,Google Maps,multiple,4,"areainsights, places, solar, streetviewpublish",v1,none
+235,Google Meet,single,1,meet,2.0,none
+236,Google Sheets,single,1,sheets,4.0.0,none
+237,Google Slides,single,1,slides,1.0.0,none
+238,Grafana,single,1,grafana,3.0.3,none
+239,Greenpeace,single,1,greenpeace,v1.0.0,none
+240,Greip,single,1,greip,v1.2.0,none
+241,Groq,single,1,groq,v1,none
+242,Groundhog Day,single,1,groundhog_day,v1.2.1,none
+243,Gusto,single,1,gusto,2026-02-01,none
+244,Hacker News,single,1,hackernews,1.0.0,none
+245,Handwrytten,single,1,handwrytten,v1.0.0,none
+246,Hasura,single,1,hasura,1.0.0,none
+247,HelloSign,single,1,hellosign,3.0.0,none
+248,Heygen,single,1,heygen,3.1.0,none
+249,Hginsights,single,1,hginsights,2.0.0,none
+250,Highline Audio Streaming,single,1,highline_api,1.0.0,none
+251,Highspot,empty,0,,,none
+252,Highways England,single,1,highwaysengland,v1,none
+253,HubSpot,multiple,7,"hubspot_account, hubspot_account_audit_logs, hubspot_account_test_child, hubspot_crm_lists, hubspot_crm_objects, hubspot_marketing_events, hubspot_settings_user_provisioning","1.0, v3",none
+254,Hubhopper,single,1,hubhopper,v5,none
+255,Hugging Face,single,1,huggingface,v1,none
+256,Hystruct,single,1,hystruct,3.0.0,none
+257,Image Charts,single,1,image_charts,v6.1.19,none
+258,InfluxDB,single,1,influxdb,0.1.0,none
+259,Instagram,single,1,instagram,v27,none
+260,Intercom,single,1,intercom,2.15,none
+261,Interzoid,single,1,interzoid,3.0.3,none
+262,Iterable,single,1,iterable,2.0,none
+263,Jev,single,1,jev,0.2.0,none
+264,Jigsawstack,single,1,jigsawstack,3.1.0,none
+265,Jina,single,1,jina,v1,none
+266,Jira,single,1,jira,v1,none
+267,Keycloak,single,1,keycloak,v1,none
+268,Klarna,single,1,klarna,1.0.0,none
+269,Klaviyo,single,1,klaviyo,v1,none
+270,Kubernetes,single,1,kubernetes,unversioned,none
+271,LFG,single,1,lfg,1.0.0,none
+272,LangBase,single,1,langbase,3.0.0,none
+273,Leadfeeder,single,1,leadfeeder,3.1.1,none
+274,Lightspark,single,1,lightspark,v1,none
+275,LinkedIn,single,1,linkedin,v202605,none
+276,Linode,single,1,linode,4.215.0,none
+277,Linq,single,1,linq,1.0.0,none
+278,Lithic,single,1,lithic,1.0.0,none
+279,LlamaPay,single,1,llamapay,v1,none
+280,Lmnt,single,1,lmnt,3.1.0,none
+281,Luma,single,1,luma,1.0.0,none
+282,MX,single,1,mx,20111101,none
+283,MailerLite,single,1,mailerlite,2.0,none
+284,Mapbox,single,1,mapbox,v1,none
+285,Marqeta,single,1,marqeta,3.0.19,none
+286,Matterport,single,1,matterport,3.0.0,none
+287,Maxio,single,1,maxio,1.0.0,none
+288,Meilisearch,single,1,meilisearch,v1,none
+289,Meta,multiple,2,"facebook_graph, marketing",v27,none
+290,Metabase,single,1,metabase,vLOCAL.DEV,none
+291,Microsoft API,single,1,microsoft,1.0,none
+292,Microsoft Azure Resource Manager,multiple,8,"microsoft_azure_resource_manager_cloud_advisor_2022_09_01, microsoft_azure_resource_manager_cloud_apimanagement_2016_07, microsoft_azure_resource_manager_cloud_appconfiguration_2019_10_01, microsoft_azure_resource_manager_cloud_appconfiguration_2020_06_01, microsoft_azure_resource_manager_cloud_appplatform_2020_07_01, microsoft_azure_resource_manager_cloud_appplatform_2022_04_01, microsoft_azure_resource_manager_cloud_appplatform_2022_12_01, microsoft_azure_resource_manager_cloud_appplatform_2023_12_01","advisor.v2022-09-01, apimanagement.v2016-07-07, appconfiguration.v2019-10-01, appconfiguration.v2020-06-01, appplatform.v2020-07-01, appplatform.v2022-04-01, appplatform.v2022-12-01, appplatform.v2023-12-01",none
+293,Mintlify,single,1,mintlify,3.0.1,none
+294,Mistral,single,1,mistral,v1,none
+295,Modern Treasury,single,1,modern_treasury_api,1.0.0,none
+296,Mollie,single,1,mollie,v1,none
+297,Moneybird,single,1,moneybird,3.1.0,none
+298,MongoDB Atlas,single,1,mongodb_atlas,2.0,none
+299,Moov,single,1,moov,v1,none
+300,Mural Pay,single,1,mural_pay,v1,none
+301,NASA,single,1,nasa,v1,none
+302,NMI,single,1,nmi,1.0.0,none
+303,Neon,single,1,neon,3.0.3,none
+304,Netlify,single,1,netlify,v1,none
+305,NewsData,single,1,newsdata,v1,none
+306,NocoDB,single,1,nocodb,v1.0,none
+307,Notion,single,1,notion,2.0.0,none
+308,NowPayments,single,1,nowpayments,v1,none
+309,Ollama,single,1,ollama,3.1.0,none
+310,Onfido,single,1,onfido,v3.6,none
+311,OpenAI,empty,0,,,none
+312,OpenF1,single,1,openf1,1.0.0,none
+313,OpenRouter,single,1,openrouter,1.0.0,none
+314,OpenSea,single,1,open_sea,3.1.0,none
+315,OpenWeather,single,1,openweather,2.0.0,none
+316,Ops Library 2.0,single,1,ops_lib,1.0.0,none
+317,Oracle Cloud OCI,multiple,6,"oci_adm, oci_advisor, oci_apm_trace_explorer, oci_certificatesmgmt, oci_data_catalog, oci_data_safe","v20181201, v20190325, v20200606, v20200630, v20210224, v20220421",none
+318,Oracle Eloqua,single,1,oracle_eloqua,v1,none
+319,Oracle Fusion,multiple,9,"oracle_fusion_accounts, oracle_fusion_accounts_receivable, oracle_fusion_contacts, oracle_fusion_leads, oracle_fusion_learning, oracle_fusion_opportunities, oracle_fusion_service_requests, oracle_fusion_suppliers, oracle_fusion_workers",v1,none
+320,Origami.chat,single,1,origami,3.0,none
+321,Ory Hydra,single,1,ory_hydra,v1.0,none
+322,Ory Keto,single,1,ory_keto,v1.0.0,none
+323,Ory Kratos,single,1,ory_kratos,v1.0,none
+324,Ory Oathkeeper,single,1,ory_oathkeeper,v1.0.0,none
+325,Paddle,single,1,paddle,1.0.0,none
+326,PagerDuty,single,1,pagerduty,2.0.0,none
+327,Paxos,single,1,paxos,v1,none
+328,PayPal,multiple,6,"billing_subscriptions_v1, catalogs_products_v1, invoicing_v2, notifications_webhooks_v1, reporting_transactions_v1, shipping_shipment_tracking_v1","1.0, 2.0",none
+329,Payhip,single,1,payhip,2.0,none
+330,Paystack,single,1,paystack,1.0.0,none
+331,Pdfless,single,1,pdfless,2.0,none
+332,Pexels,single,1,pexels,v1,none
+333,Pier Finance,single,1,pier_api,1.0,none
+334,Pinecone,single,1,pinecone_v20230401_1,1.0.0,none
+335,PlanetScale,single,1,planetscale,v1,none
+336,Procore,single,1,procore,2.0.0,none
+337,Prometheus,single,1,prometheus,0.0.1.undefined,none
+338,Qdrant,single,1,qdrant,master,none
+339,Ramp,single,1,ramp_developer_api,1.0.0,none
+340,Rapyd,single,1,rapyd,1.0.23,none
+341,Razorpay,single,1,razorpay,3.0.0,none
+342,ReadyRemit,single,1,readyremit_api,1.0.0,none
+343,Recurly,single,1,recurly_v3_api,v2021-02-25,none
+344,Reddit,single,1,reddit,v1,none
+345,Render,single,1,render,3.1.0,none
+346,Replicate,single,1,replicate,1.0.0.a1,none
+347,Resend,single,1,resend,1.5.0,none
+348,Retell AI,single,1,retellai,3.0.3,none
+349,Revolut,single,1,revolut_api,1.0.0,none
+350,RingCentral,single,1,ringcentral,1.0.46,none
+351,Routefusion,single,1,routefusion,v1,none
+352,Runpod,single,1,runpod,3.1.0,none
+353,SAP,multiple,3,"sap_business_partner, sap_journal_entry, sap_product_master",v1,none
+354,Sage Intacct,single,1,sage_intacct_rest_api,1.0.0,none
+355,Salesflare,single,1,salesflare,2.0,none
+356,Salesforce,multiple,2,"account_engagement, salesforce","5.0, 66.0",none
+357,Salt Edge,single,1,salt_edge,6.0.0,none
+358,Saperly,single,1,saperly,3.2.0,none
+359,Sarvam ai,multiple,2,"sarvam_apis, sarvam_voice_agents",v1,none
+360,ScamShield,single,1,scamshield_core_api,1.0.0,none
+361,Scrapegraph,single,1,scrapegraph,3.1.0,none
+362,ScreenshotOne,single,1,screenshotone,3.0.3,none
+363,SendFox,single,1,sendfox,3.0.3,none
+364,SendGrid,single,1,sendgrid,v1,none
+365,Sentry,single,1,sentry,0,none
+366,Serply,single,1,serply,3.1.0,none
+367,Shopify,single,1,shopify,2026-10,none
+368,Shopware Admin,single,1,admin,6.7,none
+369,Shopware Store,single,1,store,6.7,none
+370,Siemens,multiple,2,"building_operations_api, ot_companion_asset_management_api","1.0, 1.5.0",none
+371,Slack,single,1,slack,1.7.0,none
+372,Slite,single,1,slite,3.0.0,none
+373,Snowflake,multiple,9,"snowflake_account, snowflake_cortex_search_service, snowflake_managed_account, snowflake_role, snowflake_secret, snowflake_service, snowflake_table, snowflake_user, snowflake_view",2.0.0,none
+374,Square Payments,single,1,square,2.0,none
+375,Stellar Disbursement Platform,single,1,stellar_disbursement_platform,v1,none
+376,Stripe,multiple,2,stripe,2026-06-24.dahlia,none
+377,Synctera,single,1,synctera,0.20.0,none
+378,Tabstack,single,1,tabstack,1.0,none
+379,Telegram,single,1,telegram_v5_0,1.0.0,none
+380,Telnyx,single,1,telnyx,3.1.0,none
+381,Temaro,single,1,temaro,1.0.0,none
+382,TextCortex,single,1,textcortex,3.0.2,none
+383,Threads,single,1,threads,v1,none
+384,Tidy,single,1,tidy,3.1.0,none
+385,Tinyfish,single,1,tinyfish,v2026-08-21,none
+386,Todoist,single,1,todoist,3.1.0,none
+387,Together,single,1,together,v1,none
+388,Treezor,single,1,treezor,v0.1.1,none
+389,Turso,single,1,turso,0.1.0,none
+390,Twilio,multiple,7,"twilio, twilio_api_v2010, twilio_iam_organizations, twilio_intelligence_v2, twilio_numbers_v2, twilio_trusthub_v1, twilio_wireless_v1","1.0.0, 2.0.0, 2010-04-01",none
+391,Typefully,single,1,typefully,3.1.0,none
+392,Typless,single,1,typless,3.1.0,none
+393,Unit,single,1,unit,0.4.1,none
+394,Unsplash,single,1,unsplash,v1,none
+395,Uptime Robot,single,1,uptimerobot,3.0.0,none
+396,VerbAI,single,1,openai,1.0.0,none
+397,Vercel,single,1,vercel,0.0.1,none
+398,Verifone,multiple,5,"verifone_3ds_authentication_api, verifone_customer_api, verifone_ecommerce_api, verifone_paypal_ecommerce_api, verifone_reporting_api",1.0.0,none
+399,Vibewright,single,1,openai,1.0.0,none
+400,Wachete,single,1,wachete,3.0.1,none
+401,WeatherAPI,single,1,weatherapi,v1,none
+402,Weaviate,single,1,weaviate,1.39.0.rc.1,none
+403,Whatsapp,single,1,whatsapp,v23,none
+404,Whop,single,1,whop,3.1.0,none
+405,X.com,single,1,x,2,none
+406,Xero,single,1,xero,v1,none
+407,Yapily,single,1,yapily,13.0.0,none
+408,YouTube,multiple,2,"youtube, youtubereporting","v1, v3",none
+409,Zoom,single,1,zoom,v2,none
+410,ZoomInfo,single,1,zoominfo,v1,none
+411,Zuora,single,1,zuora,2021-08-20,none
+412,afterbanks,single,1,afterbanks,v3,none
+413,apaleo,single,1,apaleo,v1,none
+414,authentix,single,1,authentix,1.0.0,none
+415,bunq,single,1,bunq,v1.0,none
+416,doqs,single,1,doqs,v1.0,none
+417,drchrono,single,1,drchrono,v1,none
+418,ipstack,single,1,ipstack,v1,none
+419,monday.com,single,1,monday,3.1.0,none
+420,npm,single,1,npm,3.1.1,none
+421,zendesk,multiple,3,"live_chat, sales_crm, support",v1.0.0,none
