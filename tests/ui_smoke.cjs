@@ -1,0 +1,245 @@
+// The window in a real browser, with the app's commands answered by a small stand-in. It walks the
+// main path on every screen and fails on any script error, missing sentence, sideways overflow or WCAG 2.2 AA problem that axe can find.
+// Run: node tests/ui_smoke.cjs [folder for screenshots]. Needs Playwright and its Chromium.
+const { chromium } = require("playwright");
+const http = require("node:http"), fs = require("node:fs"), path = require("node:path"), assert = require("node:assert/strict");
+
+const UI = path.join(__dirname, "../app/ui"), SHOTS = process.argv[2];
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".svg": "image/svg+xml" };
+const CSP = JSON.parse(fs.readFileSync(path.join(__dirname, "../app/src-tauri/tauri.conf.json"))).app.security.csp;
+
+// Runs in the page. Only what the screens rely on; the real rules are tested in Rust.
+function backend() {
+  const store = JSON.parse(sessionStorage.getItem("db") || "null") ?? { business: null, contacts: [], companies: [], deals: [], tasks: [], drafts: [], notes: [], history: [] };
+  const stage = (name, outcome) => ({ id: name.toLowerCase().replaceAll(" ", "_"), name, outcome });
+  const templates = [{ id: "general", name: "Any business", deal: "Deal", stages: ["New", "Talking", "Quote sent", "Deciding"], won: "Won", lost: "Lost", fields: [] },
+    { id: "agency", name: "Agency or freelancer", deal: "Project", stages: ["Enquiry", "Discovery call", "Proposal sent", "Negotiation"], won: "Signed", lost: "Lost", fields: ["Service"] }];
+  let ids = 100;
+  const now = () => new Date().toISOString(), id = () => `x${++ids}`;
+  const did = (what, by = "person") => store.history.unshift({ seq: ++ids, at: now(), by, what, undone: false });
+  const put = (list, key, input, fresh) => {
+    let r = store[list].find(x => x.id === key);
+    if (!r) store[list].push(r = { id: id(), created: now(), ...fresh });
+    return Object.assign(r, input, { updated: now() });
+  };
+  const listeners = {}, calls = window.calls = [];
+  const commands = {
+    doctor: () => ({ runtime: "linux", environment: false, workspace: null, configured: false, cli: "swy 2.28.5", token: false, locked: window.locked ?? false, session: null }),
+    app_settings: () => ({ agent: store.agent ?? "none", mode: "agentic", stored: true }),
+    save_app_settings: a => { store.agent = a.agent; },
+    crm_view: () => {
+      const open = store.deals.filter(d => !["won", "lost", "signed"].includes(d.stage)), sum = {};
+      for (const d of open) if (d.amount != null) sum[d.currency] = (sum[d.currency] ?? 0) + d.amount;
+      return structuredClone({ ...store, templates, currencies: ["INR", "USD", "GBP"], summary: { contacts: store.contacts.length, open_deals: open.length, open_value: sum, won_deals: 0, won_value: {}, open_tasks: 0, waiting_drafts: 0 } });
+    },
+    set_business: a => {
+      if (!a.name.trim()) throw "Enter the name of your business.";
+      const x = templates.find(k => k.id === a.template);
+      store.business = { name: a.name, template: a.template, currency: a.currency, fields: x.fields, stages: [...x.stages.map(s => stage(s, "open")), stage(x.won, "won"), stage(x.lost, "lost")] };
+    },
+    save_contact: a => {
+      if (!a.input.name.trim()) throw "Enter a name.";
+      const { company, ...rest } = a.input;
+      let c = company && store.companies.find(x => x.name === company);
+      if (company && !c) store.companies.push(c = { id: id(), name: company, created: now() });
+      did(`Added ${rest.name}`);
+      return put("contacts", a.id, { ...rest, company_id: c?.id ?? null });
+    },
+    save_deal: a => {
+      const input = { ...a.input };
+      if ("amount" in input) input.amount = input.amount ? Math.round(Number(input.amount) * 100) : null;
+      did(a.id ? "Changed a deal" : `Added ${input.title}`);
+      return put("deals", a.id, input, { stage_since: new Date(Date.now() - 3 * 864e5).toISOString() });
+    },
+    add_task: a => { did(`Added task ${a.input.title}`); return put("tasks", null, { contact_id: null, deal_id: null, ...a.input }, { done: false }); },
+    finish_task: a => put("tasks", a.id, { done: a.done }),
+    contact_notes: a => store.notes.filter(x => x.contact_id === a.id),
+    add_note: a => put("notes", null, { contact_id: a.contactId, text: a.text }),
+    delete_contact: a => { store.contacts = store.contacts.filter(c => c.id !== a.id); },
+    crm_history: a => store.history.slice(0, a.limit),
+    undo_change: a => { store.history.find(x => x.seq === a.seq).undone = true; return "Undone."; },
+    draft_email: a => put("drafts", null, { contact_id: a.contactId, deal_id: null, by: "person", state: "waiting", note: "", hash: "h1", action: { kind: "email", to: store.contacts.find(c => c.id === a.contactId).email, subject: a.subject, body: a.body } }),
+    edit_draft: a => put("drafts", a.id, { action: a.action, hash: "h2" }),
+    reject_draft: a => put("drafts", a.id, { state: "rejected" }),
+    settle_draft: a => put("drafts", a.id, { state: a.wentOut ? "sent" : "waiting" }),
+    approve_draft: a => { if (store.drafts.find(d => d.id === a.id).hash !== a.seen) throw "This draft changed after you opened it. Read it again."; throw "Gmail is not connected yet."; },
+    settings_info: () => ({ data_dir: "/home/demo/.local/share/swytchflow", version: "0.1.0" }),
+    swytchcode_usage: () => ({ month: "2026-12", used: 0, limit: null, here: 0, plan: null, reached: false }),
+    updates_offered: () => false, readiness: () => ({ agent: store.agent === "hermes" ? "running" : "off" }),
+    hermes_status: () => ({ installed: true, running: true, gemini: false, signed_in: "hermes", sandbox: { state: "sandboxed" } }),
+    agent_key_status: () => true, assistant_cli: () => [true, ""], agent_port_open: () => true,
+    chat_list: () => [], chat_open: () => null, chat_note: () => "c1",
+    agent_chat: a => {
+      const who = store.contacts[0];
+      put("drafts", null, { contact_id: who.id, deal_id: null, by: "agent", state: "waiting", note: "", hash: "h9", action: { kind: "meeting", with: who.email, title: "Kick-off call", starts: "2026-12-30T15:00:00+05:30", minutes: 30 } });
+      return { chat: "c1", reply: `I wrote an invitation for ${who.name}. It is waiting for your approval.`, keys_removed: false, took_ms: 4200, trace: [{ kind: "tool", id: "1", text: "Drafted a meeting", tool: "draft_meeting", status: "completed", outcome: "waiting for approval", ms: 40 }] };
+    },
+  };
+  window.fire = (event, payload = null) => { for (const h of listeners[event] ?? []) window[`_${h}`]({ event, payload, id: 0 }); };
+  window.__TAURI_INTERNALS__ = {
+    transformCallback: fn => { const n = ++ids; window[`_${n}`] = fn; return n; },
+    async invoke(cmd, args = {}) {
+      if (cmd === "plugin:event|listen") { (listeners[args.event] ??= []).push(args.handler); return 1; }
+      if (cmd.startsWith("plugin:")) return null;
+      calls.push([cmd, args]);
+      if (!commands[cmd]) throw `no such command: ${cmd}`;
+      const got = commands[cmd](args);
+      sessionStorage.setItem("db", JSON.stringify(store));
+      return got ?? null;
+    },
+  };
+}
+
+(async () => {
+  const server = http.createServer((req, res) => {
+    const file = path.join(UI, req.url === "/" ? "index.html" : decodeURIComponent(req.url.split("?")[0]));
+    if (!file.startsWith(UI) || !fs.existsSync(file)) { res.writeHead(404); return res.end(); }
+    res.writeHead(200, { "Content-Type": TYPES[path.extname(file)] ?? "application/octet-stream", "Content-Security-Policy": CSP });
+    fs.createReadStream(file).pipe(res);
+  }).listen(0, "127.0.0.1");
+  await new Promise(r => server.once("listening", r));
+  const browser = await chromium.launch();
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: SHOTS ? 2 : 1 });
+  page.setDefaultTimeout(5000);
+  const problems = [];
+  process.on("exit", code => { if (code) console.error(problems); });
+  page.on("pageerror", e => problems.push(String(e)));
+  page.on("console", m => { if (["error", "warning"].includes(m.type())) problems.push(m.text()); });
+  await page.addInitScript(backend);
+  await page.addInitScript({ path: path.join(__dirname, "vendor/axe-core/axe.min.js") });
+  const shot = async name => {
+    // A page may scroll down, never sideways.
+    const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    assert.equal(wide, 0, `${name} is wider than the window`);
+    const found = await page.evaluate(() => axe.run(document, { runOnly: ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"] }).then(r => r.violations.map(v => `${v.id}: ${v.nodes[0].html}`)));
+    assert.deepEqual(found, [], `${name} has accessibility problems`);
+    if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${name}.png`) });
+  };
+  const click = (name, exact = true) => page.getByRole("button", { name, exact }).first().click();
+  const nav = name => page.locator("#nav button", { hasText: name }).click();
+  const dialog = page.locator("dialog");
+  const text = () => page.locator("#main").innerText();
+  const see = (what, where = page.locator("#main")) => where.getByText(what).first().waitFor();
+  const last = cmd => page.evaluate(c => window.calls.filter(x => x[0] === c).at(-1)?.[1], cmd);
+
+  await page.goto(`http://127.0.0.1:${server.address().port}/`);
+  await see("Tell us about your business");
+  await click("Open SwytchFlow");
+  await see("Enter the name of your business.");
+  await page.getByLabel("Business name").fill("Northlight Studio");
+  await page.getByLabel("Type of business").selectOption("agency");
+  await shot("1-business");
+  await click("Open SwytchFlow");
+  await see("Add your first contact");
+
+  for (const [name, company, email] of [["Asha Rao", "Kaveri Foods", "asha@example.com"], ["Tom Reed", "Reed & Co", "tom@example.org"], ["<b>Priya</b> Shah", "", ""]]) {
+    await nav("Contacts");
+    await click("Add contact");
+    await dialog.getByLabel("Name", { exact: true }).fill(name);
+    await dialog.getByLabel("Email").fill(email);
+    await dialog.getByLabel("Company").fill(company);
+    await dialog.getByRole("button", { name: "Add contact" }).click();
+    await page.getByRole("heading", { name, exact: true }).waitFor();  // markup in a name stays text
+  }
+  assert.ok(await page.getByRole("button", { name: "Write email" }).isDisabled(), "no address, no email");
+
+  const amounts = [["Website redesign", "250000", "proposal_sent"], ["Product photos", "80000.50", "enquiry"], ["Monthly retainer", "40000", "negotiation"]];
+  for (const [title, amount, stage] of amounts) {
+    await nav("Deals");
+    await click("Add Project");
+    await dialog.getByLabel("What is it for?").fill(title);
+    await dialog.getByLabel("Amount").fill(amount);
+    await dialog.getByLabel("Step").selectOption(stage);
+    await dialog.getByRole("button", { name: "Add", exact: true }).click();
+    await page.getByRole("button", { name: title }).waitFor();
+  }
+  await see("₹3,70,000.50 open");
+  await shot("2-deals");
+  await page.getByLabel("Step of Product photos").selectOption("discovery_call");
+  await page.locator(".col", { hasText: "Discovery call" }).getByRole("button", { name: "Product photos" }).waitFor();
+  assert.deepEqual((await last("save_deal")).input, { stage: "discovery_call" });
+  await page.locator(".dealcard", { hasText: "Product photos" }).dragTo(page.locator(".col.won"));
+  await page.locator(".col.won").getByRole("button", { name: "Product photos" }).waitFor();
+
+  await nav("Contacts");
+  await page.getByLabel("Search contacts").fill("kaveri");
+  assert.equal(await page.locator("tbody tr").count(), 1);
+  // A change from outside waits while someone types, then shows.
+  await page.evaluate(() => window.fire("crm-changed"));
+  assert.equal(await page.getByLabel("Search contacts").inputValue(), "kaveri");
+  await click("Asha Rao");
+  await page.getByPlaceholder("Write a note").fill("Wants the new site before Holi.");
+  await click("Save note");
+  await see("Wants the new site before Holi.");
+  await page.getByPlaceholder("What needs doing?").fill("Send the revised quote");
+  await page.getByLabel("Due date").focus();
+  await page.getByLabel("Due date").fill("2026-12-01");
+  await click("Add");
+  await see(/^Late/);
+  await click("Write email");
+  await dialog.getByLabel("Subject").fill("Your revised quote");
+  await dialog.getByLabel("Message").fill("Hi Asha,\n\nThe revised quote is ready. Shall we talk tomorrow?\n\nNorthlight Studio");
+  await dialog.getByRole("button", { name: "Save draft" }).click();
+  await see("Waiting for you");
+  await shot("3-contact");
+
+  await nav("Settings");
+  await click("Assistant");
+  await page.locator("#main").getByRole("button", { name: "Assistant" }).click();
+  await page.getByLabel("Assistant", { exact: true }).locator("select").or(page.locator("select[aria-label=Assistant]")).first().selectOption("hermes");
+  await see("Runs without access to your files or keys");
+  await shot("4-settings");
+  await nav("Assistant");
+  await see("What should I do?");
+  await page.getByLabel("Message the assistant").fill("Invite Asha to a kick-off call tomorrow at 3");
+  await click("Send");
+  await see("I wrote an invitation for Asha Rao.");
+  await shot("5-assistant");
+
+  await nav("Approvals");
+  await see("Written by the assistant");
+  await see("(UTC+05:30)");
+  await shot("6-approvals");
+  const mail = page.locator(".card", { hasText: "Your revised quote" });
+  await mail.getByRole("button", { name: "Edit" }).click();
+  await dialog.getByLabel("Subject").fill("Your new quote");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  const edited = page.locator(".card", { hasText: "Your new quote" });
+  await edited.getByRole("button", { name: "Approve and send" }).click();
+  await see("Gmail is not connected yet.", edited);
+  assert.equal((await last("approve_draft")).seen, "h2", "approves what is on the screen");
+  await edited.getByRole("button", { name: "Reject" }).click();
+  await see("Earlier");
+
+  await nav("Today");
+  await see("1 draft is waiting for your approval");
+  await shot("7-today");
+  await click("Undo", false);
+  await dialog.getByRole("button", { name: "Undo", exact: true }).click();
+  await see("Undone");
+  for (const tab of ["Business", "Apps", "Swytchcode", "Data and privacy", "This computer"]) {
+    await nav("Settings");
+    await page.locator(".setnav").getByRole("button", { name: tab }).click();
+    await page.locator("#set-title", { hasText: tab }).waitFor();
+    await page.locator(".line").first().waitFor();
+    await shot(`8-${tab.toLowerCase().replaceAll(" ", "-")}`);
+  }
+  await page.locator(".setnav").getByRole("button", { name: "Swytchcode" }).click();
+  await click("Sign in with browser");
+  await see("Sign in to Swytchcode");
+  await click("Cancel");
+  await page.keyboard.press("Alt+3");
+  await page.locator(".board").waitFor();
+
+  await page.setViewportSize({ width: 700, height: 700 });
+  for (const place of ["Today", "Contacts", "Deals", "Approvals", "Assistant", "Settings"]) { await nav(place); await page.waitForTimeout(100); await shot(`9-narrow-${place.toLowerCase()}`); }
+  await page.addInitScript(() => { window.locked = true; });
+  await page.reload();
+  await see("Unlock your keychain");
+
+  assert.ok(!(await text()).includes("undefined"));
+  assert.deepEqual(problems, []);
+  await browser.close();
+  server.close();
+  console.log("ui smoke passed");
+})().catch(e => { console.error(e); process.exit(1); });
