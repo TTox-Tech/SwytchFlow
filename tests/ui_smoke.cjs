@@ -579,6 +579,8 @@ function backend() {
   await dialog.getByRole("button", { name: "Save draft" }).click();
   await ev("Site visit").waitFor();
   assert.match((await last("draft_meeting")).starts, new RegExp(`^${noon}T14:00:00[+-]`));
+  // The new grid goes back to where the page was scrolled one frame later; measure after that.
+  await page.waitForFunction(() => document.querySelector(".cal").scrollTop > 0);
   const box = await ev("Call Asha about the shop").boundingBox();
   await page.mouse.move(box.x + 20, box.y + 4);
   await page.mouse.down();
