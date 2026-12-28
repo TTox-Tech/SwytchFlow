@@ -87,7 +87,7 @@ function changeMany(ids) {
 
 async function all(main) {
   const n = S.crm.summary.contacts;
-  main.append(head(t("contact.title"), n ? plural("contact.count", n) : null, n > 1 ? button(t("same.find"), () => go("contacts", { same: true }), { ico: "merge" }) : "", button(t("contact.add"), addContact, { dark: true, ico: "add" })));
+  main.append(head(t("contact.title"), n ? plural("contact.count", n) : null, button(t("import.short"), () => go("import"), { ico: "upload" }), n > 1 ? button(t("same.find"), () => go("contacts", { same: true }), { ico: "merge" }) : "", button(t("contact.add"), addContact, { dark: true, ico: "add" })));
   if (!n) return main.append(blank("contacts", t("contact.none"), t("contact.noneText")));
   const cols = COLUMNS(), { tabs, tools } = await views({ on: "contact", state: shown, ready: starters(), cols, usual: USUAL, fields: FIELDS(), redraw: () => go("contacts", { focus: false }) });
   const { view, ready } = list({

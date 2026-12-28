@@ -32,7 +32,7 @@ export function menu(opener, items) {
   $("button", box).focus();
   return box;
 }
-const adding = () => [["lead", t("contact.add"), addContact], ["companies", t("company.add"), () => companyForm(null)], ["deals", t("deal.addOne", { deal: dealWord() }), () => editDeal(null)], ["task", t("task.new"), () => taskEdit(null)]];
+const adding = () => [["lead", t("contact.add"), addContact], ["companies", t("company.add"), () => companyForm(null)], ["deals", t("deal.addOne", { deal: dealWord() }), () => editDeal(null)], ["task", t("task.new"), () => taskEdit(null)], ["upload", t("import.title"), () => go("import")]];
 
 /** How a found record looks, and what opens it. */
 const HIT = {

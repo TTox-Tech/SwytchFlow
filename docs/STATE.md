@@ -20,6 +20,9 @@ What works today, how we know, and what nobody has checked. Update it when that 
 | History and undo | Works | Store tests | |
 | Encrypted database | Works on Linux | Store tests; 3,000 contacts opened in milliseconds in a container | A real computer |
 | Backup to one file, restore, copy before an upgrade | Works in tests | Store tests with another key, eight kinds of bad file and a broken upgrade | Restoring in the real window; a file from a real second computer |
+| Import from .csv and .xlsx, with a check before anything is saved | Works in tests | Store tests with both kinds of file, bad files and a second import of the same list; 5,000 rows in 2.7 s in an unoptimised build | Files saved by a real Excel, HubSpot, Zoho or Google Contacts. The old .xls is refused. Undo is refused once an imported record was changed |
+| Export of a list, or of everything, for other programs | Works in tests | Store tests read the files back | Opening them in a real Excel |
+| First choice, sample data and the set-up list | Works | Store tests, browser smoke test | Connecting Gmail or Calendar from the list: neither is connected yet |
 | Frame: menu, one search, resizable assistant panel | Works in tests | Browser smoke test, in both themes | Dragging in the real window |
 | Phone layout, 360 px and up | Works in tests | Smoke test compares the actions on each page with the computer layout | A real phone; there is no phone app or online version yet |
 | Move from the first file format | Works in tests | Store tests, also when it is cut off halfway | A file made on a real computer |

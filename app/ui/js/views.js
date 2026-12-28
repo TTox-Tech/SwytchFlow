@@ -2,6 +2,7 @@
 import { button, confirm, el, form, icon, quiet, say } from "./ui.js";
 import { fieldsOf } from "./state.js";
 import { menu } from "./frame.js";
+import { exportFile } from "./screens/import.js";
 import { t, plural } from "./strings.js";
 
 const OPS = { text: ["has", "has_not", "is", "is_not", "empty", "filled"], choice: ["is", "is_not", "empty", "filled"], tags: ["has", "has_not", "empty", "filled"], number: ["is", "more", "less"],
@@ -66,6 +67,7 @@ export async function views({ on, state, ready, cols, usual, fields, redraw }) {
   const named = (title, id, value, extra) => form({ title, yes: t("page.save"), fields: [{ key: "name", label: t("views.name"), value, placeholder: t("views.nameHint") }], save: v => save(id, { name: v.name, ...extra }) });
   const items = () => [
     ...saved.filter(v => !v.pinned).map(v => ["list", v.name, () => open({ ...v, key: v.id })]),
+    ["download", t("export.list"), () => exportFile("export_list", { on, query: { search: state.search ?? "", filter: look.filter, sort: look.sort, descending: look.descending } }, t("export.list"))],
     ["add", t("views.save"), () => named(t("views.save"), null, "", { look })],
     ...(mine.id ? [
       ...(changed ? [["check", t("views.update", { name: mine.name }), () => save(mine.id, { look }).catch(e => say(String(e), true))]] : []),

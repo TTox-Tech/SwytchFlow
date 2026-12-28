@@ -1,13 +1,14 @@
 // Settings: a list of sections on the left, plain rows on the right. A row says what is set and has
 // the buttons that change it.
-import { el, button, chip, toggle, quiet, busy, head, line, lines, confirm, form, say, activity, connectionProblem } from "../ui.js";
-import { S, fieldsOf, setAssistant } from "../state.js";
+import { el, button, chip, toggle, quiet, busy, head, line, lines, confirm, form, say, activity, connectionProblem, packed } from "../ui.js";
+import { S, fieldsOf, keep, setAssistant } from "../state.js";
 import { AGENTS, askAgentKey, askGeminiKey, canStart, codeBox, installAgent, modelName, restartHermes, signInChatGPT, startHermes, stopHermes } from "../gateway.js";
 import { chooseWorkspace } from "../workspace.js";
 import { businessFields } from "./setup.js";
 import { setupProblem } from "./signin.js";
 import { go, refresh, showShortcuts } from "../app.js";
 import { readUsage, usageOf, usageNote } from "../usage.js";
+import { exportFile } from "./import.js";
 import { t } from "../strings.js";
 
 const SECTIONS = ["business", "reminders", "agent", "swytchcode", "data", "device"];
@@ -215,6 +216,8 @@ async function data() {
     line(t("data.secrets"), t("data.secretsText"), t("data.secretsNote")),
     line(t("data.outside"), t("data.outsideText"), t("data.outsideNote")),
     line(t("data.history"), t("data.historyText")),
+    line(t("import.title"), t("import.line"), null, button(t("import.choose"), () => go("import"))),
+    line(t("export.title"), t("export.line"), t("export.lineNote"), button(t("export.all"), () => exportFile("export_all", {}, t("export.all")))),
     line(t("backup.title"), t("backup.text"), t("backup.note"), button(t("backup.make"), makeBackup), button(t("backup.restore"), restoreBackup, { flat: true })));
 }
 
@@ -226,6 +229,7 @@ function makeBackup() {
     if (one.value !== two.value) throw t("backup.differ");
     const path = await quiet("back_up", { passphrase: one.value });
     one.value = two.value = "";
+    keep("backedUp", "yes");
     // This dialog closes first.
     setTimeout(() => confirm({ title: t("backup.done"), text: el("code", {}, path), note: t("backup.doneNote"), yes: t("page.close"), no: null, run: () => {} }));
   } });
@@ -236,10 +240,7 @@ function restoreBackup() {
   const file = el("input", { type: "file", accept: ".swytchflow" }), [field, pass] = secret("backup.pass");
   confirm({ title: t("backup.restore"), text: [t("backup.restoreText"), el("label", { className: "field" }, el("span", {}, t("backup.file")), file), field], note: t("backup.restoreNote"), yes: t("backup.restoreYes"), run: async () => {
     if (!file.files[0]) throw t("backup.noFile");
-    const words = new TextEncoder().encode(`${pass.value}\n`), data = new Uint8Array(await file.files[0].arrayBuffer()), body = new Uint8Array(words.length + data.length);
-    body.set(words);
-    body.set(data, words.length);
-    await quiet("restore_backup", body);
+    await quiet("restore_backup", await packed(pass.value, file.files[0]));
     pass.value = "";
     await refresh();
     say(t("backup.restored"));
@@ -274,6 +275,7 @@ async function device() {
     line(t("device.theme"), look),
     line(t("device.version"), t("device.versionText", { v: info?.version ?? "" }), el("span", {}, d.runtime ?? "", el("br"), el("code", {}, d.cli || t("device.noCli")), updates ? el("br") : "", found), updates ? button(t("update.check"), ev => busy(ev.currentTarget, () => checkUpdates(found))) : ""),
     line(t("device.motion"), t("device.motionText")),
+    line(t("steps.title"), t("steps.line"), null, button(t("steps.show"), () => { keep("steps", ""); go("today"); })),
     line(t("device.keyboard"), t("shortcuts.title"), null, button(t("device.view"), showShortcuts)),
     line(t("device.diagnostics"), t("device.diagnosticsText"), t("device.diagnosticsNote"), button(t("device.view"), () => open("device", "log"))));
 }

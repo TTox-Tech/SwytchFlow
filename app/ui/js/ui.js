@@ -64,6 +64,14 @@ export function say(text, error = false, act = null) {
 
 export { listen };
 
+/** Words and a file in one body: the words on the first line, then the file as it is. */
+export async function packed(words, file) {
+  const first = new TextEncoder().encode(`${words}\n`), data = new Uint8Array(await file.arrayBuffer()), body = new Uint8Array(first.length + data.length);
+  body.set(first);
+  body.set(data, first.length);
+  return body;
+}
+
 // Record fixed operation names and numeric counts only. Never capture IPC data or errors.
 export const activity = [];
 let frame;
