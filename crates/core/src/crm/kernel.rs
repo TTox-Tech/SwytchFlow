@@ -50,6 +50,14 @@ pub fn day(text: &str) -> Result<String> {
     Ok(t.to_owned())
 }
 
+/// A time of day, `HH:MM`.
+pub fn clock(text: &str) -> Result<String> {
+    let t = text.trim();
+    let part = |r: std::ops::Range<usize>| t.get(r).filter(|p| p.bytes().all(|b| b.is_ascii_digit())).and_then(|p| p.parse::<u32>().ok());
+    ensure!(t.len() == 5 && t.as_bytes()[2] == b':' && part(0..2).is_some_and(|h| h < 24) && part(3..5).is_some_and(|m| m < 60), "Write the time as HH:MM.");
+    Ok(t.to_owned())
+}
+
 /// `a***@example.com`: enough to recognise an address, not enough to use it.
 pub fn mask_email(email: &str) -> String {
     match email.split_once('@') {

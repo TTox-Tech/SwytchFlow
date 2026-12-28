@@ -8,7 +8,7 @@
 //! * It can fill in a missing address but not replace one: a swapped address would send the next
 //!   approved mail to somebody else.
 
-use crate::crm::{mask_email, mask_phone, Business, By, Contact, ContactInput, Crm, Deal, DealInput, Draft, DraftState, Task, TaskInput};
+use crate::crm::{mask_email, mask_phone, Business, By, Contact, ContactInput, Crm, Deal, DealInput, Draft, DraftState, Task, TaskChange, TaskInput, KINDS, REPEATS};
 use crate::Ctx;
 use anyhow::{bail, Context, Result};
 use serde::de::DeserializeOwned;
@@ -38,8 +38,9 @@ pub fn tools() -> Value {
         {"name": "update_contact", "description": "Change a contact. Only the fields you send change. You can fill in a missing email or phone, but only the person can replace one.", "inputSchema": object(contact(json!({"contact_id": id()})), &["contact_id"])},
         {"name": "add_deal", "description": "Add a deal for a contact. amount is a plain number in whole units, like \"50000\"; leave it out when nobody said it. fields takes only the names crm_overview lists.", "inputSchema": object(json!({"contact_id": id(), "title": text(160), "stage": text(60), "amount": text(24), "closes": day(), "currency": {"enum": crate::crm::CURRENCIES}, "fields": {"type": "object", "additionalProperties": text(300)}}), &["contact_id", "title"])},
         {"name": "update_deal", "description": "Change a deal or move it to another stage. Only the fields you send change. When it is lost, lost_reason says why, if the person told you.", "inputSchema": object(json!({"deal_id": id(), "title": text(160), "stage": text(60), "amount": text(24), "closes": day(), "lost_reason": text(300), "currency": {"enum": crate::crm::CURRENCIES}, "fields": {"type": "object", "additionalProperties": text(300)}}), &["deal_id"])},
-        {"name": "add_task", "description": "Add something the person has to do, optionally for a contact or a deal. due is YYYY-MM-DD.", "inputSchema": object(json!({"title": text(200), "due": text(10), "contact_id": id(), "deal_id": id()}), &["title"])},
-        {"name": "finish_task", "description": "Mark a task as done.", "inputSchema": object(json!({"task_id": id()}), &["task_id"])},
+        {"name": "add_task", "description": "Add something the person has to do, optionally for a contact or a deal. due is YYYY-MM-DD and time HH:MM on the person's own clock; both reminders and repeats need due.", "inputSchema": object(json!({"title": text(200), "due": day(), "time": text(5), "kind": {"enum": KINDS}, "important": {"type": "boolean"}, "note": text(8000), "repeats": {"enum": REPEATS}, "contact_id": id(), "deal_id": id()}), &["title"])},
+        {"name": "change_task", "description": "Change a task, or put it off with a new due or time. Only the fields you send change. For a task that repeats, a new due moves this one only.", "inputSchema": object(json!({"task_id": id(), "title": text(200), "due": day(), "time": text(5), "kind": {"enum": KINDS}, "important": {"type": "boolean"}, "note": text(8000), "repeats": {"enum": REPEATS}}), &["task_id"])},
+        {"name": "finish_task", "description": "Mark a task as done. One that repeats comes back by itself.", "inputSchema": object(json!({"task_id": id()}), &["task_id"])},
         {"name": "add_note", "description": "Write a note on a contact, optionally about one deal.", "inputSchema": object(json!({"contact_id": id(), "deal_id": id(), "text": text(8000)}), &["contact_id", "text"])},
         {"name": "draft_email", "description": "Write an email to a contact. It waits under Approvals and is not sent. The app fills in the address. Returns the draft.", "inputSchema": object(json!({"contact_id": id(), "deal_id": id(), "subject": text(200), "body": text(20000), "marketing": {"type": "boolean", "description": "true for advertising. It is refused unless the contact agreed to marketing."}}), &["contact_id", "subject", "body"])},
         {"name": "draft_meeting", "description": "Write a calendar invitation to a contact. It waits under Approvals and is not sent. starts needs the time zone, like 2026-12-30T15:00:00+05:30.", "inputSchema": object(json!({"contact_id": id(), "deal_id": id(), "title": text(200), "starts": text(25), "minutes": {"type": "integer", "minimum": 5, "maximum": 480}}), &["contact_id", "title", "starts", "minutes"])},
@@ -176,7 +177,13 @@ pub(crate) fn run_tool(crm: &mut Crm, name: &str, args: &Value) -> Result<Value>
             saved_deal(crm, &d)
         }
         "add_task" => Ok(task(&crm.add_task(By::Agent, &input::<TaskInput>(args, "")?)?)),
-        "finish_task" => Ok(task(&crm.finish_task(By::Agent, need(args, "task_id")?, true)?)),
+        "change_task" => Ok(task(&crm.change_task(By::Agent, need(args, "task_id")?, &input::<TaskChange>(args, "task_id")?)?)),
+        "finish_task" => {
+            let f = crm.finish_task(By::Agent, need(args, "task_id")?, true)?;
+            let mut v = task(&f.task);
+            v["comes_back"] = f.next.map(|n| n.due).into();
+            Ok(v)
+        }
         "add_note" => {
             let n = crm.add_note(By::Agent, need(args, "contact_id")?, args["deal_id"].as_str(), need(args, "text")?)?;
             Ok(json!({"note_id": n.id, "saved": true}))
@@ -246,7 +253,7 @@ fn saved_deal(crm: &Crm, d: &Deal) -> Result<Value> {
 }
 
 fn task(t: &Task) -> Value {
-    json!({"task_id": t.id, "title": masked(&t.title), "due": t.due, "done": t.done, "contact_id": t.contact_id, "deal_id": t.deal_id})
+    json!({"task_id": t.id, "title": masked(&t.title), "due": t.due, "time": t.time, "kind": t.kind, "important": t.important, "note": masked(&t.note), "repeats": t.repeats, "done": t.done, "contact_id": t.contact_id, "deal_id": t.deal_id})
 }
 
 fn draft(d: &Draft) -> Value {
@@ -281,7 +288,7 @@ fn overview(crm: &Crm) -> Result<Value> {
     let fields = |on: &str| b.fields.iter().filter(|f| f.on == on && !f.removed).map(|f| json!({"name": f.name, "kind": f.kind, "options": f.options})).collect::<Vec<_>>();
     Ok(json!({
         "set_up": true,
-        "today_utc": &crate::audit::now()[..10],
+        "now": crm.clock()?,
         "business": b.name, "kind": b.template, "currency": b.currency, "pipelines": b.pipelines, "stages": b.stages, "deal_fields": fields("deal"), "contact_fields": fields("contact"),
         "contacts": s.contacts, "open_deals": s.open_deals, "open_value": money(&s.open_value), "won_deals": s.won_deals, "won_value": money(&s.won_value),
         "open_tasks": s.open_tasks, "drafts_waiting": s.waiting_drafts,

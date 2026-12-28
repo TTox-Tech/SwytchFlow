@@ -12,7 +12,7 @@ pub const TURN_WRITES: u32 = 8;
 const TURN_WINDOW: Duration = Duration::from_secs(15 * 60);
 
 /// Tools that change something on this device.
-const WRITES: &[&str] = &["add_contact", "update_contact", "add_deal", "update_deal", "add_task", "finish_task", "add_note", "draft_email", "draft_meeting", "withdraw_draft"];
+const WRITES: &[&str] = &["add_contact", "update_contact", "add_deal", "update_deal", "add_task", "change_task", "finish_task", "add_note", "draft_email", "draft_meeting", "withdraw_draft"];
 
 struct Budget {
     since: Instant,
