@@ -12,6 +12,11 @@ const CSP = JSON.parse(fs.readFileSync(path.join(__dirname, "../app/src-tauri/ta
 const css = fs.readFileSync(path.join(UI, "style.css"), "utf8"), rules = css.slice(css.indexOf("* { box-sizing"));
 assert.deepEqual(rules.match(/#[\da-f]{3,8}\b(?=[^{}]*[;}])|font-size: [\d.]+px|font-family: (?!var|inherit)[^;]+/gi) ?? [], [], "style.css uses a colour, size or font outside the tokens");
 
+// Every icon a file names has a drawing.
+const drawn = new Set([...fs.readFileSync(path.join(UI, "js/icons.js"), "utf8").matchAll(/^  (\w+): \[/gm)].map(m => m[1]));
+for (const f of fs.readdirSync(path.join(UI, "js"), { recursive: true }).filter(f => /^(?!vendor).*\.js$/.test(f)))
+  for (const [, name] of fs.readFileSync(path.join(UI, "js", f), "utf8").matchAll(/(?:\bicon\(|\bico: |\bfact\()"(\w+)"/g)) assert.ok(drawn.has(name), `${f} names the icon "${name}", which does not exist`);
+
 // Runs in the page. Only what the screens rely on; the real rules are tested in Rust.
 function backend() {
   const store = JSON.parse(sessionStorage.getItem("db") || "null") ?? { business: null, contacts: [], companies: [], deals: [], tasks: [], drafts: [], notes: [], activities: [], history: [] };

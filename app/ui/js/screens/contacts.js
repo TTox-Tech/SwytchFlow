@@ -75,7 +75,7 @@ function companyForm(k) {
     save: async input => { await quiet("save_company", { id: k.id, input }); await refresh(); } });
 }
 
-const ICON = { call: "phone", meeting: "meeting", note: "note", task: "approvals", draft: "email", move: "deals" };
+const ICON = { call: "call", meeting: "meeting", note: "note", task: "task", draft: "email", move: "deals" };
 /** Everything that happened with a contact, the newest first, a page at a time. */
 function timeline(id) {
   const box = el("div", {}), list = el("ul", { className: "rows" });
@@ -139,14 +139,14 @@ function one(main, { contact: c, company, deals, tasks, drafts }) {
     el("div", { className: "stack" },
       el("section", {}, el("h2", {}, t("today.tasks")), taskForm({ contact_id: c.id }), taskList(tasks, t("task.none"), true)),
       drafts.length ? el("section", {}, el("h2", {}, t("nav.approvals")), el("ul", { className: "rows" }, ...drafts.map(d => draftRow({ ...d, contact: "" })))) : "",
-      el("section", {}, el("div", { className: "sectionhead" }, el("h2", {}, t("time.title")), button(t("time.log"), () => logActivity(c, deals), { ico: "phone" })), el("div", { className: "noteform" }, text, addNote), timeline(c.id))),
+      el("section", {}, el("div", { className: "sectionhead" }, el("h2", {}, t("time.title")), button(t("time.log"), () => logActivity(c, deals), { ico: "call" })), el("div", { className: "noteform" }, text, addNote), timeline(c.id))),
     el("div", { className: "stack side" },
       el("section", {}, el("h2", {}, t("contact.details")), el("dl", { className: "facts" },
         fact("email", t("contact.email"), [c.email, ...c.more_emails].filter(Boolean).join(", ")), fact("phone", t("contact.phone"), [c.phone, ...c.more_phones].filter(Boolean).join(", ")),
-        c.legal ? fact("contacts", t("contact.legal"), t(`contact.legal.${c.legal}`)) : "", c.consent.state ? fact("lock", t("consent.title"), [t(`consent.${c.consent.state}`), c.consent.source, dayName(c.consent.day)].filter(Boolean).join(", ")) : "",
-        c.source ? fact("lead", t("contact.source"), c.source) : "", c.tags.length ? fact("note", t("contact.tags"), c.tags.join(", ")) : "", ...fieldsOf("contact").filter(f => c.fields[f.id]).map(f => fact("note", f.name, f.kind === "date" ? dayName(c.fields[f.id]) : f.kind === "yes_no" ? t(`field.${c.fields[f.id]}`) : c.fields[f.id])), fact("clock", t("contact.since"), dayName(c.created.slice(0, 10))))),
+        c.legal ? fact("person", t("contact.legal"), t(`contact.legal.${c.legal}`)) : "", c.consent.state ? fact("shield", t("consent.title"), [t(`consent.${c.consent.state}`), c.consent.source, dayName(c.consent.day)].filter(Boolean).join(", ")) : "",
+        c.source ? fact("lead", t("contact.source"), c.source) : "", c.tags.length ? fact("tag", t("contact.tags"), c.tags.join(", ")) : "", ...fieldsOf("contact").filter(f => c.fields[f.id]).map(f => fact("field", f.name, f.kind === "date" ? dayName(c.fields[f.id]) : f.kind === "yes_no" ? t(`field.${c.fields[f.id]}`) : c.fields[f.id])), fact("clock", t("contact.since"), dayName(c.created.slice(0, 10))))),
       company ? el("section", {}, el("div", { className: "sectionhead" }, el("h2", {}, t("contact.company")), button(t("contact.edit"), () => companyForm(company), { flat: true, ico: "edit" })), el("dl", { className: "facts" },
-        ...[["contacts", "contact.name", company.name], ["phone", "contact.phone", company.phone], ["note", "company.domain", company.domain], ["note", "company.address", company.address], ["note", "company.country", company.country], ["note", "company.tax", company.tax_id]].filter(x => x[2]).map(([ico, label, value]) => fact(ico, t(label), value)))) : "",
+        ...[["company", "contact.name", company.name], ["phone", "contact.phone", company.phone], ["globe", "company.domain", company.domain], ["pin", "company.address", company.address], ["flag", "company.country", company.country], ["invoice", "company.tax", company.tax_id]].filter(x => x[2]).map(([ico, label, value]) => fact(ico, t(label), value)))) : "",
       el("section", {}, el("div", { className: "sectionhead" }, el("h2", {}, t("deal.title")), button(t("deal.addOne", { deal: dealWord() }), () => editDeal(null, c), { ico: "add" })),
         deals.length ? el("ul", { className: "rows" }, ...deals.map(d => el("li", {}, el("div", { className: "grow" }, el("button", { type: "button", className: "link rowname", onclick: () => editDeal(d, c) }, d.title), el("small", {}, stageOf(d)?.name)), el("span", { className: "num" }, money(d.amount, d.currency)))))
           : el("p", { className: "quiet" }, t("deal.noneHere"))),
