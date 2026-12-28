@@ -14,6 +14,7 @@ const MAY_USE: &[(&str, &str, &[&str])] = &[
     ("sales", include_str!("sales.rs"), &["kernel", "store", "fields", "filter", "setup", "records"]),
     ("work", include_str!("work.rs"), &["kernel", "store", "records", "sales"]),
     ("outbox", include_str!("outbox.rs"), &["kernel", "store", "records"]),
+    ("agenda", include_str!("agenda.rs"), &["kernel", "store", "work", "outbox"]),
     ("tidy", include_str!("tidy.rs"), &["kernel", "store", "fields", "records", "sales", "outbox"]),
     ("timeline", include_str!("timeline.rs"), &["kernel", "store", "records", "outbox"]),
     ("backup", include_str!("backup.rs"), &["file", "schema", "store"]),

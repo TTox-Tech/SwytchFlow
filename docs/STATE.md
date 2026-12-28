@@ -13,6 +13,10 @@ What works today, how we know, and what nobody has checked. Update it when that 
 | Forecast by month | Works | Store tests for rounding, very large amounts and each currency | A step has no win chance until somebody sets one, and its deals are then left out of "Likely" |
 | Consent, several addresses, company details | Works | Store tests, browser smoke test | |
 | Calls, meetings and a timeline per contact and per deal | Works | Store tests across time zones, browser smoke test | |
+| Tasks with a time, a kind and a repeat; Today page | Works | Store tests, browser smoke test | |
+| Calendar by day, week and month | Works | Store test with 10,000 tasks (27 ms); the smoke test moves a task by mouse | Moving by finger: a tap opens the editor instead. An invitation can't be dragged |
+| Reminders in the app and on the desktop | The list in the app works | Store tests, browser smoke test | A real desktop reminder on Linux or Windows. Nothing is shown while the app is closed |
+| Morning brief | Works in tests | The smoke test checks what is asked of the assistant | The answer of a real model. It is written on a click, not by itself |
 | History and undo | Works | Store tests | |
 | Encrypted database | Works on Linux | Store tests; 3,000 contacts opened in milliseconds in a container | A real computer |
 | Backup to one file, restore, copy before an upgrade | Works in tests | Store tests with another key, eight kinds of bad file and a broken upgrade | Restoring in the real window; a file from a real second computer |

@@ -8,6 +8,7 @@
 //!
 //! Each part owns its records and rules, and may only use the parts listed for it in `layers`.
 
+mod agenda;
 mod backup;
 mod fields;
 mod file;
@@ -30,6 +31,7 @@ mod timeline;
 mod views;
 mod work;
 
+pub use agenda::{Agenda, Notice, Plan, Reminders};
 pub use backup::BEFORE;
 pub use fields::{Field, FieldInput, FieldKind};
 pub use file::FILE;
@@ -44,4 +46,4 @@ pub use store::{Change, Crm, Event};
 pub use tidy::{Alike, Bulk};
 pub use timeline::{Activity, ActivityInput, ActivityKind, Moment};
 pub use views::{CompanyCard, ContactCard, DealCard, Hit, Home, Summary};
-pub use work::{Task, TaskInput, TaskRow};
+pub use work::{Finished, Task, TaskChange, TaskInput, TaskRow, KINDS, REPEATS};

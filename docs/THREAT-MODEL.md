@@ -39,6 +39,7 @@ What we protect, from whom, and which guard does it. A guard without a test is m
 | A backup is damaged, or made to run code in the app | Pages, links and the exact list of tables and triggers are checked before anything is replaced | `a_bad_backup_changes_nothing_and_a_good_one_keeps_what_was_there` |
 | An old backup sends old messages again | Its waiting drafts become "unknown", so a person looks first | `a_backup_opens_on_another_computer_with_its_passphrase` |
 | A name contains markup | Text is set as text, and the page's content policy allows no inline script | Browser smoke test |
+| Somebody reads a reminder on a locked screen | It only says that something is due, unless the person turned titles on | `a_reminder_on_the_desktop_says_nothing_private_unless_asked` |
 | A dependency has a known hole | Three scans on every pull request, and nightly | `security.yml` |
 
 ## Not covered

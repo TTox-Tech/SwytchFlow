@@ -479,6 +479,29 @@ dialog textarea { width: 100%; resize: vertical; }
 .look .keyfacts > div { padding-right: 0; border: 0; }
 
 /* Room: a page looks at its own width, which a wide panel takes from it */
+/* The calendar: one row of days, one for what has no time, then the hours. An hour is 48px, as in calendar.js. */
+.cal { overflow: auto; height: max(420px, calc(100dvh - 210px)); border: var(--edge); border-radius: var(--r-lg); scrollbar-gutter: stable; }
+.caltop, .anytime, .calhours { display: grid; grid-template-columns: 56px repeat(var(--n), minmax(0, 1fr)); }
+.calfix { position: sticky; top: 0; z-index: 3; background: var(--g); border-bottom: 1px solid var(--b); max-height: 40%; overflow: auto; } .anytime { min-height: 34px; } .anytime > small { padding: 7px 0 0 8px; } .anytime > div { display: grid; gap: 2px; align-content: start; padding: 3px; border-left: var(--edge); min-width: 0; }
+.dayname { display: flex; gap: 6px; font-weight: 400; border-radius: 0; outline-offset: -2px; } .dayname span { color: var(--t); font-weight: 600; } .dayname.now span { background: var(--t); color: var(--g); border-radius: var(--pill); min-width: 26px; padding: 1px 6px; }
+.dayname[aria-current] { background: var(--on); }
+.clockcol { display: grid; grid-auto-rows: 48px; padding-top: 38px; text-align: end; } .clockcol small { padding-right: 8px; }
+.daycol { position: relative; height: 1152px; border-left: var(--edge); background: repeating-linear-gradient(transparent 0 47px, var(--l) 47px 48px); cursor: copy; min-width: 0; } .daycol.now { background-color: var(--tint); }
+.ev { min-height: 22px; min-width: 0; padding: 1px 6px; gap: 5px; justify-content: flex-start; align-items: flex-start; text-align: start; font-size: var(--xs); font-weight: 500; line-height: 1.35; background: var(--on); border-color: transparent; border-inline-start: 3px solid var(--b); border-radius: 4px; overflow: hidden; }
+.ev:hover:not(:disabled) { background: var(--l); } .ev svg { margin-top: 2px; } .ev span { overflow: hidden; text-overflow: ellipsis; min-width: 0; } .ev small { color: inherit; font-weight: 400; } .ev[draggable=true] { cursor: grab; }
+.ev.over { color: var(--q); text-decoration: line-through; background: var(--tint); } .ev.asks { background: var(--g); border: 1px dashed var(--b); }
+.daycol .ev { position: absolute; margin-left: 2px; z-index: 1; outline-offset: -2px; } .daycol .ev span { white-space: normal; }
+.nowline { position: absolute; inset-inline: 0; border-top: 2px solid var(--bad); pointer-events: none; z-index: 2; } .slot { position: absolute; inset-inline: 2px; height: 24px; padding: 0 6px; border: 1px dashed var(--b); border-radius: 4px; font-size: var(--xs); background: var(--g); }
+.strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); margin-bottom: 10px; border-block: var(--edge); }
+.month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border: var(--edge); border-width: 1px 0 0 1px; }
+.month > div { min-height: 118px; min-width: 0; padding: 3px; border: var(--edge); border-width: 0 1px 1px 0; display: grid; gap: 2px; align-content: start; } .month .other { background: var(--tint); }
+.month .dayname { min-height: 28px; padding: 0 4px; justify-content: space-between; } .month .ev span { white-space: nowrap; } .month > div > .flat:not(.dayname) { min-height: 24px; padding: 0 6px; justify-content: flex-start; font-size: var(--xs); } .month .many { display: none; }
+.toggles { display: grid; gap: 4px; } .toggles .row { display: flex; align-items: center; gap: 10px; }
+.stack .small + button { margin-top: 10px; }
+.rows .rowname { white-space: normal; text-align: start; max-width: 100%; }
+.matters { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; font-size: var(--xs); font-weight: 600; } .work h3 { margin: 16px 0 6px; }
+.rows li > .bare { min-height: 26px; width: 30px; margin: -3px -6px -3px -4px; } .rows li > button.bare { padding: 0; }
+#bell { position: relative; width: 38px; padding: 0; flex: none; color: var(--t); } #bell .num { position: absolute; top: 0; right: 0; min-width: 18px; padding: 0 4px; border-radius: var(--pill); background: var(--bad); color: var(--g); font-size: var(--xs); line-height: 18px; } #bell .num:empty { display: none; }
 @container page (max-width: 1000px) { .record { grid-template-columns: minmax(0, 1fr) minmax(250px, 300px); } .record > :first-child { grid-row: 2; grid-column: 2; } .record > :nth-child(2) { grid-row: 1 / 3; grid-column: 1; } }
 @container page (max-width: 860px) { .list .minor { display: none; } .sorter { display: block; } .desk, .review, .settings { grid-template-columns: minmax(0, 1fr) !important; } .desk { gap: 28px; } .flow:not(.upright) { grid-template-columns: 1fr 1fr; gap: 24px 0; } .setnav { display: flex !important; flex-wrap: wrap; } .split, .twocol, .threecol, .groups { grid-template-columns: 1fr; } }
 @container page (max-width: 640px) { .record { display: flex; flex-direction: column; align-items: stretch; } .record .next { order: -1; } .record > :first-child { order: 1; } .keyfacts > div { border: 0; padding: 0; } .keyfacts { display: grid; grid-template-columns: 1fr 1fr; } dl > div, .line { grid-template-columns: 1fr !important; gap: 4px; } .line > .actions { justify-content: flex-start; margin-block: 4px 0; } .line select { margin: 0; } .taskform { flex-wrap: wrap; } .taskform input:first-child { flex-basis: 100%; } }
@@ -517,5 +540,8 @@ dialog textarea { width: 100%; resize: vertical; }
   .review > .opened, .review.one > .queue { display: none; } .review.one > .opened { display: block; } .opened > button.flat { display: inline-flex; margin: -6px 0 8px -14px; }
   .reader { padding: 16px 16px 0; } .reader > .actions { margin-inline: -16px; padding: 12px 16px; } .reader > .actions .primary { flex-basis: 100%; }
   .steps li input[type=text] { flex-basis: 100%; } .steps li { border-top: var(--edge); padding-top: 8px; } .steps li button { min-width: 44px; padding: 0; }
+  .month > div { min-height: 64px; padding: 0; justify-items: center; } .month .dayname { flex-direction: column; min-height: 44px; width: 100%; padding: 4px 0; justify-content: center; gap: 0; } .month .dayname small, .month .ev, .month > div > .flat:not(.dayname) { display: none; } .month .many { display: block; font-size: var(--xs); min-width: 20px; text-align: center; border-radius: var(--pill); background: var(--on); }
+  .strip .dayname { flex-direction: column; gap: 0; padding: 4px 0; } .cal { height: calc(100dvh - 380px); min-height: 300px; } .ev { min-height: 22px; } .anytime .ev { min-height: 32px; } .calbar > button { flex: 0 0 44px; } .calbar > button:nth-child(2) { flex: 1; } .calbar > .grow { display: none; }
+  .rows li > .bare { width: 44px; min-height: 44px; margin: -10px -10px -10px -8px; }
   .appgroup thead { display: none; } .appgroup :is(table, tbody) { display: block; } .appgroup tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; border-top: var(--edge); padding: 12px 0; } .appgroup td { height: auto; border: 0; padding: 0 !important; } .appgroup td.note { grid-column: 1 / -1; order: 1; white-space: normal; }
 }

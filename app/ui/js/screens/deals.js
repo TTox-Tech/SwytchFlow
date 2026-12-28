@@ -8,7 +8,7 @@ import { editColumns, views, yesNo } from "../views.js";
 import { fieldText, logActivity, noteForm, timeline, writeEmail } from "./contacts.js";
 import { draftRow } from "./approvals.js";
 import { editSteps } from "./settings.js";
-import { taskForm, taskList } from "./today.js";
+import { taskForm, taskList } from "../tasks.js";
 import { t, plural } from "../strings.js";
 
 let across = 0;   // how far the board was moved sideways
@@ -25,7 +25,8 @@ export const fieldInput = (f, value) => ({ key: `field:${f.id}`, label: f.name, 
 export const fieldValues = (fields, typed) => Object.fromEntries(fields.map(f => [f.id, typed[`field:${f.id}`]]));
 
 const save = (id, input) => quiet("save_deal", { id, input });
-const days = d => Math.max(0, Math.floor((Date.now() - new Date(d.stage_since)) / 864e5));
+/** How long a deal has been in its step. */
+export const days = d => Math.max(0, Math.floor((Date.now() - new Date(d.stage_since)) / 864e5));
 const isOpen = d => stageOf(d)?.outcome === "open";
 const stuck = d => { const limit = stageOf(d)?.stale_days; return isOpen(d) && limit && days(d) >= limit; };
 const passed = d => isOpen(d) && d.closes && d.closes < today();

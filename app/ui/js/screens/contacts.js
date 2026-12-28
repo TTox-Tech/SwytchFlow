@@ -1,5 +1,5 @@
 // Contacts: a list you can search, and one page for each person.
-import { blank, el, icon, button, confirm, dayName, face, fact, factLine, form, head, money, moneys, quiet, recordPage, say, subhead, today, when } from "../ui.js";
+import { blank, el, icon, button, confirm, dayName, face, fact, factLine, form, head, money, moneys, quiet, recordPage, say, subhead, today, two, when, withOffset } from "../ui.js";
 import { S, dealWord, fieldsOf, stageOf } from "../state.js";
 import { done, go, refresh } from "../app.js";
 import { look } from "../frame.js";
@@ -9,7 +9,7 @@ import { companyFacts } from "./companies.js";
 import { editDeal, fieldInput, fieldValues } from "./deals.js";
 import { draftRow } from "./approvals.js";
 import { duplicates, merge } from "./tidy.js";
-import { taskForm, taskList } from "./today.js";
+import { taskForm, taskList } from "../tasks.js";
 import { t, plural } from "../strings.js";
 
 const shown = {};  // what the list was searched for and sorted by
@@ -116,15 +116,9 @@ export function timeline(command, id) {
   return box;
 }
 
-/** The time a person typed, with the offset this computer has on that day. */
-function withOffset(local) {
-  const min = -new Date(local).getTimezoneOffset(), two = v => String(Math.trunc(v)).padStart(2, "0");
-  return `${local.slice(0, 16)}:00${min < 0 ? "-" : "+"}${two(Math.abs(min) / 60)}:${two(Math.abs(min) % 60)}`;
-}
-
 /** Write down a call or a meeting that took place. */
 export function logActivity(c, deals, about = "") {
-  const now = new Date(), two = v => String(v).padStart(2, "0");
+  const now = new Date();
   form({ title: t("time.logWith", { name: c.name }), yes: t("page.save"), note: t("time.logNote"),
     fields: [{ key: "kind", label: t("time.kind"), options: ["call", "meeting"].map(k => [k, t(`time.${k}`)]) }, { key: "title", label: t("time.about") },
       { key: "at", label: t("draft.when"), type: "datetime-local", value: `${today()}T${two(now.getHours())}:${two(now.getMinutes())}` }, { key: "minutes", label: t("draft.minutes"), type: "number" },

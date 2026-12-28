@@ -1,7 +1,7 @@
 // The CRM screens: records, history, and the drafts a person decides on.
 use super::*;
 use std::collections::BTreeMap;
-use swytchflow_core::crm::{self, Action, Activity, ActivityInput, Alike, Bulk, By, Column, Company, CompanyCard, CompanyInput, CompanyRow, Contact, ContactCard, ContactInput, ContactRow, Deal, DealCard, DealInput, DealRow, Draft, DraftRow, DraftState, Event, Field, FieldInput, FieldKind, Forecast, Hit, Home, ListQuery, Moment, Note, Page, Part, Pipeline, StageInput, Task, TaskInput, Template, View as SavedView, ViewInput};
+use swytchflow_core::crm::{self, Action, Activity, ActivityInput, Agenda, Alike, Bulk, By, Column, Company, CompanyCard, CompanyInput, CompanyRow, Contact, ContactCard, ContactInput, ContactRow, Deal, DealCard, DealInput, DealRow, Draft, DraftRow, DraftState, Event, Field, FieldInput, FieldKind, Finished, Forecast, Hit, Home, ListQuery, Moment, Note, Notice, Page, Part, Pipeline, StageInput, Task, TaskChange, TaskInput, Template, View as SavedView, ViewInput};
 
 fn open() -> R<crm::Crm> {
     ctx()?.crm().map_err(e)
@@ -14,13 +14,20 @@ const COLUMN: usize = 50;
 pub(crate) struct View {
     #[serde(flatten)]
     home: Home,
+    notices: Vec<Notice>,
     templates: &'static [Template],
     currencies: [&'static str; 3],
 }
 
 #[tauri::command]
 pub(crate) async fn crm_home() -> R<View> {
-    blocking(|| Ok(View { home: open()?.home().map_err(e)?, templates: crm::templates(), currencies: crm::CURRENCIES })).await
+    blocking(|| {
+        let c = open()?;
+        let view = View { home: c.home().map_err(e)?, notices: c.notices().map_err(e)?, templates: crm::templates(), currencies: crm::CURRENCIES };
+        live::remind_from_now_on();
+        Ok(view)
+    })
+    .await
 }
 
 #[tauri::command]
@@ -229,7 +236,12 @@ pub(crate) async fn add_task(input: TaskInput) -> R<Task> {
 }
 
 #[tauri::command]
-pub(crate) async fn finish_task(id: String, done: bool) -> R<Task> {
+pub(crate) async fn change_task(id: String, change: TaskChange) -> R<Task> {
+    blocking(move || open()?.change_task(By::Person, &id, &change).map_err(e)).await
+}
+
+#[tauri::command]
+pub(crate) async fn finish_task(id: String, done: bool) -> R<Finished> {
     blocking(move || open()?.finish_task(By::Person, &id, done).map_err(e)).await
 }
 
@@ -241,6 +253,22 @@ pub(crate) async fn add_note(contact_id: String, deal_id: Option<String>, text: 
 #[tauri::command]
 pub(crate) async fn add_activity(input: ActivityInput) -> R<Activity> {
     blocking(move || open()?.add_activity(By::Person, &input).map_err(e)).await
+}
+
+#[tauri::command]
+pub(crate) async fn move_activity(id: String, at: String) -> R<Activity> {
+    blocking(move || open()?.move_activity(By::Person, &id, &at).map_err(e)).await
+}
+
+#[tauri::command]
+pub(crate) async fn crm_agenda(from: String, to: String) -> R<Agenda> {
+    blocking(move || open()?.agenda(&from, &to).map_err(e)).await
+}
+
+/// The person opened the list of reminders.
+#[tauri::command]
+pub(crate) async fn see_notices() -> R<()> {
+    blocking(|| open()?.see_notices().map_err(e)).await
 }
 
 #[tauri::command]
@@ -266,6 +294,11 @@ pub(crate) async fn undo_change(seq: i64) -> R<String> {
 #[tauri::command]
 pub(crate) async fn draft_email(contact_id: String, deal_id: Option<String>, subject: String, body: String, marketing: bool) -> R<Draft> {
     blocking(move || open()?.draft_email(By::Person, &contact_id, deal_id.as_deref(), &subject, &body, marketing).map_err(e)).await
+}
+
+#[tauri::command]
+pub(crate) async fn draft_meeting(contact_id: String, deal_id: Option<String>, title: String, starts: String, minutes: u32) -> R<Draft> {
+    blocking(move || open()?.draft_meeting(By::Person, &contact_id, deal_id.as_deref(), &title, &starts, minutes).map_err(e)).await
 }
 
 #[tauri::command]

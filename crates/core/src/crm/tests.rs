@@ -836,6 +836,8 @@ fn screens(contact: &str, field: &str) -> Vec<Screen> {
         ("forecast", Box::new(|c| drop(c.forecast("main").unwrap()))),
         ("contact", Box::new(move |c| drop(c.contact_card(&contact).unwrap()))),
         ("timeline", Box::new(move |c| drop(c.contact_timeline(&same, None, 30).unwrap()))),
+        ("calendar", Box::new(|c| drop(c.agenda("2026-12-01", "2026-12-31").unwrap()))),
+        ("notices", Box::new(|c| drop(c.notices().unwrap()))),
         ("search", Box::new(|c| drop(c.search("person 1", 20).unwrap()))),
         ("past drafts", Box::new(|c| drop(c.past_drafts(30).unwrap()))),
         ("history", Box::new(|c| drop(c.history(50).unwrap()))),
@@ -925,8 +927,9 @@ fn lists_stay_fast_at_10_000_contacts() {
     time("board", &|| crm.board("main", 50).unwrap().iter().map(|c| c.deals.len()).sum());
     time("forecast", &|| crm.forecast("main").unwrap().months.len());
     time("deals that match nothing", &|| crm.deals(&find(&[("outcome", Op::Is, "open"), ("next_task", Op::Empty, "")])).unwrap().rows.len());
+    time("calendar", &|| crm.agenda("2026-05-01", "2026-05-01").unwrap().tasks.len());
     println!("{took:?}");
-    assert_eq!(took.iter().map(|t| t.1).collect::<Vec<_>>(), [50, 50, 50, 0, 50, 0, 150, 6, 0]);
+    assert_eq!(took.iter().map(|t| t.1).collect::<Vec<_>>(), [50, 50, 50, 0, 50, 0, 150, 6, 0, 500]);
     // The target is 50 ms in the real app. This is an unoptimised build on a shared machine.
     assert!(took.iter().all(|t| t.2 < 1000), "{took:?}");
 }
@@ -1322,4 +1325,166 @@ fn four_windows_that_start_together_move_it_once() {
         }
     });
     assert_eq!(walk(&Crm::open(dir.path()).unwrap(), &ListQuery::default()).len(), 5);
+}
+
+// ---------- tasks that repeat, reminders and the calendar
+
+fn task(crm: &mut Crm, title: &str, due: &str, time: &str, repeats: &str) -> Task {
+    crm.add_task(By::Person, &TaskInput { title: title.into(), due: due.into(), time: time.into(), repeats: repeats.into(), ..Default::default() }).unwrap()
+}
+
+#[test]
+fn a_repeating_task_keeps_its_day_across_short_months_and_leap_years() {
+    let _key = test_key();
+    let (_dir, crm) = open();
+    let series = |repeats: &str, first: &str, n: usize| {
+        let mut day = first.to_owned();
+        (0..n).map(|_| { day = super::work::next_day(crm.db(), repeats, first, &day).unwrap(); day.clone() }).collect::<Vec<_>>()
+    };
+    assert_eq!(series("month", "2027-12-31", 4), ["2028-01-31", "2028-02-29", "2028-03-31", "2028-04-30"]);
+    assert_eq!(series("quarter", "2026-11-30", 2), ["2027-02-28", "2027-05-30"]);
+    assert_eq!(series("year", "2028-02-29", 4), ["2029-02-28", "2030-02-28", "2031-02-28", "2032-02-29"]);
+    assert_eq!(series("weekday", "2026-12-31", 3), ["2027-01-01", "2027-01-04", "2027-01-05"]);
+    // The weeks in which the clocks change in London, both ways.
+    assert_eq!(series("week", "2026-03-23", 2), ["2026-03-30", "2026-04-06"]);
+    assert_eq!(series("two_weeks", "2026-10-19", 1), ["2026-11-02"]);
+    assert_eq!(series("day", "2026-02-28", 1), ["2026-03-01"]);
+}
+
+#[test]
+fn a_weekly_follow_up_comes_back_by_itself() {
+    let _key = test_key();
+    let (_dir, mut crm) = open();
+    let c = crm.add_contact(By::Person, &asha()).unwrap();
+    let monday = crm.add_task(By::Person, &TaskInput { title: "Call Asha".into(), due: "2026-12-28".into(), time: "15:00".into(), kind: "call".into(), repeats: "week".into(), contact_id: Some(c.id.clone()), ..Default::default() }).unwrap();
+    // Put off to Tuesday: next week is a Monday again.
+    crm.change_task(By::Person, &monday.id, &TaskChange { due: Some("2026-12-29".into()), ..Default::default() }).unwrap();
+    let f = crm.finish_task_on(By::Person, &monday.id, true, "2026-12-29").unwrap();
+    let next = f.next.unwrap();
+    assert_eq!((next.due.as_str(), next.time.as_str(), next.kind.as_str(), next.contact_id.as_ref()), ("2027-01-04", "15:00", "call", Some(&c.id)));
+    // Opened again it is a task of its own, and ticking it makes no second series.
+    assert!(crm.finish_task_on(By::Person, &monday.id, false, "2026-12-29").unwrap().next.is_none());
+    assert!(crm.finish_task_on(By::Person, &monday.id, true, "2026-12-29").unwrap().next.is_none());
+    assert_eq!(crm.open_tasks(9).unwrap().len(), 1);
+    // Three weeks late: one task comes back, after today.
+    let f = crm.finish_task_on(By::Person, &next.id, true, "2027-01-27").unwrap();
+    assert_eq!(f.next.unwrap().due, "2027-02-01");
+    let last = crm.history(1).unwrap()[0].seq;
+    crm.undo(last).unwrap();
+    let left = crm.open_tasks(9).unwrap();
+    assert_eq!(left.iter().map(|t| &t.task).collect::<Vec<_>>(), [&next], "undo takes the next one away too");
+    // The next days are counted from a day that is chosen again together with the repeat.
+    let t = crm.change_task(By::Person, &next.id, &TaskChange { due: Some("2027-01-06".into()), repeats: Some("week".into()), ..Default::default() }).unwrap();
+    assert_eq!(t.first, "2027-01-06");
+    for bad in [TaskChange { due: Some(String::new()), ..Default::default() }, TaskChange { time: Some("25:00".into()), ..Default::default() }, TaskChange { repeats: Some("sometimes".into()), ..Default::default() }, TaskChange { title: Some(" ".into()), ..Default::default() }] {
+        assert!(crm.change_task(By::Person, &next.id, &bad).is_err(), "{bad:?}");
+    }
+}
+
+#[test]
+fn what_matters_comes_first_in_each_day() {
+    let _key = test_key();
+    let (_dir, mut crm) = open();
+    task(&mut crm, "no day", "", "", "");
+    task(&mut crm, "any time", "2026-12-30", "", "");
+    task(&mut crm, "ten", "2026-12-30", "10:00", "");
+    task(&mut crm, "nine", "2026-12-30", "09:00", "");
+    let big = task(&mut crm, "matters", "2026-12-30", "", "");
+    crm.change_task(By::Person, &big.id, &TaskChange { important: Some(true), ..Default::default() }).unwrap();
+    task(&mut crm, "late", "2026-12-01", "", "");
+    assert_eq!(crm.open_tasks(9).unwrap().iter().map(|t| t.task.title.as_str()).collect::<Vec<_>>(), ["late", "matters", "nine", "ten", "any time", "no day"]);
+}
+
+/// The clock is given by hand, so records have to look older than the moments in the test.
+fn long_ago(crm: &Crm) {
+    crm.db().execute_batch("UPDATE tasks SET created = '2020-01-01T00:00:00Z'; UPDATE activities SET created = '2020-01-01T00:00:00Z'").unwrap();
+}
+
+#[test]
+fn a_reminder_comes_once_at_the_right_time_and_again_when_it_moved() {
+    let _key = test_key();
+    let (_dir, mut crm) = open();
+    let r = Reminders::default();
+    let call = task(&mut crm, "Call Asha", "2026-03-29", "02:30", "");
+    task(&mut crm, "Any time", "2026-03-29", "", "");
+    task(&mut crm, "Long gone", "2026-01-01", "", "");
+    long_ago(&crm);
+    let told = |crm: &mut Crm, r: &Reminders, now: &str| crm.remind(r, now).unwrap().iter().map(|n| n.title.clone()).collect::<Vec<_>>();
+    assert!(told(&mut crm, &r, "2026-03-29T02:19").is_empty(), "eleven minutes before");
+    // In London the clock went from 00:59 to 02:00 that night, and in Berlin past 02:30. The clock on the wall decides.
+    assert_eq!(told(&mut crm, &r, "2026-03-29T03:00"), ["Call Asha"]);
+    assert!(told(&mut crm, &r, "2026-03-29T03:01").is_empty(), "once");
+    assert_eq!(told(&mut crm, &r, "2026-03-29T09:00"), ["Any time"]);
+    crm.change_task(By::Person, &call.id, &TaskChange { time: Some("16:00".into()), ..Default::default() }).unwrap();
+    assert_eq!(crm.notices().unwrap().len(), 1, "the old moment is gone from the list");
+    let quiet = Reminders { quiet: true, quiet_from: "15:00".into(), quiet_to: "16:30".into(), ..r.clone() };
+    assert!(told(&mut crm, &quiet, "2026-03-29T16:00").is_empty());
+    assert_eq!(told(&mut crm, &quiet, "2026-03-29T16:30"), ["Call Asha"], "it comes when the quiet hours end");
+    crm.see_notices().unwrap();
+    assert!(crm.notices().unwrap().iter().all(|n| n.seen));
+    crm.finish_task(By::Person, &call.id, true).unwrap();
+    assert_eq!(crm.notices().unwrap().iter().map(|n| n.title.as_str()).collect::<Vec<_>>(), ["Any time"]);
+    task(&mut crm, "Written down too late", "2026-03-29", "", "");
+    assert!(told(&mut crm, &r, "2026-03-29T17:00").is_empty());
+    task(&mut crm, "Not wanted", "2026-03-30", "", "");
+    long_ago(&crm);
+    assert!(told(&mut crm, &Reminders { tasks: false, ..r }, "2026-03-30T10:00").is_empty());
+}
+
+#[test]
+fn quiet_hours_may_go_past_midnight() {
+    let _key = test_key();
+    let (_dir, mut crm) = open();
+    task(&mut crm, "Call", "2026-12-30", "23:00", "");
+    long_ago(&crm);
+    let r = Reminders { quiet: true, ..Default::default() };
+    for now in ["2026-12-30T23:00", "2026-12-31T00:10", "2026-12-31T07:59"] {
+        assert!(crm.remind(&r, now).unwrap().is_empty(), "{now}");
+    }
+    assert_eq!(crm.remind(&r, "2026-12-31T08:00").unwrap().len(), 1);
+}
+
+#[test]
+fn a_reminder_on_the_desktop_says_nothing_private_unless_asked() {
+    let _key = test_key();
+    let (_dir, mut crm) = open();
+    let c = crm.add_contact(By::Person, &asha()).unwrap();
+    task(&mut crm, "Tell Asha the test result", "2026-12-30", "15:00", "");
+    let now: String = crm.db().query_row("SELECT strftime('%Y-%m-%dT%H:%M:%SZ', '2026-12-30T15:05', 'utc')", [], |r| r.get(0)).unwrap();
+    crm.add_activity(By::Person, &ActivityInput { kind: ActivityKind::Meeting, contact_id: c.id.clone(), deal_id: None, title: "Biopsy talk".into(), text: String::new(), at: now.replace('Z', "+00:00"), minutes: Some(30) }).unwrap();
+    crm.draft_email(By::Agent, &c.id, None, "Your diagnosis", "Hello", false).unwrap();
+    crm.draft_email(By::Person, &c.id, None, "My own draft", "Hello", false).unwrap();
+    long_ago(&crm);
+    let r = Reminders::default();
+    let new = crm.remind(&r, "2026-12-30T15:00").unwrap();
+    assert_eq!(new.iter().map(|n| (n.kind.as_str(), n.title.as_str())).collect::<Vec<_>>(), [("draft", "Your diagnosis"), ("plan", "Biopsy talk"), ("task", "Tell Asha the test result")]);
+    let shown = |r: &Reminders, n: &[Notice]| { let (a, b) = r.words(n); format!("{a} {b}") };
+    let private = ["Asha", "result", "Biopsy", "diagnosis"];
+    for n in new.iter().map(std::slice::from_ref).chain([&new[..]]) {
+        assert!(!private.iter().any(|p| shown(&r, n).contains(p)), "{}", shown(&r, n));
+    }
+    let open = Reminders { details: true, ..r };
+    assert!(shown(&open, &new[1..2]).contains("Biopsy talk"));
+    assert!(!shown(&open, &new[..1]).contains("diagnosis"), "a draft is only for the window");
+    assert!(Reminders { morning: "9".into(), ..Default::default() }.check().is_err());
+}
+
+#[test]
+fn the_calendar_shows_tasks_meetings_and_invitations_of_its_days() {
+    let _key = test_key();
+    let (_dir, mut crm) = open();
+    let c = crm.add_contact(By::Person, &asha()).unwrap();
+    for (title, due) in [("before", "2026-12-27"), ("first", "2026-12-28"), ("last", "2027-01-03"), ("after", "2027-01-04"), ("none", "")] {
+        task(&mut crm, title, due, "", "");
+    }
+    let a = crm.add_activity(By::Person, &ActivityInput { kind: ActivityKind::Call, contact_id: c.id.clone(), deal_id: None, title: "Demo".into(), text: String::new(), at: "2026-12-30T15:00:00+05:30".into(), minutes: Some(30) }).unwrap();
+    let d = crm.draft_meeting(By::Person, &c.id, None, "Site visit", "2026-12-31T10:00:00+05:30", 60).unwrap();
+    let week = crm.agenda("2026-12-28", "2027-01-03").unwrap();
+    assert_eq!(week.tasks.iter().map(|t| t.task.title.as_str()).collect::<Vec<_>>(), ["first", "last"]);
+    assert_eq!(week.plans.iter().map(|p| (p.kind.as_str(), p.at.as_str(), p.minutes, p.contact.as_str(), p.state.as_str())).collect::<Vec<_>>(),
+        [("call", "2026-12-30T09:30:00Z", Some(30), "Asha Rao", ""), ("invite", "2026-12-31T04:30:00Z", Some(60), "Asha Rao", "waiting")]);
+    assert_eq!(crm.move_activity(By::Person, &a.id, "2026-12-30T17:00:00+05:30").unwrap().at, "2026-12-30T11:30:00Z");
+    crm.reject_draft(By::Person, &d.id).unwrap();
+    assert_eq!(crm.agenda("2026-12-28", "2027-01-03").unwrap().plans.len(), 1);
+    assert!(crm.agenda("today", "2027-01-03").is_err());
 }

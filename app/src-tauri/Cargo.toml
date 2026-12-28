@@ -20,6 +20,10 @@ tokio = { version = "1", features = ["rt-multi-thread"] }
 # Signed updates, only when the person asks (updates.rs). No zip: our installers are not packed again.
 tauri-plugin-updater = { version = "2.14.1", default-features = false, features = ["rustls-tls"] }
 
+# Reminders on the desktop. `d` is the D-Bus library the keychain already uses; the default one
+# would bring in the zbus crates that osv-scanner.toml promises are never compiled.
+notify-rust = { version = "4.19", default-features = false, features = ["d"] }
+
 [target.'cfg(target_os = "linux")'.dependencies]
 gtk = "0.19"
 

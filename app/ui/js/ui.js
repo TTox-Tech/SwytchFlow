@@ -280,7 +280,15 @@ export function money(minor, currency) {
 /** A map of currency to amount, as one line. Currencies are never added together. */
 export const moneys = map => Object.entries(map ?? {}).map(([c, v]) => money(v, c)).join(" + ");
 
-const two = v => String(v).padStart(2, "0");
-/** Today on this computer, as YYYY-MM-DD. */
-export const today = () => { const d = new Date(); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`; };
+export const two = v => String(v).padStart(2, "0");
+/** A day on this computer, as YYYY-MM-DD. */
+export const isoDay = d => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+export const today = () => isoDay(new Date());
+/** Counted from noon, which exists on every day, also when the clocks change. */
+export const addDays = (iso, n) => { const d = new Date(`${iso}T12:00`); d.setDate(d.getDate() + n); return isoDay(d); };
+/** The time a person typed, with the offset this computer has on that day. */
+export function withOffset(local) {
+  const min = -new Date(local).getTimezoneOffset(), part = v => two(Math.trunc(v));
+  return `${local.slice(0, 16)}:00${min < 0 ? "-" : "+"}${part(Math.abs(min) / 60)}:${part(Math.abs(min) % 60)}`;
+}
 export const dayName = iso => iso ? new Date(`${iso}T00:00`).toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" }) : "";

@@ -131,8 +131,8 @@ impl Provider {
         }
     }
 }
-const TOOLS: [&str; 15] = [
-    "crm_overview", "search_crm", "get_contact", "list_deals", "add_contact", "update_contact", "add_deal", "update_deal", "add_task", "finish_task", "add_note",
+const TOOLS: [&str; 16] = [
+    "crm_overview", "search_crm", "get_contact", "list_deals", "add_contact", "update_contact", "add_deal", "update_deal", "add_task", "change_task", "finish_task", "add_note",
     "draft_email", "draft_meeting", "list_drafts", "withdraw_draft",
 ];
 
