@@ -4,8 +4,9 @@ SwytchFlow is a CRM for any business. Records stay on the owner's computer, an A
 work in them, and nothing leaves until a person approves it.
 
 **Status, 28 December 2026.** Day 1 of the beta is built on `feat/crm-desktop` (pull request 3). The
-rest is a plan: 7 phases, 35 sprints, 134 tickets. No new product code starts until the owner has approved the design
-mockup. The current one is [Desk](https://claude.ai/artifact/4nakkvZWTNYsBsxM5Lezv4), still private to the owner.
+rest is a plan: 7 phases, 35 sprints, 134 tickets. The owner approved mockup A,
+[Desk](https://claude.ai/artifact/4nakkvZWTNYsBsxM5Lezv4) (still private to the owner), on 28 December, and
+Sprint 1 is being built on `feat/records-foundation`. The approved design is in [DESIGN.md](DESIGN.md).
 
 | File | What it holds |
 |---|---|

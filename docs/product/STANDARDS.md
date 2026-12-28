@@ -37,6 +37,9 @@ Never claim more than the current-state page says. A test with a fake service is
 
 ## 3. Before writing code
 
+This is the working style of [Ponytail](https://github.com/DietrichGebert/ponytail), which the owner
+chose on 28 December 2026: solve the whole problem with the least new code.
+
 First check that it is possible: official docs, the pinned tools, free limits, paid needs, licences,
 security and the whole flow. Then stop at the first step that answers the need:
 
@@ -48,7 +51,14 @@ security and the whole flow. Then stop at the first step that answers the need:
 6. Can it be one line?
 7. Only then, the least code that works, with a small test if it has logic.
 
-Never cut checks on outside input, data-loss handling, security or accessibility.
+Never cut checks on outside input, data-loss handling, security, accessibility or anything the owner
+approved in the plan or the mockup.
+
+- List every caller, test, fixture and doc the change must reach, and finish all of them.
+- No wrapper, option or "for later" code that nobody asked for. Deleting beats adding.
+- Comment only the why that the code cannot show, in as few words as it takes.
+- A shortcut with a known limit is marked `shortcut: <the limit>, <when to upgrade>`.
+- End a pull request with what was skipped, what was not checked and any risk.
 
 ## 4. Rust
 
@@ -117,6 +127,8 @@ A gap closes when its proof passes, not when its pull request merges.
 
 | SwytchDrive | SwytchFlow | Why |
 |---|---|---|
+| Build the obvious neighbours (rule 11) | The same, but only the ones a person needs to use the feature safely: cancel, undo, errors. Other extras are named in the pull request, not built | Ponytail skips what nobody asked for |
+| Tests for every branch, parser and fix | The same | Ponytail asks for one small test. SwytchDrive's stricter rule stays, because customers' data and sends are at stake |
 | Dark only, its own colours and fonts | Light and dark, SwytchFlow's own design | It is a separate brand |
 | No delete at all | A person can remove a CRM record and undo it. Permanent erase is a separate action by a person | Privacy laws give people a right to erasure |
 | Every call through Swytchcode | Through Swytchcode, or our own connector behind the same interface | The owner asked for both |
