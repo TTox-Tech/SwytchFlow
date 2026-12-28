@@ -281,6 +281,24 @@ fn aad(kid: &[u8; KID_LEN], purpose: &str) -> Vec<u8> {
     [MAGIC_V2.as_slice(), kid, purpose.as_bytes()].concat()
 }
 
+/// The key of the CRM database in SQLCipher's raw form, made from a data key so that the database
+/// never uses the data key itself.
+fn database_form(key: &Key) -> Result<Zeroizing<String>> {
+    let mut out = Zeroizing::new([0u8; 32]);
+    Hkdf::<Sha256>::new(None, &**key).expand(b"swytchflow crm database v2", &mut *out).map_err(|e| anyhow!("hkdf: {e}"))?;
+    Ok(Zeroizing::new(format!("x'{}'", hex(&*out))))
+}
+
+/// What a new CRM database is encrypted with.
+pub fn database_key() -> Result<Zeroizing<String>> {
+    database_form(&current_key()?.0)
+}
+
+/// What an older one may be encrypted with, after `rotate`. Newest first.
+pub fn retired_database_keys() -> Result<Vec<Zeroizing<String>>> {
+    list_retired()?.iter().rev().map(|kid| database_form(&key_by_id(kid)?)).collect()
+}
+
 /// Encrypt for this machine, bound to `purpose`: what the data is and where it belongs (for
 /// example `chat:<id>` or `crm:contact:<id>`). It opens only with the same purpose.
 pub fn lock_for(purpose: &str, plain: &[u8]) -> Result<Vec<u8>> {
