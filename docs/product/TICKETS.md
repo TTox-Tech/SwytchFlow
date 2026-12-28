@@ -122,7 +122,7 @@ Done when: Every place is reachable in two clicks or one shortcut.
 
 Done when: Lists, record pages and side panels look and behave the same everywhere.
 
-1. `feat(ui): add a data table with sort, resize and keyboard moves`
+1. `feat(ui): add a data table with sort and keyboard moves`
 2. `feat(ui): add the record page layout`
 3. `feat(ui): add the side panel and dialogs`
 4. `feat(ui): add empty, loading, error and offline states`
