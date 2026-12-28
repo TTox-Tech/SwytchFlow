@@ -1,0 +1,21 @@
+# Weekly update PRs for pinned dependencies. Each PR still has to pass the full CI and security gate.
+# Base images stay on tags by design (docs/DEVSECOPS.md §8). The Swytchcode CLI pin (scripts/fetch-swy.mjs) and Hermes (packaging/container/hermes) are bumped by hand.
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: /
+    schedule: { interval: weekly }
+    # A hijacked release is usually found within days. Security fixes are not held back by this.
+    cooldown: { default-days: 7 }
+    groups:
+      # Minor and patch bumps come together. Each major bump comes as its own PR: crypto majors
+      # (argon2, chacha20poly1305, ml-kem) can change APIs or defaults that existing encrypted
+      # files depend on, so each one is reviewed and tested alone.
+      cargo: { patterns: ["*"], update-types: ["minor", "patch"] }
+  - package-ecosystem: github-actions
+    directories: ["/", "/.github/actions/*"]
+    schedule: { interval: weekly }
+    # A hijacked release is usually found within days. Security fixes are not held back by this.
+    cooldown: { default-days: 7 }
+    groups:
+      actions: { patterns: ["*"] }
