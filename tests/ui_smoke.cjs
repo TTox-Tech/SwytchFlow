@@ -68,6 +68,8 @@ function backend() {
       return { next: null, rows: [...of("activities", x => ({ ...x, detail: x.text })), ...of("notes", x => ({ at: x.created, kind: "note", id: x.id, title: "", detail: x.text })), ...of("tasks", x => ({ at: x.created, kind: "task", id: x.id, title: x.title, detail: x.due })),
         ...of("drafts", x => ({ at: x.updated, kind: "draft", id: x.id, title: x.action.subject ?? x.action.title, detail: x.state }))].sort((x, y) => y.at.localeCompare(x.at)) };
     },
+    back_up: a => { if (a.passphrase.length < 12) throw "Use a passphrase of at least 12 characters."; return "/home/demo/Downloads/SwytchFlow backup.swytchflow"; },
+    restore_backup: a => { window.restored = new TextDecoder().decode(a); },
     save_stages: a => { store.business.stages = a.stages.map(s => ({ ...s, id: s.id ?? id(), pipeline: a.pipeline })); for (const d of store.deals) d.stage = a.moves[d.stage] ?? d.stage; },
     save_pipeline: a => { const p = { id: id(), name: a.name }; store.business.stages.push(...store.business.stages.map(s => ({ ...s, id: id(), pipeline: p.id }))); store.business.pipelines.push(p); },
     save_field: a => { const f = store.business.fields.find(x => x.id === a.id); if (f) return Object.assign(f, a.input); store.business.fields.push({ id: id(), on: a.on, kind: a.kind, removed: false, options: [], ...a.input }); },
@@ -279,6 +281,22 @@ function backend() {
     await page.locator(".line").first().waitFor();
     await shot(`8-${tab.toLowerCase().replaceAll(" ", "-")}`);
   }
+  await nav("Settings");
+  await page.locator(".setnav").getByRole("button", { name: "Data and privacy" }).click();
+  await click("Make a backup");
+  await dialog.getByLabel("Passphrase", { exact: true }).fill("nine purple kites");
+  await dialog.getByLabel("The same passphrase again").fill("nine purple kite");
+  await dialog.getByRole("button", { name: "Make a backup" }).click();
+  await see("The two passphrases are not the same.", dialog);
+  await dialog.getByLabel("The same passphrase again").fill("nine purple kites");
+  await dialog.getByRole("button", { name: "Make a backup" }).click();
+  await see("/home/demo/Downloads/SwytchFlow backup.swytchflow", dialog);
+  await dialog.getByRole("button", { name: "Close" }).last().click();
+  await click("Restore a backup");
+  await dialog.getByLabel("Backup file").setInputFiles({ name: "b.swytchflow", mimeType: "application/octet-stream", buffer: Buffer.from("file") });
+  await dialog.getByLabel("Passphrase", { exact: true }).fill("nine purple kites");
+  await dialog.getByRole("button", { name: "Replace my records" }).click();
+  await page.waitForFunction(() => window.restored === "nine purple kites\nfile");
   await nav("Settings");
   await page.locator(".setnav").getByRole("button", { name: "Business" }).click();
   await click("Change steps");

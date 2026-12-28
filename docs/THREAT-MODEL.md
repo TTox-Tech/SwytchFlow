@@ -17,6 +17,7 @@ What we protect, from whom, and which guard does it. A guard without a test is m
 | Text in a record to the assistant | Notes, names, imported cells | No. It may contain instructions |
 | App to Swytchcode | One approved action | Swytchcode gets only what that action needs |
 | Window to app (Tauri commands) | What a person typed | Checked in Rust, not only in the window |
+| Backup file chosen by a person | Records | No. Checked before use |
 | Data folder on disk | The database, logs, backups | No. Someone may copy or change it |
 
 ## Threats and guards
@@ -34,11 +35,16 @@ What we protect, from whom, and which guard does it. A guard without a test is m
 | A key is mailed out or refused with the key in the report | Text that looks like a key stops the draft before any call | `a_changed_contact_or_a_leaked_key_stops_the_draft` |
 | Someone copies the data folder | The database is encrypted with a key from the system keychain | `records_survive_a_restart_and_are_unreadable_on_disk` |
 | Someone changes the file | Every page is authenticated, and a changed one is refused | `a_changed_file_or_another_key_is_refused` |
+| Somebody finds a backup file | It is encrypted with a passphrase of at least 12 characters, stretched by SQLCipher | `a_backup_opens_on_another_computer_with_its_passphrase` |
+| A backup is damaged, or made to run code in the app | Pages, links and the exact list of tables and triggers are checked before anything is replaced | `a_bad_backup_changes_nothing_and_a_good_one_keeps_what_was_there` |
+| An old backup sends old messages again | Its waiting drafts become "unknown", so a person looks first | `a_backup_opens_on_another_computer_with_its_passphrase` |
 | A name contains markup | Text is set as text, and the page's content policy allows no inline script | Browser smoke test |
 | A dependency has a known hole | Three scans on every pull request, and nightly | `security.yml` |
 
 ## Not covered
 
+- Copies kept after a restore, an upgrade or the first move stay in the data folder, encrypted. Removing a contact does
+  not remove them from there or from the history. Permanent erasing is a later ticket.
 - Someone who controls the person's signed-in computer can read what the app can read.
 - The assistant's model provider sees names, notes and deals. A local model avoids that.
 - What a connected app does with a message after it was sent.

@@ -194,7 +194,37 @@ async function data() {
     line(t("data.encryption"), t("data.encryptionText")),
     line(t("data.secrets"), t("data.secretsText"), t("data.secretsNote")),
     line(t("data.outside"), t("data.outsideText"), t("data.outsideNote")),
-    line(t("data.history"), t("data.historyText")));
+    line(t("data.history"), t("data.historyText")),
+    line(t("backup.title"), t("backup.text"), t("backup.note"), button(t("backup.make"), makeBackup), button(t("backup.restore"), restoreBackup, { flat: true })));
+}
+
+const secret = key => { const i = el("input", { type: "password", autocomplete: "new-password" }); return [el("label", { className: "field" }, el("span", {}, t(key)), i), i]; };
+
+function makeBackup() {
+  const [first, one] = secret("backup.pass"), [again, two] = secret("backup.again");
+  confirm({ title: t("backup.make"), text: [t("backup.passText"), first, again], yes: t("backup.make"), run: async () => {
+    if (one.value !== two.value) throw t("backup.differ");
+    const path = await quiet("back_up", { passphrase: one.value });
+    one.value = two.value = "";
+    // This dialog closes first.
+    setTimeout(() => confirm({ title: t("backup.done"), text: el("code", {}, path), note: t("backup.doneNote"), yes: t("page.close"), no: null, run: () => {} }));
+  } });
+  one.focus();
+}
+
+function restoreBackup() {
+  const file = el("input", { type: "file", accept: ".swytchflow" }), [field, pass] = secret("backup.pass");
+  confirm({ title: t("backup.restore"), text: [t("backup.restoreText"), el("label", { className: "field" }, el("span", {}, t("backup.file")), file), field], note: t("backup.restoreNote"), yes: t("backup.restoreYes"), run: async () => {
+    if (!file.files[0]) throw t("backup.noFile");
+    const words = new TextEncoder().encode(`${pass.value}\n`), data = new Uint8Array(await file.files[0].arrayBuffer()), body = new Uint8Array(words.length + data.length);
+    body.set(words);
+    body.set(data, words.length);
+    await quiet("restore_backup", body);
+    pass.value = "";
+    await refresh();
+    say(t("backup.restored"));
+  } });
+  file.focus();
 }
 
 /** Look for a newer version. It is installed only from the dialog. */

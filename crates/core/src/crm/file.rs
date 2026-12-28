@@ -40,7 +40,7 @@ pub fn open(dir: &Path) -> Result<Open> {
     let mut db = keyed(&path)?;
     #[cfg(unix)]
     std::fs::set_permissions(&path, std::os::unix::fs::PermissionsExt::from_mode(0o600))?;
-    upgrade(&mut db)?;
+    upgrade(&mut db, Some(dir), schema::STEPS)?;
     Ok(Open { db, _lock })
 }
 
@@ -86,7 +86,7 @@ pub(super) fn with_key(path: &Path, key: &str) -> Result<Option<Connection>> {
 /// A new, empty file with the current key and tables.
 pub(super) fn create(path: &Path) -> Result<Connection> {
     let mut db = keyed(path)?;
-    upgrade(&mut db)?;
+    upgrade(&mut db, None, schema::STEPS)?;
     Ok(db)
 }
 
@@ -96,7 +96,7 @@ fn connect(path: &Path) -> Result<Connection> {
     Ok(db)
 }
 
-fn settle(db: Connection) -> Result<Connection> {
+pub(super) fn settle(db: Connection) -> Result<Connection> {
     // Full sync per commit: a crash loses nothing that was reported as saved. Temporary tables stay
     // in memory, because SQLite would write them unencrypted.
     db.execute_batch("PRAGMA synchronous = FULL; PRAGMA secure_delete = ON; PRAGMA foreign_keys = ON; PRAGMA temp_store = MEMORY; PRAGMA trusted_schema = OFF;")?;
@@ -111,18 +111,42 @@ pub(super) fn version(db: &Connection) -> Result<i64> {
     Ok(db.query_row("PRAGMA user_version", [], |r| r.get(0))?)
 }
 
-/// Bring the tables to this version in one transaction: all steps or none.
-fn upgrade(db: &mut Connection) -> Result<()> {
-    if version(db)? == schema::VERSION {
+/// Put a finished file in place of the current one, which is copied to `kept` first. Call this
+/// holding the lock alone, with the new file closed.
+pub(super) fn replace(dir: &Path, new: &Path, kept: &str) -> Result<()> {
+    let now = dir.join(FILE);
+    if now.exists() {
+        // Opening it finishes what a crash left half written. When the key is gone, which is one
+        // reason to restore, the file is kept as it is.
+        if let Ok(db) = keyed(&now) {
+            db.execute_batch("BEGIN IMMEDIATE; COMMIT")?;
+        }
+        crate::files::write(&dir.join(kept), &std::fs::read(&now)?)?;
+        // The journal belongs to the old file. Beside the new one it would undo pages in it.
+        crate::files::remove(&dir.join(format!("{FILE}-journal")))?;
+    }
+    std::fs::rename(new, &now).context("Could not put the new CRM file in place")
+}
+
+/// Bring the tables to the version after the last of `all`, in one transaction: all steps or none.
+/// With `keep`, a copy of the file as it was goes to that folder first.
+pub(super) fn upgrade(db: &mut Connection, keep: Option<&Path>, all: &[&str]) -> Result<()> {
+    let newest = schema::FIRST - 1 + all.len() as i64;
+    if version(db)? == newest {
         return Ok(());
     }
     let t = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
     let now = version(&t)?;
-    ensure!(now <= schema::VERSION, "This CRM data was saved by a newer SwytchFlow. Update the app to open it.");
-    for step in schema::steps(now) {
+    ensure!(now <= newest, "This CRM data was saved by a newer SwytchFlow. Update the app to open it.");
+    if let Some(dir) = keep.filter(|_| now > 0 && now < newest) {
+        // Nobody else can write now, and this transaction has written nothing yet, so the file on
+        // disk is whole. It opens with the same key.
+        crate::files::write(&dir.join(format!("crm-before-version-{newest}.db")), &std::fs::read(dir.join(FILE))?)?;
+    }
+    for step in &all[(now.max(schema::FIRST - 1) - (schema::FIRST - 1)) as usize..] {
         t.execute_batch(step)?;
     }
-    t.pragma_update(None, "user_version", schema::VERSION)?;
+    t.pragma_update(None, "user_version", newest)?;
     t.commit()?;
     Ok(())
 }

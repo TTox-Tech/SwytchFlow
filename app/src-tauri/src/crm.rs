@@ -207,11 +207,51 @@ pub(crate) async fn approve_draft(id: String, seen: String) -> R<Draft> {
     .await
 }
 
+/// Save a backup in the Downloads folder and say where it is.
+#[tauri::command]
+pub(crate) async fn back_up(app: tauri::AppHandle, passphrase: String) -> R<String> {
+    blocking(move || {
+        let dir = app.path().download_dir().or_else(|_| app.path().home_dir()).map_err(e)?;
+        let at = swytchflow_core::audit::now().replace(':', "-");
+        let file = dir.join(format!("SwytchFlow backup {}.swytchflow", at.trim_end_matches('Z')));
+        open()?.back_up(&file, &passphrase).map_err(e)?;
+        Ok(file.display().to_string())
+    })
+    .await
+}
+
+/// The body is the passphrase, a line break, and the chosen file: a file is too large for JSON.
+#[tauri::command]
+pub(crate) async fn restore_backup(request: tauri::ipc::Request<'_>) -> R<()> {
+    let tauri::ipc::InvokeBody::Raw(body) = request.body() else { return Err(e("Choose a backup file.")) };
+    let body = body.clone();
+    blocking(move || {
+        let (passphrase, file) = split(&body).ok_or_else(|| e("Choose a backup file."))?;
+        crm::Crm::restore(&ctx()?.data_dir, file, passphrase).map_err(e)
+    })
+    .await
+}
+
+fn split(body: &[u8]) -> Option<(&str, &[u8])> {
+    let at = body.iter().position(|b| *b == b'\n')?;
+    Some((std::str::from_utf8(&body[..at]).ok()?, &body[at + 1..]))
+}
+
 /// Run once at the start: a draft that was on its way when the app stopped needs a person.
 pub(crate) fn recover() {
     match open().and_then(|mut c| c.recover_drafts().map_err(e)) {
         Ok(0) => {}
         Ok(n) => swytchflow_core::applog::warn(format!("{n} drafts were being sent when the app stopped")),
         Err(_) => {} // `e` logged it, and the window shows it on the first screen
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_restore_splits_the_passphrase_from_the_file() {
+        assert_eq!(super::split("pässword one\n\0\n\u{1}".as_bytes()), Some(("pässword one", &b"\0\n\x01"[..])));
+        assert_eq!(super::split(b"no line break"), None);
+        assert_eq!(super::split(b"\xff\nfile"), None);
     }
 }

@@ -76,15 +76,8 @@ pub fn rank(kind: &str) -> usize {
 }
 
 /// Version 1 was the older file, where each row was encrypted by itself (`old`).
-const FIRST: i64 = 2;
+pub const FIRST: i64 = 2;
 
 /// Each step takes the tables one version further. Once a step is released it never changes:
 /// a new version is a new step.
-const STEPS: &[&str] = &[include_str!("schema_2.sql")];
-
-pub const VERSION: i64 = FIRST - 1 + STEPS.len() as i64;
-
-/// The steps a file at `version` still needs. 0 is a new file.
-pub fn steps(version: i64) -> &'static [&'static str] {
-    &STEPS[(version.max(FIRST - 1) - (FIRST - 1)) as usize..]
-}
+pub const STEPS: &[&str] = &[include_str!("schema_2.sql")];

@@ -470,6 +470,112 @@ fn a_second_pipeline_has_its_own_board() {
     assert_eq!(stages_of(&crm, &p.id), theirs);
 }
 
+// ---------- backup
+
+const PASS: &str = "nine purple kites";
+
+/// A second computer: another folder and another key.
+fn elsewhere(run: impl FnOnce(&std::path::Path)) {
+    let was = std::env::var_os("SWYTCHFLOW_HOME");
+    let dir = tempfile::tempdir().unwrap();
+    std::env::set_var("SWYTCHFLOW_HOME", dir.path());
+    crate::vault::forget_keys();
+    let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(dir.path())));
+    match was {
+        Some(h) => std::env::set_var("SWYTCHFLOW_HOME", h),
+        None => std::env::remove_var("SWYTCHFLOW_HOME"),
+    }
+    crate::vault::forget_keys();
+    r.unwrap();
+}
+
+#[test]
+fn a_backup_opens_on_another_computer_with_its_passphrase() {
+    let _key = test_key();
+    let (dir, mut crm) = open();
+    let c = crm.add_contact(By::Person, &ContactInput { company: Some("Rao Foods".into()), ..asha() }).unwrap();
+    deal_for(&mut crm, &c.id);
+    let d = crm.draft_email(By::Person, &c.id, None, "Hi", "Hello", false).unwrap();
+    let file = dir.path().join("mine.swytchflow");
+    assert!(crm.back_up(&file, "too short").is_err() && !file.exists());
+    crm.back_up(&file, PASS).unwrap();
+    assert!(crm.back_up(&file, PASS).is_err(), "never over another file");
+    let (saved, history) = (std::fs::read(&file).unwrap(), crm.history(99).unwrap());
+    assert!(!saved.windows(4).any(|w| w == b"Asha") && !dir.path().join("mine.part").exists());
+    elsewhere(|dir| {
+        assert!(super::file::with_key(&file, &crate::vault::database_key().unwrap()).unwrap().is_none());
+        Crm::restore(dir, &saved, PASS).unwrap();
+        let mut crm = Crm::open(dir).unwrap();
+        assert_eq!((crm.contact(&c.id).unwrap(), crm.history(99).unwrap()), (c.clone(), history));
+        assert_eq!((crm.search("rao", 9).unwrap().len(), crm.home().unwrap().summary.open_deals), (2, 1));
+        assert!(crm.approve_and_send(&d.id, &d.hash, |_| panic!("it may have been sent since the backup")).is_err());
+        assert_eq!(crm.draft(&d.id).unwrap().state, DraftState::Unknown);
+        crm.undo(crm.history(1).unwrap()[0].seq).unwrap();
+    });
+}
+
+#[test]
+fn a_bad_backup_changes_nothing_and_a_good_one_keeps_what_was_there() {
+    let _key = test_key();
+    let (dir, mut crm) = open();
+    let c = crm.add_contact(By::Person, &asha()).unwrap();
+    let file = dir.path().join("mine.swytchflow");
+    crm.back_up(&file, PASS).unwrap();
+    let good = std::fs::read(&file).unwrap();
+    let later = person(&mut crm, "Added later");
+    drop(crm);
+    let with = |sql: &str| {
+        let odd = dir.path().join("odd.db");
+        std::fs::write(&odd, &good).unwrap();
+        super::file::with_key(&odd, PASS).unwrap().unwrap().execute_batch(sql).unwrap();
+        std::fs::read(&odd).unwrap()
+    };
+    let mut flipped = good.clone();
+    let middle = flipped.len() / 2;
+    flipped[middle] ^= 1;
+    let bad: [(&str, Vec<u8>, &str); 8] = [
+        ("another passphrase", good.clone(), "nine purple kite"),
+        ("one changed bit", flipped, PASS),
+        ("cut off", good[..good.len() - 5000].to_vec(), PASS),
+        ("empty", vec![], PASS),
+        ("another kind of file", b"PK\x03\x04 this is a zip file".repeat(400), PASS),
+        ("a newer version", with("PRAGMA user_version = 999"), PASS),
+        ("a trigger of its own", with("CREATE TRIGGER t AFTER INSERT ON notes BEGIN DELETE FROM contacts; END"), PASS),
+        ("a deal without a contact", with("PRAGMA foreign_keys = OFF; INSERT INTO notes VALUES ('n', 'x', 'nobody', NULL, '')"), PASS),
+    ];
+    for (why, bytes, pass) in &bad {
+        assert!(Crm::restore(dir.path(), bytes, pass).is_err(), "{why}");
+        assert_eq!(Crm::open(dir.path()).unwrap().contact(&later.id).unwrap(), later, "{why}");
+        assert!(!dir.path().join("crm.db.restore").exists() && !dir.path().join("crm.db.new").exists(), "{why}");
+    }
+    Crm::restore(dir.path(), &good, PASS).unwrap();
+    let crm = Crm::open(dir.path()).unwrap();
+    assert!(crm.contact(&c.id).is_ok() && crm.contact(&later.id).is_err());
+    drop(crm);
+    std::fs::copy(dir.path().join(BEFORE), dir.path().join(FILE)).unwrap();
+    assert!(Crm::open(dir.path()).unwrap().contact(&later.id).is_ok(), "the data before the restore still opens");
+}
+
+#[test]
+fn an_upgrade_keeps_a_copy_and_a_broken_one_changes_nothing() {
+    let _key = test_key();
+    let (dir, mut crm) = open();
+    let c = crm.add_contact(By::Person, &asha()).unwrap();
+    let now = super::schema::STEPS;
+    let next = [now, &["ALTER TABLE notes ADD COLUMN pinned INTEGER"]].concat();
+    let broken = [now, &["ALTER TABLE notes ADD COLUMN pinned INTEGER", "ALTER TABLE nothing ADD COLUMN x"]].concat();
+    let had = super::file::version(crm.db()).unwrap();
+    assert!(super::file::upgrade(&mut crm.open.db, Some(dir.path()), &broken).is_err());
+    assert_eq!(super::file::version(crm.db()).unwrap(), had);
+    assert!(crm.db().prepare("SELECT pinned FROM notes").is_err());
+    super::file::upgrade(&mut crm.open.db, Some(dir.path()), &next).unwrap();
+    crm.db().prepare("SELECT pinned FROM notes").unwrap();
+    drop(crm);
+    assert!(Crm::open(dir.path()).is_err(), "an older app leaves newer data alone");
+    std::fs::copy(dir.path().join(format!("crm-before-version-{}.db", had + 1)), dir.path().join(FILE)).unwrap();
+    assert_eq!(Crm::open(dir.path()).unwrap().contact(&c.id).unwrap(), c);
+}
+
 // ---------- timeline
 
 #[test]

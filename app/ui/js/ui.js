@@ -126,7 +126,7 @@ export function toggle(label, checked, change, { disabled = false } = {}) {
 export function confirm({ title, text, note, yes, no = t("page.cancel"), run, roomy = false, extra = [] }) {
   const out = el("p", { role: "status", className: "small bad" });
   const d = dialog({ title, body: [...[].concat(text).map(x => typeof x === "string" ? el("p", {}, x) : x), note ? el("p", { className: "quiet small" }, note) : null, out].filter(Boolean),
-    actions: [button(no, () => d.close()), ...extra, button(yes, ev => busy(ev.currentTarget, async () => {
+    actions: [...(no ? [button(no, () => d.close())] : []), ...extra, button(yes, ev => busy(ev.currentTarget, async () => {
       out.textContent = "";
       try { if (await run(out) !== false) d.close(); } catch (e) { out.textContent = e?.message ?? String(e); }
     }), { primary: true })] });
