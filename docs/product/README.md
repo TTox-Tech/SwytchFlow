@@ -7,7 +7,8 @@ work in them, and nothing leaves until a person approves it.
 rest is a plan: 7 phases, 35 sprints, 134 tickets. The owner approved mockup A,
 [Desk](https://claude.ai/artifact/4nakkvZWTNYsBsxM5Lezv4) (still private to the owner), on 28 December, and
 Sprint 1 is built on `feat/records-foundation` (pull request 5),
-Sprint 2 on `feat/desk-ui` (pull request 6) and Sprint 4 on `feat/contacts` (pull request 7) and Sprint 5 on `feat/deals` (pull request 8). None is merged.
+Sprint 2 on `feat/desk-ui` (pull request 6), Sprint 4 on `feat/contacts` (pull request 7),
+Sprint 5 on `feat/deals` (pull request 8) and Sprint 6 on `feat/today` (pull request 9). None is merged.
 Sprint 3 waits for a test Gmail and the owner's computer. The approved design is in [DESIGN.md](DESIGN.md).
 
 | File | What it holds |
