@@ -10,9 +10,11 @@
 
 mod agenda;
 mod backup;
+mod export;
 mod fields;
 mod file;
 mod filter;
+mod import;
 mod kernel;
 #[cfg(test)]
 mod layers;
@@ -20,6 +22,7 @@ mod old;
 mod outbox;
 mod records;
 mod sales;
+mod samples;
 mod saved;
 mod schema;
 mod setup;
@@ -35,6 +38,7 @@ pub use agenda::{Agenda, Notice, Plan, Reminders};
 pub use backup::BEFORE;
 pub use fields::{Field, FieldInput, FieldKind};
 pub use file::FILE;
+pub use import::{Counts as ImportCounts, How, Issue, Look as ImportLook};
 pub use kernel::{mask_email, mask_phone, By, Filter, ListQuery, Op, Page, Rule, CURRENCIES};
 pub(crate) use kernel::day;
 pub use outbox::{Action, Draft, DraftRow, DraftState, Sent};

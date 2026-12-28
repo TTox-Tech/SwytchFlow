@@ -44,7 +44,7 @@ pub fn day(text: &str) -> Result<String> {
     let good = ok.then(|| Some((part(0, 4)?, part(5, 7)?, part(8, 10)?))).flatten().is_some_and(|(y, m, d)| {
         let leap = y.is_multiple_of(4) && (!y.is_multiple_of(100) || y.is_multiple_of(400));
         let last = match m { 1 | 3 | 5 | 7 | 8 | 10 | 12 => 31, 4 | 6 | 9 | 11 => 30, 2 if leap => 29, 2 => 28, _ => 0 };
-        (2000..=2100).contains(&y) && (1..=last).contains(&d)
+        (1900..=2100).contains(&y) && (1..=last).contains(&d)
     });
     ensure!(good, "Write the date as YYYY-MM-DD.");
     Ok(t.to_owned())

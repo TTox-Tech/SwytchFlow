@@ -1488,3 +1488,148 @@ fn the_calendar_shows_tasks_meetings_and_invitations_of_its_days() {
     assert_eq!(crm.agenda("2026-12-28", "2027-01-03").unwrap().plans.len(), 1);
     assert!(crm.agenda("today", "2027-01-03").is_err());
 }
+
+fn sheet(text: &str) -> crate::sheet::Sheet {
+    crate::sheet::read(text.as_bytes(), None).unwrap()
+}
+
+const MESSY: &str = "Full Name,E-mail 1 - Value,Mobile No.,Company,Deal Name,Amount,Deal Stage,Close Date,Unsubscribed,Birthday,Shoe size\n\
+आशा राव,ASHA@rao.example,९८७६५ ४३२१०,Rao Foods,Website,\"₹1,25,000\",Proposal sent,31/01/2027,,5 Jan 1990,38\n\
+Asha Rao,asha@rao.example,+91 98765-43210,rao foods,App,\"1.250,50\",Closed Won,13/02/2027,yes,,\n\
+Ben Lee,ben@lee,9.19877E+11,,,,,,,,\n\
+,,,Lee Ltd,,,,,,,\n\
+,,,,,,,,,,41\n\
+Cara,asha@rao.example,020 7946 0000 / 020 7946 0001,,,,Maybe,31/02/2027,,1990-13-01,\n";
+
+#[test]
+fn a_messy_list_comes_in_with_a_report_and_one_undo_takes_it_back() {
+    let _key = test_key();
+    let (_dir, mut crm) = open();
+    crm.add_field("contact", FieldKind::Date, &FieldInput { name: Some("Birthday".into()), ..Default::default() }).unwrap();
+    let old = crm.add_contact(By::Person, &ContactInput { role: Some("Owner".into()), ..asha() }).unwrap();
+    let (s, before) = (sheet(MESSY), crm.history(1).unwrap()[0].seq);
+    let look = crm.look_at_import(&s, None).unwrap();
+    let b = look.how.columns[9].clone();
+    assert_eq!(look.how.columns, ["name", "email", "phone", "company", "deal", "amount", "stage", "closes", "do_not_contact", &b, ""]);
+    assert!(b.starts_with("field:") && !look.how.month_first && look.problem.is_empty());
+    assert_eq!(crm.history(1).unwrap()[0].seq, before, "looking changes nothing");
+
+    let how = How { columns: look.how.columns[..10].iter().cloned().chain(["new".into()]).collect(), tag: "Import".into(), ..look.how };
+    let look = crm.look_at_import(&s, Some(how.clone())).unwrap();
+    let n = crm.import(&s, &how, "leads.csv").unwrap();
+    assert_eq!(look.counts, n, "what was shown is what was done");
+    // The first row has the same address under a name in another script, so it stays apart.
+    assert_eq!((n.rows, n.new, n.filled, n.same, n.companies, n.deals, n.skipped), (6, 3, 1, 0, 2, 3, 1), "{:?}", look.issues_named);
+    let said: Vec<_> = look.issues_named.iter().map(|i| (i.row, i.column.as_str())).collect();
+    assert_eq!(said, [(2, "E-mail 1 - Value"), (3, "Amount"), (4, "E-mail 1 - Value"), (4, "Mobile No."), (6, ""), (7, "E-mail 1 - Value"), (7, "Birthday"), (7, "Deal Stage"), (7, "Close Date")]);
+
+    let now = crm.contact(&old.id).unwrap();
+    assert_eq!((now.name.as_str(), now.role.as_str(), now.phone.as_str(), now.do_not_contact, now.tags.as_slice()), ("Asha Rao", "Owner", "+91 98765-43210", true, &["Import".to_owned()][..]), "filled, not replaced");
+    let hindi = crm.contacts(&ListQuery { search: "आशा".into(), ..Default::default() }).unwrap().rows.remove(0);
+    assert_eq!((hindi.contact.phone.as_str(), hindi.company.as_deref(), hindi.contact.fields.values().map(String::as_str).collect::<Vec<_>>().len()), ("98765 43210", Some("Rao Foods"), 2));
+    assert!(hindi.contact.fields.values().any(|v| v == "1990-01-05"));
+    let deals = crm.deals(&ListQuery { sort: "title".into(), ..Default::default() }).unwrap().rows;
+    assert_eq!(deals.iter().map(|d| (d.deal.title.as_str(), d.deal.amount, d.deal.stage.as_str(), d.deal.closes.as_str())).collect::<Vec<_>>(), [("App", None, "signed", "2027-02-13"), ("Cara", None, "enquiry", ""), ("Website", Some(12_500_000), "proposal_sent", "2027-01-31")]);
+
+    // The same file again adds nobody and no deal twice.
+    let again = crm.look_at_import(&s, Some(How { columns: how.columns.clone(), ..how.clone() })).unwrap().counts;
+    assert_eq!((again.new, again.deals, again.companies), (0, 0, 0), "{again:?}");
+    let seq = crm.history(1).unwrap()[0].seq;
+    crm.undo(seq).unwrap();
+    assert_eq!(crm.contact(&old.id).unwrap(), old);
+    assert_eq!((crm.summary().unwrap().contacts, crm.summary().unwrap().companies, crm.business().unwrap().unwrap().fields.iter().filter(|f| f.on == "contact").count()), (1, 0, 1));
+}
+
+#[test]
+fn people_who_are_here_can_be_left_alone_and_a_bad_choice_is_said() {
+    let _key = test_key();
+    let (_dir, mut crm) = open();
+    let old = crm.add_contact(By::Person, &asha()).unwrap();
+    let s = sheet("Name,Email,City\nAsha,asha@rao.example,Pune\nBen,ben@x.example,Delhi");
+    let how = |columns: &[&str], fill| How { columns: columns.iter().map(|c| (*c).to_owned()).collect(), month_first: false, fill, tag: "New".into() };
+    let n = crm.import(&s, &how(&["name", "email", ""], false), "").unwrap();
+    assert_eq!((n.new, n.same, n.filled), (1, 1, 0));
+    assert_eq!(crm.contact(&old.id).unwrap(), old);
+    for bad in [&["name", "email"][..], &["", "", "source"], &["name", "name", ""], &["name", "email", "field:nope"], &["name", "email", "consent"]] {
+        assert!(!crm.look_at_import(&s, Some(how(bad, true))).unwrap().problem.is_empty(), "{bad:?}");
+        assert!(crm.import(&s, &how(bad, true), "").is_err());
+    }
+    // American dates are noticed by a day that can't be a month.
+    let s = sheet("Name,Close date\nA,01/31/2027\nB,02/03/2027");
+    let look = crm.look_at_import(&s, None).unwrap();
+    assert!(look.how.month_first && look.dates);
+    crm.import(&s, &look.how, "").unwrap();
+    assert_eq!(crm.deals(&ListQuery { sort: "closes".into(), ..Default::default() }).unwrap().rows.iter().map(|d| d.deal.closes.clone()).collect::<Vec<_>>(), ["2027-01-31", "2027-02-03"]);
+}
+
+#[test]
+fn five_thousand_rows_come_in_with_a_fixed_number_of_questions() {
+    let _key = test_key();
+    let (_dir, mut crm) = open();
+    let text = |n: usize| std::iter::once("Name,Email,Phone,Company,Deal,Amount\n".to_owned()).chain((0..n).map(|i| format!("Person {i},p{i}@x.example,98{i:08},Company {},Deal {i},{i}\n", i / 5))).collect::<String>();
+    let asks = |crm: &mut Crm, n: usize| {
+        let s = sheet(&text(n));
+        asked(crm, |c| c.look_at_import(&s, None).unwrap()).1.len()
+    };
+    assert_eq!(asks(&mut crm, 5), asks(&mut crm, 500));
+    let s = sheet(&text(5000));
+    let start = std::time::Instant::now();
+    let how = crm.look_at_import(&s, None).unwrap().how;
+    let n = crm.import(&s, &how, "big.csv").unwrap();
+    println!("5,000 rows looked at and imported in {:?}", start.elapsed());
+    assert_eq!((n.new, n.companies, n.deals, n.issues), (5000, 1000, 5000, 0));
+    assert!(start.elapsed().as_secs() < 60);
+    let seq = crm.history(1).unwrap()[0].seq;
+    crm.undo(seq).unwrap();
+    assert_eq!(crm.summary().unwrap().contacts, 0);
+}
+
+#[test]
+fn what_goes_out_can_come_back_in() {
+    let _key = test_key();
+    let (_dir, mut crm) = open();
+    let c = crm.add_contact(By::Person, &ContactInput { name: Some("=Asha, \"Rao\"".into()), more_emails: Some(vec!["a@two.example".into()]), phone: Some("+91 98765 43210".into()), company: Some("राव Foods".into()), tags: Some(vec!["vip".into(), "warm".into()]), do_not_contact: Some(true), ..asha() }).unwrap();
+    let c = crm.update_contact(By::Person, &c.id, &ContactInput { name: Some("=Asha, \"Rao\"".into()), ..Default::default() }).unwrap();
+    crm.add_deal(By::Person, &DealInput { title: Some("Website".into()), contact_id: Some(c.id.clone()), amount: Some("1250.5".into()), closes: Some("2027-01-31".into()), fields: Some(Values::from([("Service".into(), "Design".into())])), ..Default::default() }).unwrap();
+    let (people, deals) = (crm.export("contact", &ListQuery::default()).unwrap(), crm.export("deal", &ListQuery::default()).unwrap());
+    assert!(people.contains("\"'=Asha, \"\"Rao\"\"\""), "{people}");
+    assert_eq!(crm.export("contact", &ListQuery { search: "nobody".into(), ..Default::default() }).unwrap().lines().count(), 1);
+
+    let mut z = zip::ZipArchive::new(std::io::Cursor::new(crm.export_all().unwrap())).unwrap();
+    let mut json = String::new();
+    std::io::Read::read_to_string(&mut z.by_name("everything.json").unwrap(), &mut json).unwrap();
+    let all: serde_json::Value = serde_json::from_str(&json).unwrap();
+    assert_eq!((all["contacts"][0]["id"].as_str(), all["deals"][0]["amount"].as_i64(), z.len()), (Some(c.id.as_str()), Some(125_050), 5));
+
+    let (_other, mut new) = open();
+    for text in [people, deals] {
+        let s = sheet(&text);
+        let how = new.look_at_import(&s, None).unwrap().how;
+        assert_eq!(new.import(&s, &how, "").unwrap().issues, 0);
+    }
+    let back = new.contacts(&ListQuery::default()).unwrap().rows.remove(0);
+    assert_eq!((&back.contact.name, &back.contact.email, &back.contact.more_emails, &back.contact.phone, &back.contact.tags, back.contact.do_not_contact, back.company.as_deref()), (&c.name, &c.email, &c.more_emails, &c.phone, &c.tags, true, Some("राव Foods")));
+    let d = new.deals(&ListQuery::default()).unwrap().rows.remove(0);
+    assert_eq!((d.contact, d.deal.title.as_str(), d.deal.amount, d.deal.closes.as_str(), d.deal.fields["service"].as_str()), (c.name, "Website", Some(125_050), "2027-01-31", "Design"));
+}
+
+#[test]
+fn sample_data_fits_every_business_and_leaves_without_a_trace() {
+    let _key = test_key();
+    let (_dir, mut crm) = open();
+    let mine = crm.add_contact(By::Person, &ContactInput { company: Some("Grant Legal".into()), ..asha() }).unwrap();
+    for t in templates() {
+        crm.set_business("Shop", t.id, "GBP").unwrap();
+        crm.add_samples().unwrap();
+        assert!(crm.add_samples().is_err());
+        let s = crm.summary().unwrap();
+        assert!(s.samples && s.contacts == 7 && s.open_tasks == 2 && s.won_deals > 0, "{}", t.id);
+        // Changed since, and with work added to it: all of it goes.
+        let who = crm.contacts(&ListQuery { search: "Meera".into(), ..Default::default() }).unwrap().rows.remove(0).contact.id;
+        crm.add_note(By::Person, &who, None, "Mine").unwrap();
+        crm.clear_samples().unwrap();
+        let s = crm.summary().unwrap();
+        assert!(!s.samples && s.contacts == 1 && s.companies == 1 && s.open_tasks == 0 && s.open_deals + s.won_deals == 0);
+    }
+    assert_eq!(crm.contact(&mine.id).unwrap(), mine);
+}
