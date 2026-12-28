@@ -4,6 +4,7 @@ use super::fields;
 use super::filter;
 use super::kernel::{line, By, Filter};
 use super::records;
+use super::sales;
 use super::store::{get, record, rows, Crm};
 use crate::files::new_id;
 use anyhow::{ensure, Context, Result};
@@ -50,7 +51,7 @@ impl View {
             self.name = line("The name of the view", v, 60)?;
         }
         if let Some(v) = i.look {
-            let columns = records::columns(&self.on).with_context(|| format!("A list of {} can't have views.", self.on))?;
+            let columns = records::columns(&self.on).or((self.on == "deal").then_some(sales::COLUMNS)).with_context(|| format!("A list of {} can't have views.", self.on))?;
             let mine: Vec<_> = fields::all(t)?.into_iter().filter(|f| f.on == self.on).collect();
             filter::sql(&v.filter, columns, &mine, &mut vec![])?;
             ensure!(v.columns.len() <= 80 && v.columns.iter().chain([&v.sort]).all(|c| c.len() <= 64), "That view has too many columns.");

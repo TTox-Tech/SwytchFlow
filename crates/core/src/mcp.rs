@@ -21,6 +21,7 @@ const MAX_ROWS: usize = 50;
 pub fn tools() -> Value {
     let id = || json!({"type": "string", "maxLength": 32});
     let text = |max: u32| json!({"type": "string", "maxLength": max});
+    let day = || json!({"type": "string", "maxLength": 10, "description": "The day it should close, YYYY-MM-DD"});
     let object = |properties: Value, required: &[&str]| json!({"type": "object", "properties": properties, "required": required, "additionalProperties": false});
     let contact = |extra: Value| {
         let mut p = json!({"name": text(120), "email": text(254), "phone": text(32), "company": {"type": "string", "maxLength": 160, "description": "The company's name. A new name adds the company."},
@@ -35,8 +36,8 @@ pub fn tools() -> Value {
         {"name": "list_deals", "description": "Deals, newest change first, optionally only one stage. At most 50. Read-only.", "inputSchema": object(json!({"stage": text(60)}), &[])},
         {"name": "add_contact", "description": "Add a contact. Search first, so nobody is added twice.", "inputSchema": object(contact(json!({})), &["name"])},
         {"name": "update_contact", "description": "Change a contact. Only the fields you send change. You can fill in a missing email or phone, but only the person can replace one.", "inputSchema": object(contact(json!({"contact_id": id()})), &["contact_id"])},
-        {"name": "add_deal", "description": "Add a deal for a contact. amount is a plain number in whole units, like \"50000\"; leave it out when nobody said it. fields takes only the names crm_overview lists.", "inputSchema": object(json!({"contact_id": id(), "title": text(160), "stage": text(60), "amount": text(24), "currency": {"enum": crate::crm::CURRENCIES}, "fields": {"type": "object", "additionalProperties": text(300)}}), &["contact_id", "title"])},
-        {"name": "update_deal", "description": "Change a deal or move it to another stage. Only the fields you send change.", "inputSchema": object(json!({"deal_id": id(), "title": text(160), "stage": text(60), "amount": text(24), "currency": {"enum": crate::crm::CURRENCIES}, "fields": {"type": "object", "additionalProperties": text(300)}}), &["deal_id"])},
+        {"name": "add_deal", "description": "Add a deal for a contact. amount is a plain number in whole units, like \"50000\"; leave it out when nobody said it. fields takes only the names crm_overview lists.", "inputSchema": object(json!({"contact_id": id(), "title": text(160), "stage": text(60), "amount": text(24), "closes": day(), "currency": {"enum": crate::crm::CURRENCIES}, "fields": {"type": "object", "additionalProperties": text(300)}}), &["contact_id", "title"])},
+        {"name": "update_deal", "description": "Change a deal or move it to another stage. Only the fields you send change. When it is lost, lost_reason says why, if the person told you.", "inputSchema": object(json!({"deal_id": id(), "title": text(160), "stage": text(60), "amount": text(24), "closes": day(), "lost_reason": text(300), "currency": {"enum": crate::crm::CURRENCIES}, "fields": {"type": "object", "additionalProperties": text(300)}}), &["deal_id"])},
         {"name": "add_task", "description": "Add something the person has to do, optionally for a contact or a deal. due is YYYY-MM-DD.", "inputSchema": object(json!({"title": text(200), "due": text(10), "contact_id": id(), "deal_id": id()}), &["title"])},
         {"name": "finish_task", "description": "Mark a task as done.", "inputSchema": object(json!({"task_id": id()}), &["task_id"])},
         {"name": "add_note", "description": "Write a note on a contact, optionally about one deal.", "inputSchema": object(json!({"contact_id": id(), "deal_id": id(), "text": text(8000)}), &["contact_id", "text"])},
@@ -237,7 +238,7 @@ fn contact(c: &Contact, b: Option<&Business>) -> Value {
 }
 
 fn deal(d: &Deal, b: &Business) -> Value {
-    json!({"deal_id": d.id, "contact_id": d.contact_id, "title": masked(&d.title), "stage": d.stage, "amount": d.amount.map(plain), "currency": d.currency, "fields": named(&d.fields, Some(b)), "in_stage_since": d.stage_since})
+    json!({"deal_id": d.id, "contact_id": d.contact_id, "title": masked(&d.title), "stage": d.stage, "amount": d.amount.map(plain), "currency": d.currency, "fields": named(&d.fields, Some(b)), "in_stage_since": d.stage_since, "closes": d.closes, "lost_reason": masked(&d.lost_reason)})
 }
 
 fn saved_deal(crm: &Crm, d: &Deal) -> Result<Value> {

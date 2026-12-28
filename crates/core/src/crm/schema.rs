@@ -48,7 +48,7 @@ pub const TABLES: &[Table] = &[
     Table {
         kind: "deal",
         name: "deals",
-        cols: &[("id", Text), ("title", Text), ("contact_id", Text), ("stage", Text), ("amount", Int), ("currency", Text), ("fields", Map), ("created", Text), ("updated", Text), ("stage_since", Text)],
+        cols: &[("id", Text), ("title", Text), ("contact_id", Text), ("stage", Text), ("amount", Int), ("currency", Text), ("fields", Map), ("created", Text), ("updated", Text), ("stage_since", Text), ("closes", Text), ("lost_reason", Text)],
         refs: &[("contact_id", "contact", Gone::Take)],
     },
     Table { kind: "deal_person", name: "deal_people", cols: &[("id", Text), ("deal_id", Text), ("contact_id", Text), ("role", Text)], refs: &[("deal_id", "deal", Gone::Take), ("contact_id", "contact", Gone::Take)] },
@@ -82,4 +82,4 @@ pub const FIRST: i64 = 2;
 
 /// Each step takes the tables one version further. Once a step is released it never changes:
 /// a new version is a new step.
-pub const STEPS: &[&str] = &[include_str!("schema_2.sql"), include_str!("schema_3.sql")];
+pub const STEPS: &[&str] = &[include_str!("schema_2.sql"), include_str!("schema_3.sql"), include_str!("schema_4.sql")];
