@@ -10,7 +10,7 @@ import { go, refresh, showShortcuts } from "../app.js";
 import { readUsage, usageOf, usageNote } from "../usage.js";
 import { t } from "../strings.js";
 
-const SECTIONS = ["business", "agent", "apps", "swytchcode", "data", "device"];
+const SECTIONS = ["business", "agent", "swytchcode", "data", "device"];
 let section = "business", sub = null;  // sub: a page under a section
 
 const again = () => go("settings", { focus: false });
@@ -38,7 +38,7 @@ export default {
   },
 };
 
-const PAGES = { business, agent, apps, swytchcode, data, device };
+const PAGES = { business, agent, swytchcode, data, device };
 
 function business() {
   const b = S.crm.business, kind = S.crm.templates.find(x => x.id === b.template);
@@ -51,11 +51,6 @@ function business() {
     line(t("business.name"), b.name, null, button(t("settings.change"), edit)),
     line(t("business.kind"), kind?.name ?? "", t("business.stages", { stages: b.stages.filter(s => s.outcome !== "lost").map(s => s.name).join(" → ") })),
     line(t("business.currency"), t(`currency.${b.currency}`), t("business.currencyNote")));
-}
-
-/** What can be connected, and what can't yet. Nothing here pretends to work. */
-function apps() {
-  return [el("p", { className: "quiet" }, t("apps.text")), lines(...["gmail", "calendar", "slack", "stripe", "razorpay", "whatsapp"].map(a => line(t(`apps.${a}`), chip("quiet", t("apps.notYet")), t(`apps.${a}Text`))))];
 }
 
 async function swytchcode(out) {

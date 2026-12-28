@@ -5,6 +5,7 @@ import { S, load, needsPerson } from "../state.js";
 import { go, counts } from "../app.js";
 import { AGENTS as NAMES, startHermes } from "../gateway.js";
 import { liveTrace, savedTrace } from "../trace.js";
+import { flow } from "../flow.js";
 import { usageMeter } from "../usage.js";
 import { t, plural } from "../strings.js";
 
@@ -172,8 +173,8 @@ function mountChat(host) {
     thread.classList.toggle("fresh", fresh);
     if (fresh) thread.append(el("div", { className: "starters" },
       el("h2", {}, t("chat.what")), el("p", { className: "quiet" }, t(agentic ? "chat.nothing" : "chat.talkOnly")),
-      el("ul", {}, ...(agentic ? ["today", "lead", "follow", "quiet"] : ["words"]).map(k =>
-        el("li", {}, button(t(`starter.${k}`), () => { ask.value = t(`starter.${k}Ask`); ask.focus(); }, { flat: true }))))));
+      el("ul", {}, ...(agentic ? [["today", "today"], ["lead", "lead"], ["follow", "email"], ["quiet", "clock"]] : [["words", "chat"]]).map(([k, ico]) =>
+        el("li", {}, button(t(`starter.${k}`), () => { ask.value = t(`starter.${k}Ask`); ask.focus(); }, { flat: true, ico }))))));
     if (!C.loaded) thread.append(el("p", { className: "quiet small" }, t("chat.opening")));
     // The steps of a reply are listed in its trace, so their own lines would say it twice.
     const traced = i => { while (C.history[i]?.[2] === "work" && C.history[i][3]) i++; return C.history[i]?.[4]?.length; };
@@ -305,14 +306,24 @@ function mountChat(host) {
     empty.hidden = !!C.chats.length;
     empty.textContent = C.query ? t("chat.noMatch") : t("chat.empty");
   };
-  const sendButton = button(t("chat.send"), () => send(), { disabled: !name });
+  const sendButton = button(t("chat.send"), () => send(), { disabled: !name, primary: true, ico: "send" });
   const composer = el("div", { className: "composer" }, ask, el("div", { className: "composerfoot" }, health, status, el("div", { className: "actions" }, usageMeter(), sendButton)));
   host.classList.add("chat");
-  host.append(top, thread, composer, side);
-  const tracked = () => { if (!thread.isConnected) { painters.delete(tracked); return; } paint(); paintSide(); };
+  const rail = el("aside", { className: "rail", ariaLabel: t("flow.title") }, el("h2", {}, t("flow.title")));
+  // Drawn again when a draft arrives, a run ends or the assistant starts or stops.
+  let drawn = null;
+  const paintRail = () => {
+    const now = [S.crm.drafts.filter(needsPerson).length, H.state, C.busy].join();
+    if (now === drawn) return;
+    drawn = now;
+    flow({ upright: true }).then(f => { if (drawn === now) rail.replaceChildren(rail.firstChild, f, button(t("flow.apps"), () => go("apps"), { flat: true, ico: "apps" })); });
+  };
+  host.append(el("div", { className: "talk" }, top, thread, composer, side), rail);
+  const tracked = () => { if (!thread.isConnected) { painters.delete(tracked); return; } paint(); paintSide(); paintRail(); };
   painters.add(tracked);
   paint();
   paintSide();
+  paintRail();
 }
 
 export default { render(main) { mountChat(main); } };

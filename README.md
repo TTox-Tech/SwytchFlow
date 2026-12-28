@@ -4,7 +4,7 @@ A CRM for any business that keeps its records on your own computer. An AI assist
 and write emails and meetings, and nothing goes out until you approve it.
 
 **Status: day 1 of a beta.** Contacts, deals, tasks, notes, history with undo, and approvals work.
-No app is connected yet, so an approved draft answers "Gmail is not connected yet." Settings › Apps
+No app is connected yet, so an approved draft answers "Gmail is not connected yet." The Apps page
 lists what is planned.
 
 ## Run it

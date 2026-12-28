@@ -2,6 +2,7 @@
 import { invoke } from "./vendor/tauri/core.js";
 import { listen } from "./vendor/tauri/event.js";
 import { t } from "./strings.js";
+import { icon } from "./icons.js";
 
 export const $ = (s, root = document) => root.querySelector(s);
 export const $$ = (s, root = document) => [...root.querySelectorAll(s)];
@@ -26,23 +27,7 @@ export function el(tag, props = {}, ...kids) {
   return n;
 }
 
-// Square line icons, 24 grid, drawn with paths only.
-const PATHS = {
-  check: "M4 12L9 17L20 6",
-  block: "M5 5L19 19 M19 5L5 19",
-  right: "M9 5L16 12L9 19",
-  down: "M5 9L12 16L19 9",
-  close: "M5 5L19 19 M19 5L5 19",
-  edit: "M4 20H8L19 9L15 5L4 16Z M13 7L17 11",
-};
-export function icon(name, size = 18) {
-  const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  for (const [k, v] of Object.entries({ width: size, height: size, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": 2, "stroke-linecap": "square", "stroke-linejoin": "miter", "aria-hidden": "true" })) s.setAttribute(k, v);
-  const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
-  p.setAttribute("d", PATHS[name]);
-  s.append(p);
-  return s;
-}
+export { icon } from "./icons.js";
 
 /** Status chip: a dot plus its label, never color alone. kind: ok | bad | pending | info | quiet */
 export function chip(kind, label) {
@@ -51,6 +36,12 @@ export function chip(kind, label) {
 
 export function button(label, onclick, { primary = false, flat = false, disabled = false, ico, title } = {}) {
   return el("button", { type: "button", className: primary ? "primary" : flat ? "flat" : "", onclick, disabled, title }, ico ? icon(ico, 16) : null, label);
+}
+
+/** The initials of a person, beside their name. The name is always there too, so this is decoration. */
+export function face(name, big = false) {
+  const words = String(name ?? "").replace(HIDDEN, "").split(/[\s.]+/).map(w => [...w].find(ch => /\p{L}|\p{N}/u.test(ch))).filter(Boolean);
+  return el("span", { className: big ? "face big" : "face", ariaHidden: "true" }, (words.length > 1 ? words[0] + words.at(-1) : words[0] ?? "?").toUpperCase());
 }
 
 /** Run an async action with the button busy (same width, no repeat clicks). */
@@ -110,7 +101,7 @@ export function head(title, note, ...actions) {
 
 /** The head of a page under another one: a way back, its own title, its own actions. */
 export function subhead(parent, back, title, note, ...actions) {
-  return el("header", {}, button(t("page.back", { parent }), back, { flat: true }), head(title, note, ...actions).firstChild);
+  return el("header", {}, button(parent, back, { flat: true, ico: "back" }), head(title, note, ...actions).firstChild);
 }
 
 /** One line of a settings or account page: what it is, its value with a quiet note, and its buttons. */
@@ -149,14 +140,6 @@ export function when(iso) {
   if (Number.isNaN(at.getTime())) return iso ?? "";
   const time = at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
   return at.toDateString() === new Date().toDateString() ? time : `${at.toLocaleDateString([], { day: "numeric", month: "short" })}, ${time}`;
-}
-
-export function metrics(list) {
-  return el("div", { className: "metrics" }, ...list.map(([label, value]) => el("div", { className: "metric" }, el("span", { className: "label" }, label), el("span", { className: "big" }, String(value)))));
-}
-
-export function notice(text, kind = "", ...actions) {
-  return el("div", { className: `notice ${kind}` }, el("p", {}, text), ...actions);
 }
 
 /** Native table with header row; rows are arrays of cells (string, Node or {num: v}). */

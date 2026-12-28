@@ -1,5 +1,5 @@
 // SwytchFlow desktop shell: the menu, the first-run gates and the keyboard. Screens live in their own files.
-import { $, $$, el, button, listen, say, dialog, quiet } from "./ui.js";
+import { $, $$, el, icon, button, listen, say, dialog, quiet } from "./ui.js";
 import { S, load, loadSettings, needsPerson } from "./state.js";
 import { locked, business } from "./screens/setup.js";
 import signin from "./screens/signin.js";
@@ -8,12 +8,13 @@ import contacts from "./screens/contacts.js";
 import deals from "./screens/deals.js";
 import approvals from "./screens/approvals.js";
 import assistant, { newChat } from "./screens/assistant.js";
+import apps from "./screens/apps.js";
 import settings from "./screens/settings.js";
 import { autoStartHermes, chatOn } from "./gateway.js";
 import { t, applyStrings } from "./strings.js";
 
-const PLACES = ["today", "contacts", "deals", "approvals", "assistant", "settings"];
-const SCREENS = { locked, business, signin, today, contacts, deals, approvals, assistant, settings };
+const PLACES = ["today", "contacts", "deals", "approvals", "assistant", "apps", "settings"];
+const SCREENS = { locked, business, signin, today, contacts, deals, approvals, assistant, apps, settings };
 // Pages that come before the app: no menu, no shortcuts.
 const GATES = ["locked", "business", "signin"];
 let current = null, shown = {};
@@ -35,6 +36,7 @@ export async function go(name, opts = {}) {
   await screen.render(box, opts);
   if (!box.isConnected) return;
   counts();
+  $("#whose").replaceChildren(...(S.crm?.business ? [el("strong", {}, S.crm.business.name), el("small", {}, icon("lock", 14), t("shell.local"))] : []));
   document.title = `${$("#screen-title")?.textContent ?? "SwytchFlow"} · SwytchFlow`;
   if (opts.focus !== false) main.focus({ preventScroll: true });
 }
@@ -55,7 +57,7 @@ function buildChrome() {
   applyStrings();
   $("#nav").append(...PLACES.map((place, i) => {
     const label = t(`nav.${place}`);
-    return el("button", { type: "button", "data-go": place, title: t("nav.withKey", { label, key: i + 1 }), onclick: () => go(place) }, label,
+    return el("button", { type: "button", "data-go": place, title: t("nav.withKey", { label, key: i + 1 }), onclick: () => { $("#live").textContent = ""; go(place); } }, icon(place, 20), el("span", { className: "place" }, label),
       place === "approvals" ? el("span", { className: "count", title: t("nav.waiting") }) : null);
   }));
 }
@@ -77,7 +79,7 @@ async function follow() {
 listen("crm-changed", follow);
 document.addEventListener("focusout", () => { if (late) setTimeout(() => { if (late) follow(); }, 200); });
 
-const SHORTCUTS = [["Alt+1 … Alt+6", "places"], ["Ctrl+N", "newChat"], ["Escape", "escape"], ["?", "list"]];
+const SHORTCUTS = [["Alt+1 … Alt+7", "places"], ["Ctrl+N", "newChat"], ["Escape", "escape"], ["?", "list"]];
 export function showShortcuts() {
   const d = dialog({ title: t("shortcuts.title"), body: [el("div", { className: "shortcuts" }, ...SHORTCUTS.flatMap(([k, v]) => [el("kbd", {}, k), el("span", {}, t(`shortcuts.${v}`))])),
     el("p", { className: "quiet small" }, t("shortcuts.never"))], actions: [button(t("page.close"), () => d.close())] });
@@ -85,7 +87,7 @@ export function showShortcuts() {
 document.addEventListener("keydown", ev => {
   if ($("#app").classList.contains("gate") || $("dialog[open]")) return;
   const typing = ev.target.closest("input, textarea, select");
-  if (ev.altKey && !ev.ctrlKey && !ev.metaKey && /^[1-6]$/.test(ev.key)) { ev.preventDefault(); return go(PLACES[ev.key - 1]); }
+  if (ev.altKey && !ev.ctrlKey && !ev.metaKey && /^[1-7]$/.test(ev.key)) { ev.preventDefault(); return go(PLACES[ev.key - 1]); }
   if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && ev.key.toLowerCase() === "n" && chatOn()) {
     ev.preventDefault();
     newChat();

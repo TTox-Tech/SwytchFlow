@@ -121,7 +121,7 @@ function backend() {
     }
   };
   const click = (name, exact = true) => page.getByRole("button", { name, exact }).first().click();
-  const nav = name => page.locator("#nav button", { hasText: name }).click();
+  const nav = name => page.locator(`#nav button[data-go=${name.toLowerCase()}]`).click();
   const dialog = page.locator("dialog");
   const text = () => page.locator("#main").innerText();
   const see = (what, where = page.locator("#main")) => where.getByText(what).first().waitFor();
@@ -163,6 +163,8 @@ function backend() {
   await page.getByLabel("Step of Product photos").selectOption("discovery_call");
   await page.locator(".col", { hasText: "Discovery call" }).getByRole("button", { name: "Product photos" }).waitFor();
   assert.deepEqual((await last("save_deal")).input, { stage: "discovery_call" });
+  // Both ends of the drag in view first: a scroll while the button is down would pick up the card next to it.
+  await page.locator(".col.won").evaluate(c => { c.parentElement.scrollLeft = c.offsetLeft + c.offsetWidth - c.parentElement.offsetLeft - c.parentElement.clientWidth; });
   await page.locator(".dealcard", { hasText: "Product photos" }).dragTo(page.locator(".col.won"));
   await page.locator(".col.won").getByRole("button", { name: "Product photos" }).waitFor();
 
@@ -202,14 +204,17 @@ function backend() {
   await shot("5-assistant");
 
   await nav("Approvals");
+  await page.locator(".queued", { hasText: "Kick-off call" }).click();
   await see("Written by the assistant");
   await see("(UTC+05:30)");
+  await see("exactly this invitation goes to asha@example.com");
   await shot("6-approvals");
-  const mail = page.locator(".card", { hasText: "Your revised quote" });
+  await page.locator(".queued", { hasText: "Your revised quote" }).click();
+  const mail = page.locator(".reader", { hasText: "Your revised quote" });
   await mail.getByRole("button", { name: "Edit" }).click();
   await dialog.getByLabel("Subject").fill("Your new quote");
   await dialog.getByRole("button", { name: "Save" }).click();
-  const edited = page.locator(".card", { hasText: "Your new quote" });
+  const edited = page.locator(".reader", { hasText: "Your new quote" });
   await edited.getByRole("button", { name: "Approve and send" }).click();
   await see("Gmail is not connected yet.", edited);
   assert.equal((await last("approve_draft")).seen, "h2", "approves what is on the screen");
@@ -222,13 +227,18 @@ function backend() {
   await click("Undo", false);
   await dialog.getByRole("button", { name: "Undo", exact: true }).click();
   await see("Undone");
-  for (const tab of ["Business", "Apps", "Swytchcode", "Data and privacy", "This computer"]) {
+  for (const tab of ["Business", "Swytchcode", "Data and privacy", "This computer"]) {
     await nav("Settings");
     await page.locator(".setnav").getByRole("button", { name: tab }).click();
     await page.locator("#set-title", { hasText: tab }).waitFor();
     await page.locator(".line").first().waitFor();
     await shot(`8-${tab.toLowerCase().replaceAll(" ", "-")}`);
   }
+  await nav("Apps");
+  await see("Swytchcode passes it on");
+  await see("Razorpay");
+  await shot("8-apps");
+  await nav("Settings");
   await page.locator(".setnav").getByRole("button", { name: "Swytchcode" }).click();
   await click("Sign in with browser");
   await see("Sign in to Swytchcode");
@@ -237,7 +247,7 @@ function backend() {
   await page.locator(".board").waitFor();
 
   await page.setViewportSize({ width: 700, height: 700 });
-  for (const place of ["Today", "Contacts", "Deals", "Approvals", "Assistant", "Settings"]) { await nav(place); await page.waitForTimeout(100); await shot(`9-narrow-${place.toLowerCase()}`); }
+  for (const place of ["Today", "Contacts", "Deals", "Approvals", "Assistant", "Apps", "Settings"]) { await nav(place); await page.waitForTimeout(100); await shot(`9-narrow-${place.toLowerCase()}`); }
   await page.addInitScript(() => { window.locked = true; });
   await page.reload();
   await see("Unlock your keychain");
