@@ -1,15 +1,16 @@
 // The frame around every page: the menu, the top bar, the one search, and the panel on the right.
-import { $, $$, el, icon, button, dialog, dayName, quiet } from "./ui.js";
+import { $, $$, el, icon, button, dialog, dayName, isoDay, quiet, when } from "./ui.js";
 import { S, keep, kept, dealWord } from "./state.js";
 import { go, place, showShortcuts } from "./app.js";
 import { addContact } from "./screens/contacts.js";
 import { companyForm } from "./screens/companies.js";
 import { editDeal } from "./screens/deals.js";
-import { mountChat, newChat } from "./screens/assistant.js";
+import { chatBusy, mountChat, newChat } from "./screens/assistant.js";
+import { putOff, taskEdit } from "./tasks.js";
 import { t } from "./strings.js";
 
 // The menu, in groups. Alt and a number opens a place by its order here.
-const GROUPS = [["", ["today", "approvals"]], ["customers", ["contacts", "companies", "deals"]], ["smart", ["assistant", "apps"]], ["", ["settings"]]];
+const GROUPS = [["", ["today", "calendar", "approvals"]], ["customers", ["contacts", "companies", "deals"]], ["smart", ["assistant", "apps"]], ["", ["settings"]]];
 export const PLACES = GROUPS.flatMap(g => g[1]);
 
 const bare = (ico, label, onclick) => el("button", { type: "button", className: "flat bare", ariaLabel: label, title: label, onclick }, icon(ico, 20));
@@ -29,8 +30,9 @@ export function menu(opener, items) {
   box.style.top = `${at.bottom + 6}px`;
   box.style.left = `${Math.max(8, Math.min(at.left, innerWidth - box.offsetWidth - 8))}px`;
   $("button", box).focus();
+  return box;
 }
-const adding = () => [["lead", t("contact.add"), addContact], ["companies", t("company.add"), () => companyForm(null)], ["deals", t("deal.addOne", { deal: dealWord() }), () => editDeal(null)]];
+const adding = () => [["lead", t("contact.add"), addContact], ["companies", t("company.add"), () => companyForm(null)], ["deals", t("deal.addOne", { deal: dealWord() }), () => editDeal(null)], ["task", t("task.new"), () => taskEdit(null)]];
 
 /** How a found record looks, and what opens it. */
 const HIT = {
@@ -119,6 +121,7 @@ function show(kind, ico, title, actions, ...body) {
   dock.replaceChildren(grip(), el("header", {}, icon(ico, 22), el("h2", { className: "grow" }, title), ...actions, bare("close", t("dock.close"), close)), ...body);
   $("#app").classList.add("docked");
   $("#ask").setAttribute("aria-pressed", String(kind === "assistant"));
+  $("#bell").setAttribute("aria-pressed", String(kind === "notices"));
   width(saved());
 }
 export function close() {
@@ -127,6 +130,7 @@ export function close() {
   $("#dock").replaceChildren();
   $("#app").classList.remove("docked");
   $("#ask").setAttribute("aria-pressed", "false");
+  $("#bell").setAttribute("aria-pressed", "false");
 }
 export const docked = () => open;
 
@@ -139,6 +143,32 @@ export function assistant() {
   mountChat(host, true);
   $("textarea", host).focus();
 }
+/** Put a question to the assistant beside the page. While it still answers another one, that stays in view. */
+export function askFor(question) {
+  if (open !== "assistant") assistant();
+  if (chatBusy()) return;
+  newChat();
+  $("#dock textarea").value = question;
+  $("#dock .composerfoot .primary").click();
+}
+
+const NOTICE = { task: ["task", "bell.task"], draft: ["approvals", "bell.draft"], plan: ["meeting", "bell.plan"], invite: ["meeting", "bell.plan"] };
+/** What the person was reminded of and has not dealt with. A row goes when its task is done or its draft decided. */
+function notice(n) {
+  const [ico, words] = NOTICE[n.kind], task = n.kind === "task" && S.crm.tasks.find(x => x.id === n.id);
+  const run = () => n.kind === "draft" ? go("approvals", { id: n.id }) : task ? taskEdit(task) : go("calendar", { day: n.kind === "task" ? n.at.slice(0, 10) : isoDay(new Date(n.at)) });
+  const at = n.kind === "task" ? [dayName(n.at.slice(0, 10)), n.at.slice(11)] : n.kind === "draft" ? [] : [when(n.at)];
+  const off = n.kind === "task" ? bare("snooze", t("task.putOffOf", { title: n.title }), () => putOff(off, n.id)) : null;
+  return el("li", {}, icon(ico, 18), el("div", { className: "grow" }, el("button", { type: "button", className: "link rowname", onclick: run }, n.title), el("small", {}, [t(words), n.contact, ...at].filter(Boolean).join(" · "))), off);
+}
+const notices = () => S.crm.notices.length ? el("ul", { className: "rows" }, ...S.crm.notices.map(notice)) : el("p", { className: "quiet" }, t("bell.none"));
+export function bell() {
+  if (open === "notices") return close();
+  show("notices", "bell", t("bell.title"), [bare("settings", t("bell.settings"), () => go("settings", { tab: "reminders" }))], el("div", { className: "look" }, notices()));
+  if (unseen()) quiet("see_notices").then(() => { for (const n of S.crm.notices) n.seen = true; counts(); }).catch(() => {});
+}
+const unseen = () => S.crm?.notices.filter(n => !n.seen).length ?? 0;
+
 /** A quick look at a record beside its list. */
 export function look(title, full, ...body) {
   show("look", "eye", title, [], el("div", { className: "look" }, ...body), el("footer", {}, button(t("dock.full"), full, { dark: true, ico: "external" })));
@@ -154,6 +184,9 @@ export function moved(name, again = false) {
 export function counts() {
   const waiting = String(S.crm?.waiting.length || "");
   $$(".count").forEach(c => (c.textContent = waiting));
+  $("#bell .num").textContent = unseen() || "";
+  $("#bell").setAttribute("aria-label", unseen() ? t("bell.new", { n: unseen() }) : t("bell.title"));
+  if (open === "notices") $("#dock .look").replaceChildren(notices());
 }
 
 // On a phone the menu is a bar with four places the person picks, and More, which holds everything.
@@ -187,7 +220,6 @@ function arrange() {
 }
 
 export function build() {
-  bar();
   const slim = on => { $("#app").classList.toggle("slim", on); keep("slim", on ? "1" : ""); narrow.setAttribute("aria-expanded", String(!on)); };
   const narrow = bare("list", t("shell.narrow"), () => slim(!$("#app").classList.contains("slim")));
   $(".menutop").append(narrow);
@@ -198,6 +230,7 @@ export function build() {
   const add = button(el("span", {}, t("shell.add")), () => menu(add, adding()), { dark: true, ico: "add", title: t("shell.add") });
   $("#top").append(
     el("button", { type: "button", className: "finding", onclick: find, title: t("find.title") }, icon("search", 18), el("span", { className: "grow" }, t("find.hint")), el("kbd", {}, "Ctrl K")),
-    el("span", { className: "grow" }), add, bare("help", t("shortcuts.title"), showShortcuts),
+    el("span", { className: "grow" }), add, el("button", { type: "button", id: "bell", className: "flat", title: t("bell.title"), "aria-pressed": "false", onclick: bell }, icon("bell", 20), el("b", { className: "num" })), bare("help", t("shortcuts.title"), showShortcuts),
     el("button", { type: "button", id: "ask", title: t("nav.assistant"), "aria-pressed": "false", onclick: assistant }, icon("assistant", 20), el("span", {}, t("nav.assistant"))));
+  bar();
 }

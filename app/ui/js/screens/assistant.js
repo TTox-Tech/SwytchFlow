@@ -83,6 +83,8 @@ export async function loadChat(id) {
   Object.assign(C, { listing: false, chatId: chat?.id ?? null, history: asHistory(chat), loaded: true, limited: false, offline: false, status: "" });
   await refreshChats();
 }
+/** Is an answer still on its way? */
+export const chatBusy = () => !!C.busy;
 export function newChat() {
   if (C.busy) return;
   Object.assign(C, { listing: false, chatId: null, history: [], limited: false, offline: false, status: "" });

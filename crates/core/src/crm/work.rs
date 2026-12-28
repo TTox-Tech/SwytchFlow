@@ -214,7 +214,8 @@ impl Crm {
             if let Some(n) = &next {
                 step.put(None, n)?;
             }
-            Ok((format!("{} {}", if done { "Finished" } else { "Reopened" }, task.title), Finished { task, next }))
+            let back = next.as_ref().map_or(String::new(), |n| format!(". It comes back on {}", n.due));
+            Ok((format!("{} {}{back}", if done { "Finished" } else { "Reopened" }, task.title), Finished { task, next }))
         })
     }
 
