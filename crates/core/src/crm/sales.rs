@@ -57,8 +57,40 @@ pub struct Column {
     pub deals: Vec<DealRow>,
 }
 
+/// Somebody on a deal besides the contact it belongs to, and what they do there.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Part {
+    pub id: String,
+    pub deal_id: String,
+    pub contact_id: String,
+    /// Decides, pays, signs.
+    pub role: String,
+}
+record!(Part, "deal_person");
+
+/// The same with the names a person reads.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PartRow {
+    #[serde(flatten)]
+    pub part: Part,
+    pub contact: String,
+    pub deal: String,
+}
+
+const PART: &str = ", (SELECT name FROM contacts c WHERE c.id = r.contact_id) AS contact, (SELECT title FROM deals d WHERE d.id = r.deal_id) AS deal";
+
+/// The deals of others that this contact has a part in.
+pub(super) fn parts_of(c: &Connection, contact: &str, limit: usize) -> Result<Vec<PartRow>> {
+    rows_with::<Part, _>(c, PART, &format!("WHERE r.contact_id = ?1 ORDER BY r.id LIMIT {limit}"), &[contact.to_owned().into()])
+}
+
+/// The newest deals of everybody at one company.
+pub(super) fn of_company(c: &Connection, id: &str, limit: usize) -> Result<Vec<DealRow>> {
+    rows_with::<Deal, _>(c, EXTRA, &format!("WHERE r.contact_id IN (SELECT id FROM contacts WHERE company_id = ?1) ORDER BY +r.updated DESC, +r.id LIMIT {limit}"), &[id.to_owned().into()])
+}
+
 const EXTRA: &str = ", (SELECT name FROM contacts c WHERE c.id = r.contact_id) AS contact";
-const LIST: Listing = Listing { extra: EXTRA, text: "deal_text", sorts: &[("updated", "r.updated"), ("title", "fold(r.title)"), ("amount", "coalesce(r.amount, -1)")] };
+const LIST: Listing = Listing { extra: EXTRA, text: "deal_text", sorts: &[("updated", "r.updated"), ("title", "fold(r.title)"), ("amount", "coalesce(r.amount, -1)")], columns: &[] };
 
 /// "1,25,000.50" as 12500050. Grouping commas may be anywhere: India and the UK group differently.
 pub(super) fn amount(text: &str) -> Result<Option<i64>> {
@@ -128,6 +160,32 @@ impl Crm {
         get(self.db(), id)
     }
 
+    /// Who else is on this deal.
+    pub fn deal_people(&self, deal: &str) -> Result<Vec<PartRow>> {
+        rows_with::<Part, _>(self.db(), PART, "WHERE r.deal_id = ?1 ORDER BY contact, r.id LIMIT 50", &[deal.to_owned().into()])
+    }
+
+    /// Put somebody on a deal, or change what they do there.
+    pub fn link_person(&mut self, deal: &str, contact: &str, role: &str) -> Result<Part> {
+        self.change(By::Person, |t, step| {
+            let (d, who): (Deal, Contact) = (get(t, deal)?, get(t, contact)?);
+            ensure!(d.contact_id != who.id, "{} is already the contact of this deal.", who.name);
+            let old = rows::<Part>(t, "WHERE r.deal_id = ?1 AND r.contact_id = ?2", &[deal.to_owned().into(), contact.to_owned().into()])?.pop();
+            let now = Part { id: old.as_ref().map_or_else(new_id, |o| o.id.clone()), deal_id: d.id, contact_id: who.id, role: line("The role", role, 80)? };
+            step.put(old.as_ref(), &now)?;
+            Ok((format!("Put {} on {}", who.name, d.title), now))
+        })
+    }
+
+    pub fn unlink_person(&mut self, id: &str) -> Result<()> {
+        self.change(By::Person, |t, step| {
+            let p: Part = get(t, id)?;
+            let (d, who): (Deal, Contact) = (get(t, &p.deal_id)?, get(t, &p.contact_id)?);
+            step.drop(&p)?;
+            Ok((format!("Took {} off {}", who.name, d.title), ()))
+        })
+    }
+
     pub fn deals(&self, q: &ListQuery) -> Result<Page<DealRow>> {
         // The usual order is the newest first.
         let newest = ListQuery { descending: q.descending || q.sort.is_empty(), ..q.clone() };
@@ -183,6 +241,10 @@ impl Crm {
             let now = crate::audit::now();
             if let Some(who) = &i.contact_id {
                 d.contact_id = get::<Contact>(t, who)?.id;
+                // The owner of a deal has no second part in it.
+                for p in rows::<Part>(t, "WHERE r.deal_id = ?1 AND r.contact_id = ?2", &[id.to_owned().into(), who.clone().into()])? {
+                    step.drop(&p)?;
+                }
             }
             d.set(i, &b, &now)?;
             fields::fill(t, "deal", &mut d.fields, &i.fields)?;

@@ -142,6 +142,8 @@ pub(crate) fn run_tool(crm: &mut Crm, name: &str, args: &Value) -> Result<Value>
         "crm_overview" => overview(crm),
         "search_crm" => {
             let mut hits = crm.search(need(args, "query")?, MAX_ROWS + 1)?;
+            // No tool takes a company. Its people are found by its name.
+            hits.retain(|h| h.kind != "company");
             let more = hits.len() > MAX_ROWS;
             hits.truncate(MAX_ROWS);
             Ok(json!({"results": hits, "more": more}))

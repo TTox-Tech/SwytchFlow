@@ -2,6 +2,7 @@
 
 use super::fields::Field;
 use super::file::{open, Open};
+use super::filter::{self, needs_fields};
 use super::kernel::{By, ListQuery, Page, MAX_PAGE};
 use super::schema::{rank, table, Col, Gone, Table, TABLES};
 use anyhow::{bail, ensure, Context, Result};
@@ -180,6 +181,8 @@ pub struct Listing {
     pub text: &'static str,
     /// Name and expression of each order, the usual one first. Each has an index with the id.
     pub sorts: &'static [(&'static str, &'static str)],
+    /// What it can be filtered by, besides its custom fields.
+    pub columns: &'static [filter::Column],
 }
 
 /// One page of a list. It starts after the last row of the page before, by that row's sort key and
@@ -194,6 +197,7 @@ pub fn page<T: Record, R: DeserializeOwned>(c: &Connection, l: &Listing, q: &Lis
     ensure!(built_in.is_some() || find::<Field>(c, sort)?.is_some(), "This list can't be sorted like that.");
     let mut after: Option<(bool, Value, String)> = q.after.as_deref().map(serde_json::from_str).transpose().context("That page is gone. Open the list again.")?;
     let search = if q.search.trim().is_empty() { None } else { Some(words(&q.search).unwrap_or_else(|| "\"\"".into())) };
+    let fields = if needs_fields(&q.filter, l.columns) { super::fields::all(c)?.into_iter().filter(|f| f.on == T::KIND).collect() } else { vec![] };
     let mut found: Vec<Value> = vec![];
     // Without a custom field there is only the second round, sorted by the built-in order.
     for by_field in [true, false] {
@@ -214,6 +218,9 @@ pub fn page<T: Record, R: DeserializeOwned>(c: &Connection, l: &Listing, q: &Lis
         if let Some(s) = &search {
             args.push(s.clone().into());
             rest += &format!(" AND r.n IN (SELECT rowid FROM {} WHERE text MATCH ?{})", l.text, args.len());
+        }
+        if let Some(only) = filter::sql(&q.filter, l.columns, &fields, &mut args)? {
+            rest += &format!(" AND {only}");
         }
         let id = if by_field { "v.record" } else { "r.id" };
         if let Some((_, key, last)) = after.take_if(|a| a.0 == by_field) {
@@ -275,6 +282,22 @@ impl Step {
             now[col] = to.into();
             self.note(kind, &id, Some(v), Some(now));
         }
+        Ok(())
+    }
+
+    /// Everything that points at `from` points at `to`, and `from` is removed.
+    pub fn absorb<T: Record>(&mut self, t: &Connection, from: &T, to: &T) -> Result<()> {
+        for child in TABLES {
+            for (col, _, _) in child.refs.iter().filter(|(_, kind, _)| *kind == T::KIND) {
+                self.repoint(t, child.kind, col, from.id(), to.id())?;
+            }
+        }
+        self.drop(from)
+    }
+
+    /// Remove one record that nothing points at.
+    pub fn drop<T: Record>(&mut self, r: &T) -> Result<()> {
+        self.note(T::KIND, r.id(), Some(serde_json::to_value(r)?), None);
         Ok(())
     }
 
