@@ -1,0 +1,6 @@
+SwytchFlow
+Copyright 2026 TTox.Tech
+
+This product is built from parts of SwytchDrive (https://github.com/TTox-Tech/SwytchDrive),
+Copyright TTox.Tech, licensed under the Apache License, Version 2.0. The migration engine was
+removed and a CRM was put in its place.
