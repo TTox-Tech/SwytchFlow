@@ -1,0 +1,31 @@
+# Four critical traces and contract corrections
+
+> SwytchFlow · Design reference, edition 10. For implemented scope and later decisions see [current state](../STATE.md). [Guide](../START.md) · [Plan](../PLAN.md)
+
+## U013 · quote revision
+[SP05 · Quote and acceptance](SP05.md) · [Commercial · 17 tables](../database/COMMERCIAL.md). A scoped source, protected contact, party and project must exist. stageSource and registerContact supply metadata references. Read the current project validator before draftQuote. getQuote returns the typed edition with computed total, line versions, deposit and expiry. The creator sees only authorized party information. Reject mixed currencies, excess deposit, stale project and out-of-range arithmetic. Issue freezes the digest. Acceptance remains separate from delivery. A new request using an old validator returns 412. An identical authorized replay returns the previous result.
+
+## U018 · collection before invoicing
+[SP07 · Offline closeout](SP07.md) · [Finance · 15 tables](../database/FINANCE.md). The former contract required an invoice before the invoicing sprint. recordCollection now requires exactly one of agreement or invoice. An agreement-only receipt stores the relationship and evidence without issuing a fiscal document. A visible balance distinguishes net collected, owner-reported component, remainder, overpayment, unapplied amount and optional invoice due. Owner-reported is a subset, never an additive amount. The solo owner may exercise the finance class within the same workspace subject to separation rules.
+
+One payment identity is the source of collection totals. Later allocatePayment moves unapplied amounts to issued invoices, without increasing net receipts. Do not sum payments and allocations together. Enforce party, currency and remaining available amount under one scoped transaction. When references are uncertain require manual review. Historical invoice-based inputs remain readable. No automatic tax handling or posting into an unopened ledger.
+
+## U023 · historical price correction
+[SP09 · Source-backed proposals](SP09.md) · [Evidence · 8 tables](../database/EVIDENCE.md). previewFacts returns candidate version IDs, source, conflict list, affected drafts, protected agreements and a review digest. Bind that digest to the source, candidate set, currently effective rows and scope. confirmFacts re-resolves those rows under deterministic key locks. Reject a mismatch or duplicate semantic key before writing any successor. An accepted agreement remains unchanged. Recompute dependent drafts and invalidate stale permissions.
+
+## U062 · two refund requests
+[SP22 · Refunds and disputes](SP22.md) · [Transaction boundaries and race tests](../database/TRANSACTIONS.md). getRefundCapacity provides an advisory preview only. A ₹6,000 capture with ₹1,000 confirmed refunds and ₹2,000 pending admits at most ₹3,000. For two ₹2,000 requests, only one may reserve. A fresh human step-up is mandatory for a refund. Bind it to one actor, action digest, current session, original instrument and short-lived challenge. No independent payout destination may be supplied. Recompute under lock and stop on dispute or insufficient capacity. The second request cannot pass by presenting the earlier preview. Lost replies keep the hold.
+
+## Shared corrections in contract 0.4.0
+A typed reviewed intent now accompanies preview text and requiresStepUp. A protected handle is an opaque local reference, never raw bytes or a provider identifier. The model sees only a separately redacted subset. An unauthorized reader obtains no preview. JSON examples check structure only. Expiry, policy, arithmetic, actor and cross-row rules need executable tests later.
+
+The early intake and review flows need trusted handles for local content. File selection, credential custody and immutable manifest generation stay in trusted local controls. Remote resumable transport, full rendering, challenge implementation and provider-specific callbacks remain separate gaps. [Contract readiness and unresolved surfaces](../api/GAPS.md) governs freeze readiness.
+
+## Reference to the executable boundary
+See [API conventions and transport bindings](../api/README.md), [Operation directory](../api/OPERATIONS.md), [Database evolution and parity](../database/MIGRATIONS.md) and [Transaction boundaries and race tests](../database/TRANSACTIONS.md). Role, amount, matching, revocation, source lineage and step-up decisions are server invariants. The JSON shape checker cannot prove them. An agreement-only collection does not write a journal until an approved ledger exists. Link later allocations to the original payment, never a second payment event.
+
+## Other review pages
+[Sprint 00 · decision record](D0.md) · [Gap dispositions · 11 product and 8 contract items](D0-GAPS.md) · [Paper rehearsal · synthetic Studio A](PAPER-REHEARSAL.md) · [Two routes through the same decision](REVIEW-FLOWS.md) · [Change and review process](../../CONTRIBUTING.md) · [Research review · what changed and what remains](../research/D0-REVIEW.md)
+
+## Referenced from
+[Sprint 00 · decision record](D0.md) · [Gap dispositions · 11 product and 8 contract items](D0-GAPS.md) · [Paper rehearsal · synthetic Studio A](PAPER-REHEARSAL.md) · [Two routes through the same decision](REVIEW-FLOWS.md) · [Change and review process](../../CONTRIBUTING.md) · [Research review · what changed and what remains](../research/D0-REVIEW.md) · [SwytchFlow](../../README.md) · [Primary sprint for every case](BACKLOG.md) · [Change and review process](../../CONTRIBUTING.md) · [Section 10 verification crosswalk](../VERIFICATION.md) · [Sprint 00 · planning review only](SP00.md) · [Open questions and release blockers](../GAPS.md) · [Evidence and transfer limits](../RESEARCH.md) · [Delivery plan and build status](../PLAN.md) · [Interface contracts](../API.md) · [Change and review process](../../CONTRIBUTING.md) · [Technical design entry point](../architecture/INDEX.md) · [API conventions and transport bindings](../api/README.md) · [Contract readiness and unresolved surfaces](../api/GAPS.md) · [Case to API and research index](../TRACEABILITY.md) · [Research mapping and appraisal protocol](../research/README.md)

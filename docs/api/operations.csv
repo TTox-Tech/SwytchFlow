@@ -1,0 +1,87 @@
+operation,method,path,permission,headers,request,status,response,cases,primary_tables
+setupWorkspace,POST,/v1/workspaces,Owner,Idempotency-Key,SetupWorkspaceRequest,201,Resource,"U001, U002, U003","workspaces, principals, memberships, brands, locations"
+stageImport,POST,/v1/workspaces/{workspaceId}/imports,Owner,Idempotency-Key,StageImportRequest,202,Job,U004,"imports, import_rows, jobs"
+commitImport,POST,/v1/workspaces/{workspaceId}/imports/{importId}/commit,Owner,"Idempotency-Key, If-Match",CommitImportRequest,202,Job,U004,"imports, import_rows, jobs"
+recordConsent,POST,/v1/workspaces/{workspaceId}/consents,Owner,Idempotency-Key,RecordConsentRequest,201,Resource,U005,consents
+withdrawConsent,POST,/v1/workspaces/{workspaceId}/consents/{consentId}/withdrawals,Owner,"Idempotency-Key, If-Match",WithdrawConsentRequest,201,Resource,"U005, U031, U093","consents, operations"
+createBackup,POST,/v1/workspaces/{workspaceId}/backups,Owner,Idempotency-Key,CreateBackupRequest,202,Job,"U006, U094","snapshots, jobs"
+inspectRestore,POST,/v1/workspaces/{workspaceId}/restore-rehearsals,Owner,Idempotency-Key,InspectRestoreRequest,202,Job,"U006, U094","snapshots, jobs"
+createRate,POST,/v1/workspaces/{workspaceId}/rates,Coordinator,Idempotency-Key,CreateRateRequest,201,Resource,"U007, U008",rate_versions
+createParty,POST,/v1/workspaces/{workspaceId}/parties,Coordinator,Idempotency-Key,CreatePartyRequest,201,Resource,U009,"parties, party_contacts, contacts"
+createOpportunity,POST,/v1/workspaces/{workspaceId}/opportunities,Coordinator,Idempotency-Key,CreateOpportunityRequest,201,Resource,"U010, U027, U028",opportunities
+createProject,POST,/v1/workspaces/{workspaceId}/projects,Coordinator,Idempotency-Key,CreateProjectRequest,201,Resource,"U011, U086, U087, U088","projects, project_parties"
+getProject,GET,/v1/workspaces/{workspaceId}/projects/{projectId},Member,,,200,Project,"U011, U015, U019","projects, commitments"
+holdSlot,POST,/v1/workspaces/{workspaceId}/reservations,Coordinator,Idempotency-Key,HoldSlotRequest,201,Resource,"U012, U030, U043","resources, reservations"
+draftQuote,POST,/v1/workspaces/{workspaceId}/projects/{projectId}/quotes,Coordinator,"Idempotency-Key, If-Match",DraftQuoteRequest,201,Resource,U013,"quotes, quote_lines, rate_versions"
+recordAcceptance,POST,/v1/workspaces/{workspaceId}/quotes/{quoteId}/acceptances,Owner,"Idempotency-Key, If-Match",RecordAcceptanceRequest,201,Resource,U014,"quotes, agreements"
+createPromise,POST,/v1/workspaces/{workspaceId}/projects/{projectId}/commitments,Coordinator,"Idempotency-Key, If-Match",CreatePromiseRequest,201,Resource,"U015, U016","commitments, dependencies, tasks"
+exportManifest,POST,/v1/workspaces/{workspaceId}/exports,Owner,Idempotency-Key,ExportManifestRequest,202,Job,"U017, U027, U051, U071, U093, U096","exports, export_items, jobs, privacy_requests"
+recordCollection,POST,/v1/workspaces/{workspaceId}/collections,Finance,Idempotency-Key,RecordCollectionRequest,201,Resource,"U018, U061","payments, agreements, allocations"
+closeProject,POST,/v1/workspaces/{workspaceId}/projects/{projectId}/closures,Owner,"Idempotency-Key, If-Match",CloseProjectRequest,201,Resource,U019,projects
+extractFacts,POST,/v1/workspaces/{workspaceId}/extractions,Contributor,Idempotency-Key,ExtractFactsRequest,202,Job,"U020, U021, U022, U072","extractions, observations, jobs, sources"
+confirmFacts,POST,/v1/workspaces/{workspaceId}/facts/confirmations,Owner,Idempotency-Key,ConfirmFactsRequest,201,Resource,"U008, U023","fact_keys, fact_versions, observations"
+createProposal,POST,/v1/workspaces/{workspaceId}/proposals,Proposer,Idempotency-Key,CreateProposalRequest,201,Preview,"U022, U024, U026, U029, U031, U033, U041, U051, U053, U054, U055, U059, U062, U065, U074, U076, U079","proposals, proposal_evidence, policy_versions"
+getProposal,GET,/v1/workspaces/{workspaceId}/proposals/{proposalId},Proposer,,,200,Preview,"U026, U029",proposals
+answerQuestion,POST,/v1/workspaces/{workspaceId}/proposals/{proposalId}/answers,Member,"Idempotency-Key, If-Match",AnswerQuestionRequest,201,Preview,"U020, U026","proposals, proposal_evidence"
+decideProposal,POST,/v1/workspaces/{workspaceId}/proposals/{proposalId}/decisions,Owner,"Idempotency-Key, If-Match",DecideProposalRequest,201,Decision,"U026, U029, U053, U062","decisions, proposals"
+enqueueAction,POST,/v1/workspaces/{workspaceId}/proposals/{proposalId}/executions,Owner,"Idempotency-Key, If-Match",EnqueueActionRequest,202,Job,"U029, U031, U032, U033, U041, U051, U053, U054, U055, U059, U062, U065, U074, U076, U079","decisions, operations, jobs, outbox, spend_holds, payments, refunds, publications, messages, threads, commands"
+getJob,GET,/v1/workspaces/{workspaceId}/jobs/{jobId},Member,,,200,Job,"U021, U032, U049, U053",jobs
+controlJob,POST,/v1/workspaces/{workspaceId}/jobs/{jobId}/controls,Owner,"Idempotency-Key, If-Match",ControlJobRequest,202,Job,"U032, U049, U092","jobs, operations"
+reconcileAction,POST,/v1/workspaces/{workspaceId}/operations/{operationId}/reconciliations,Owner,"Idempotency-Key, If-Match",ReconcileActionRequest,202,Job,"U032, U053, U060, U062","reconciliation_cases, jobs, operations, attempts, receipts, refunds, settlements, settlement_items, journal_entries, postings, inbox"
+listEvents,GET,/v1/workspaces/{workspaceId}/events,Member,,,200,EventPage,"U025, U041, U054",events
+getReport,GET,/v1/workspaces/{workspaceId}/reports/{reportId},Member,,,200,Report,"U025, U034, U056, U069, U091",reports
+createInvite,POST,/v1/workspaces/{workspaceId}/invitations,Owner,Idempotency-Key,CreateInviteRequest,201,Resource,"U035, U036, U040","invitations, access_grants"
+revokeMembership,POST,/v1/workspaces/{workspaceId}/memberships/{membershipId}/revocations,Owner,"Idempotency-Key, If-Match",RevokeMembershipRequest,201,Resource,"U035, U095","memberships, sessions, access_grants"
+logTime,POST,/v1/workspaces/{workspaceId}/projects/{projectId}/time-entries,Contributor,"Idempotency-Key, If-Match",LogTimeRequest,201,Resource,"U037, U086",time_entries
+createSeries,POST,/v1/workspaces/{workspaceId}/series,Coordinator,Idempotency-Key,CreateSeriesRequest,201,Resource,"U038, U081","series, occurrences"
+draftChange,POST,/v1/workspaces/{workspaceId}/agreements/{agreementId}/changes,Coordinator,"Idempotency-Key, If-Match",DraftChangeRequest,201,Resource,U039,"changes, quotes, quote_lines"
+mergeDraft,POST,/v1/workspaces/{workspaceId}/drafts/{draftId}/resolutions,Member,"Idempotency-Key, If-Match",MergeDraftRequest,201,Resource,U042,"draft_versions, draft_merges"
+registerAsset,POST,/v1/workspaces/{workspaceId}/assets,Contributor,Idempotency-Key,RegisterAssetRequest,201,Resource,"U044, U050","objects, assets, rights"
+saveArtifact,POST,/v1/workspaces/{workspaceId}/artifacts,Contributor,Idempotency-Key,SaveArtifactRequest,201,Resource,"U045, U046, U047, U057","artifacts, artifact_versions, segments"
+reviewVersion,POST,/v1/workspaces/{workspaceId}/reviews/{reviewId}/responses,Reviewer,"Idempotency-Key, If-Match",ReviewVersionRequest,201,Resource,"U040, U048","reviews, responses"
+renderArtifact,POST,/v1/workspaces/{workspaceId}/renders,Contributor,Idempotency-Key,RenderArtifactRequest,202,Job,U049,"renders, jobs"
+inspectConnection,GET,/v1/workspaces/{workspaceId}/connections/{connectionId},Owner,,,200,Connection,"U052, U090",connections
+draftInvoice,POST,/v1/workspaces/{workspaceId}/invoices,Finance,Idempotency-Key,DraftInvoiceRequest,201,Resource,"U058, U070","invoices, invoice_lines"
+issueInvoice,POST,/v1/workspaces/{workspaceId}/invoices/{invoiceId}/issues,Owner,"Idempotency-Key, If-Match",IssueInvoiceRequest,201,Resource,U058,"invoice_series, invoices"
+allocatePayment,POST,/v1/workspaces/{workspaceId}/payments/{paymentId}/allocations,Finance,"Idempotency-Key, If-Match",AllocatePaymentRequest,201,Resource,"U060, U070","payments, allocations, postings, journal_entries"
+openDispute,POST,/v1/workspaces/{workspaceId}/payments/{paymentId}/disputes,Finance,"Idempotency-Key, If-Match",OpenDisputeRequest,201,Resource,U063,"disputes, payments"
+creditInvoice,POST,/v1/workspaces/{workspaceId}/invoices/{invoiceId}/credits,Owner,"Idempotency-Key, If-Match",CreditInvoiceRequest,201,Resource,U064,"credits, invoices"
+recordExpense,POST,/v1/workspaces/{workspaceId}/expenses,Finance,Idempotency-Key,RecordExpenseRequest,201,Resource,U066,expenses
+createPurchase,POST,/v1/workspaces/{workspaceId}/purchases,Finance,Idempotency-Key,CreatePurchaseRequest,201,Resource,"U067, U085","purchases, purchase_lines"
+closePeriod,POST,/v1/workspaces/{workspaceId}/periods/{periodId}/close,Owner,"Idempotency-Key, If-Match",ClosePeriodRequest,201,Resource,U068,"periods, statement_rows, journal_entries, postings"
+startIntake,POST,/v1/workspaces/{workspaceId}/calls,Member,Idempotency-Key,StartIntakeRequest,201,Resource,"U073, U074, U075",calls
+saveRecap,POST,/v1/workspaces/{workspaceId}/calls/{callId}/recaps,Coordinator,"Idempotency-Key, If-Match",SaveRecapRequest,201,Resource,"U076, U077",recaps
+createCase,POST,/v1/workspaces/{workspaceId}/cases,Coordinator,Idempotency-Key,CreateCaseRequest,201,Resource,"U055, U078, U079, U080","cases, remedies"
+reserveStock,POST,/v1/workspaces/{workspaceId}/orders/{orderId}/holds,Coordinator,"Idempotency-Key, If-Match",ReserveStockRequest,201,Resource,U082,"holds, stock, skus, orders, order_lines"
+fulfilOrder,POST,/v1/workspaces/{workspaceId}/orders/{orderId}/shipments,Coordinator,"Idempotency-Key, If-Match",FulfilOrderRequest,201,Resource,U083,"shipments, stock, stock_moves"
+receiveReturn,POST,/v1/workspaces/{workspaceId}/shipments/{shipmentId}/returns,Coordinator,"Idempotency-Key, If-Match",ReceiveReturnRequest,201,Resource,U084,"returns, stock, stock_moves"
+getBudget,GET,/v1/workspaces/{workspaceId}/budgets/{budgetId},Owner,,,200,Budget,U089,"budgets, spend_holds, usage_events"
+suspendDispatch,POST,/v1/workspaces/{workspaceId}/dispatch-holds,Owner,Idempotency-Key,SuspendDispatchRequest,201,Resource,U092,dispatch_holds
+prepareClosure,POST,/v1/workspaces/{workspaceId}/closure-rehearsals,Owner,Idempotency-Key,PrepareClosureRequest,202,Job,U096,"snapshots, jobs"
+issueQuote,POST,/v1/workspaces/{workspaceId}/quotes/{quoteId}/issues,Owner,"Idempotency-Key, If-Match",IssueQuoteRequest,201,Resource,"U013, U014",quotes
+approveChange,POST,/v1/workspaces/{workspaceId}/changes/{changeId}/acceptances,Owner,"Idempotency-Key, If-Match",ApproveChangeRequest,201,Resource,U039,"changes, agreements"
+getOperation,GET,/v1/workspaces/{workspaceId}/operations/{operationId},Member,,,200,Receipt,"U032, U053, U062","operations, receipts"
+listProjects,GET,/v1/workspaces/{workspaceId}/projects,Member,,,200,ProjectPage,"U015, U025",projects
+readVersion,GET,/v1/workspaces/{workspaceId}/resources/{resourceId}/version,Member,,,200,Resource,"U013, U014, U023, U026, U039, U048, U062",resource_versions
+stageSource,POST,/v1/workspaces/{workspaceId}/sources,Member,Idempotency-Key,StageSourceRequest,201,Resource,"U004, U008, U010, U011, U018, U020, U021, U023","sources, objects"
+registerContact,POST,/v1/workspaces/{workspaceId}/contacts,Coordinator,Idempotency-Key,RegisterContactRequest,201,Resource,U009,contacts
+getQuote,GET,/v1/workspaces/{workspaceId}/quotes/{quoteId},Member,,,200,QuoteView,"U013, U014","quotes, quote_lines"
+getBalance,GET,/v1/workspaces/{workspaceId}/agreements/{agreementId}/balance,Finance,,,200,BalanceView,"U018, U019, U060, U061","agreements, payments, allocations"
+previewFacts,POST,/v1/workspaces/{workspaceId}/fact-reviews,Owner,Idempotency-Key,PreviewFactsRequest,201,FactReview,"U008, U023","observations, fact_keys, fact_versions"
+getRefundCapacity,GET,/v1/workspaces/{workspaceId}/payments/{paymentId}/capacity,Finance,,,200,Capacity,"U062, U063","payments, refunds, disputes"
+proposeLayout,POST,/v1/workspaces/{workspaceId}/layout-reviews,Owner,Idempotency-Key,ProposeLayoutRequest,201,Resource,U003,"field_sets, fields"
+previewBatch,POST,/v1/workspaces/{workspaceId}/batch-previews,Coordinator,Idempotency-Key,PreviewBatchRequest,201,Resource,U009,"saved_views, batch_reviews, batch_members"
+getTimeline,GET,/v1/workspaces/{workspaceId}/parties/{partyId}/timeline,Member,,,200,EventPage,U009,"parties, timeline_links, events"
+linkAlias,POST,/v1/workspaces/{workspaceId}/parties/{partyId}/alias-decisions,Owner,"Idempotency-Key, If-Match",LinkAliasRequest,201,Resource,U009,"parties, aliases"
+assignLead,POST,/v1/workspaces/{workspaceId}/opportunities/{opportunityId}/assignments,Coordinator,"Idempotency-Key, If-Match",AssignLeadRequest,201,Resource,U028,"opportunities, assignment_history"
+qualifyLead,POST,/v1/workspaces/{workspaceId}/opportunities/{opportunityId}/qualifications,Coordinator,"Idempotency-Key, If-Match",QualifyLeadRequest,201,Resource,U011,"opportunities, qualifications"
+convertLead,POST,/v1/workspaces/{workspaceId}/opportunities/{opportunityId}/conversions,Coordinator,"Idempotency-Key, If-Match",ConvertLeadRequest,201,Resource,U028,"opportunities, conversions, parties, deals"
+publishPipeline,POST,/v1/workspaces/{workspaceId}/pipeline-versions,Owner,Idempotency-Key,PublishPipelineRequest,201,Resource,U028,"pipelines, stages, transition_rules"
+transitionDeal,POST,/v1/workspaces/{workspaceId}/deals/{dealId}/transitions,Coordinator,"Idempotency-Key, If-Match",TransitionDealRequest,201,Resource,U028,"deals, stages, transition_rules, deal_transitions"
+previewSegment,POST,/v1/workspaces/{workspaceId}/segment-previews,Coordinator,Idempotency-Key,PreviewSegmentRequest,201,Resource,U034,"saved_views, audiences, audience_members, consents"
+planSequence,POST,/v1/workspaces/{workspaceId}/sequences,Coordinator,Idempotency-Key,PlanSequenceRequest,201,Resource,U031,"audiences, sequences, sequence_steps"
+draftCampaign,POST,/v1/workspaces/{workspaceId}/campaigns,Coordinator,Idempotency-Key,DraftCampaignRequest,201,Resource,U034,"audiences, campaigns"
+previewRule,POST,/v1/workspaces/{workspaceId}/rule-previews,Owner,Idempotency-Key,PreviewRuleRequest,201,Resource,U041,"automation_rules, rule_runs"
+readDeal,GET,/v1/workspaces/{workspaceId}/deals/{dealId},Member,,,200,DealView,U028,"deals, stages"
+prepareRemedy,POST,/v1/workspaces/{workspaceId}/cases/{caseId}/remedies,Coordinator,"Idempotency-Key, If-Match",PrepareRemedyRequest,201,Resource,U079,"cases, remedies"
+createReviewGrant,POST,/v1/workspaces/{workspaceId}/review-grants,Owner,Idempotency-Key,CreateReviewGrantRequest,201,Resource,U040,"reviews, artifact_versions"

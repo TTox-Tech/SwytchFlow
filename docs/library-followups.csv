@@ -1,0 +1,11 @@
+id,provider,library,query,returned,position,method,version,description,sprint,remaining,enabled
+P01,HubSpot,hubspot_crm_contacts,filter contacts by email,4,4,hubspot_crm_contacts.crm.read.create,v3,Get multiple contacts by their IDs or unique property values,SP03,Verify email as a unique property on this exact batch method. Never request a merge.,no
+P02,Close CRM,close,search leads and contacts by email,10,7,close.contact.list,3.1.0,Retrieve a list of contacts with optional filtering and pagination,SP03,Require a documented email filter. Stop if only unrestricted enumeration is offered.,no
+P03,Google Calendar,calendar,syncToken pageToken events list,10,8,calendar.event.get,v3,Get events for a specific calendar,SP12,Inspect syncToken and nextSyncToken on the returned method.,no
+P07,Telegram,telegram_v5_0,getUpdates offset timeout,10,10,telegram_v5_0.getupdate.create,1.0.0,Fetch incoming updates via long polling,SP12,Require explicit offset control and a single delivery mode.,no
+P10,Buffer,bufferapp,scheduled posts dueAt,10,9,bufferapp.profile.schedulesmediaTypeExtension.get,v1,Get posting schedules for a social media profile,SP19,A profile schedule cannot confirm the time of an individual queued post.,no
+P11,Meta,marketing,campaign effective_status,10,9,meta_marketing.resource.execute20,v27,Retrieve campaign details by ID,SP13,Require the effective_status field with matching account and campaign IDs.,no
+P13,Adyen,checkout,get payment result pspReference capture,5,5,adyen_checkout.session.get,v72,Get payment session status by ID,SP21,Session status remains insufficient. Never invoke capture to check status.,no
+P17,WhatsApp,whatsapp,statuses webhook delivery outbound failed,10,8,whatsapp.event.get,v23,Get message delivery status events for a history entry,SP12,History lookup cannot validate an inbound callback. Require a correlated outgoing event.,no
+P18,Instagram,instagram,check container publishing status code,10,1,instagram_graph.resource.execute4,v27,Get Instagram media details by ID,SP19,Confirm the object is a processing container and returns status_code.,no
+P19,Sarvam ai,sarvam_apis,WebSocket streaming receive transcript interim,7,4,sarvam_apis.stream.create,v1,Convert text to a streamed spoken audio response,SP26,This streams synthesized output. Live recognition still lacks a verified catalog transport.,no

@@ -1,0 +1,1514 @@
+[
+  {
+    "type": "Intent",
+    "reason": "missing schema",
+    "input": {
+      "action": "send",
+      "subject": "subject01",
+      "revision": 1,
+      "evidence": [
+        "evidence01"
+      ],
+      "account": "account01",
+      "limit": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "executeAt": "2027-04-02T09:00:00Z",
+      "recipient": "recipient01",
+      "artifact": "artifact01",
+      "consent": "consent01"
+    }
+  },
+  {
+    "type": "Intent",
+    "reason": "missing action",
+    "input": {
+      "schema": 1,
+      "subject": "subject01",
+      "revision": 1,
+      "evidence": [
+        "evidence01"
+      ],
+      "account": "account01",
+      "limit": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "executeAt": "2027-04-02T09:00:00Z",
+      "recipient": "recipient01",
+      "artifact": "artifact01",
+      "consent": "consent01"
+    }
+  },
+  {
+    "type": "Intent",
+    "reason": "missing subject",
+    "input": {
+      "schema": 1,
+      "action": "send",
+      "revision": 1,
+      "evidence": [
+        "evidence01"
+      ],
+      "account": "account01",
+      "limit": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "executeAt": "2027-04-02T09:00:00Z",
+      "recipient": "recipient01",
+      "artifact": "artifact01",
+      "consent": "consent01"
+    }
+  },
+  {
+    "type": "Intent",
+    "reason": "missing revision",
+    "input": {
+      "schema": 1,
+      "action": "send",
+      "subject": "subject01",
+      "evidence": [
+        "evidence01"
+      ],
+      "account": "account01",
+      "limit": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "executeAt": "2027-04-02T09:00:00Z",
+      "recipient": "recipient01",
+      "artifact": "artifact01",
+      "consent": "consent01"
+    }
+  },
+  {
+    "type": "Intent",
+    "reason": "missing evidence",
+    "input": {
+      "schema": 1,
+      "action": "send",
+      "subject": "subject01",
+      "revision": 1,
+      "account": "account01",
+      "limit": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "executeAt": "2027-04-02T09:00:00Z",
+      "recipient": "recipient01",
+      "artifact": "artifact01",
+      "consent": "consent01"
+    }
+  },
+  {
+    "type": "Intent",
+    "reason": "missing account",
+    "input": {
+      "schema": 1,
+      "action": "send",
+      "subject": "subject01",
+      "revision": 1,
+      "evidence": [
+        "evidence01"
+      ],
+      "limit": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "executeAt": "2027-04-02T09:00:00Z",
+      "recipient": "recipient01",
+      "artifact": "artifact01",
+      "consent": "consent01"
+    }
+  },
+  {
+    "type": "Intent",
+    "reason": "missing limit",
+    "input": {
+      "schema": 1,
+      "action": "send",
+      "subject": "subject01",
+      "revision": 1,
+      "evidence": [
+        "evidence01"
+      ],
+      "account": "account01",
+      "executeAt": "2027-04-02T09:00:00Z",
+      "recipient": "recipient01",
+      "artifact": "artifact01",
+      "consent": "consent01"
+    }
+  },
+  {
+    "type": "Intent",
+    "reason": "missing executeAt",
+    "input": {
+      "schema": 1,
+      "action": "send",
+      "subject": "subject01",
+      "revision": 1,
+      "evidence": [
+        "evidence01"
+      ],
+      "account": "account01",
+      "limit": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "recipient": "recipient01",
+      "artifact": "artifact01",
+      "consent": "consent01"
+    }
+  },
+  {
+    "type": "Intent",
+    "reason": "missing recipient",
+    "input": {
+      "schema": 1,
+      "action": "send",
+      "subject": "subject01",
+      "revision": 1,
+      "evidence": [
+        "evidence01"
+      ],
+      "account": "account01",
+      "limit": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "executeAt": "2027-04-02T09:00:00Z",
+      "artifact": "artifact01",
+      "consent": "consent01"
+    }
+  },
+  {
+    "type": "Intent",
+    "reason": "missing artifact",
+    "input": {
+      "schema": 1,
+      "action": "send",
+      "subject": "subject01",
+      "revision": 1,
+      "evidence": [
+        "evidence01"
+      ],
+      "account": "account01",
+      "limit": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "executeAt": "2027-04-02T09:00:00Z",
+      "recipient": "recipient01",
+      "consent": "consent01"
+    }
+  },
+  {
+    "type": "Intent",
+    "reason": "missing consent",
+    "input": {
+      "schema": 1,
+      "action": "send",
+      "subject": "subject01",
+      "revision": 1,
+      "evidence": [
+        "evidence01"
+      ],
+      "account": "account01",
+      "limit": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "executeAt": "2027-04-02T09:00:00Z",
+      "recipient": "recipient01",
+      "artifact": "artifact01"
+    }
+  },
+  {
+    "type": "Intent",
+    "reason": "missing schema",
+    "input": {
+      "action": "publish",
+      "subject": "subject01",
+      "revision": 1,
+      "evidence": [
+        "evidence01"
+      ],
+      "account": "account01",
+      "limit": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "executeAt": "2027-04-02T09:00:00Z",
+      "artifact": "artifact01",
+      "destination": "destination01",
+      "visibility": "private",
+      "rights": "rights01"
+    }
+  },
+  {
+    "type": "Intent",
+    "reason": "missing action",
+    "input": {
+      "schema": 1,
+      "subject": "subject01",
+      "revision": 1,
+      "evidence": [
+        "evidence01"
+      ],
+      "account": "account01",
+      "limit": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "executeAt": "2027-04-02T09:00:00Z",
+      "artifact": "artifact01",
+      "destination": "destination01",
+      "visibility": "private",
+      "rights": "rights01"
+    }
+  },
+  {
+    "type": "Intent",
+    "reason": "missing subject",
+    "input": {
+      "schema": 1,
+      "action": "publish",
+      "revision": 1,
+      "evidence": [
+        "evidence01"
+      ],
+      "account": "account01",
+      "limit": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "executeAt": "2027-04-02T09:00:00Z",
+      "artifact": "artifact01",
+      "destination": "destination01",
+      "visibility": "private",
+      "rights": "rights01"
+    }
+  },
+  {
+    "type": "Intent",
+    "reason": "missing revision",
+    "input": {
+      "schema": 1,
+      "action": "publish",
+      "subject": "subject01",
+      "evidence": [
+        "evidence01"
+      ],
+      "account": "account01",
+      "limit": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "executeAt": "2027-04-02T09:00:00Z",
+      "artifact": "artifact01",
+      "destination": "destination01",
+      "visibility": "private",
+      "rights": "rights01"
+    }
+  },
+  {
+    "type": "Intent",
+    "reason": "missing evidence",
+    "input": {
+      "schema": 1,
+      "action": "publish",
+      "subject": "subject01",
+      "revision": 1,
+      "account": "account01",
+      "limit": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "executeAt": "2027-04-02T09:00:00Z",
+      "artifact": "artifact01",
+      "destination": "destination01",
+      "visibility": "private",
+      "rights": "rights01"
+    }
+  },
+  {
+    "type": "Intent",
+    "reason": "missing account",
+    "input": {
+      "schema": 1,
+      "action": "publish",
+      "subject": "subject01",
+      "revision": 1,
+      "evidence": [
+        "evidence01"
+      ],
+      "limit": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "executeAt": "2027-04-02T09:00:00Z",
+      "artifact": "artifact01",
+      "destination": "destination01",
+      "visibility": "private",
+      "rights": "rights01"
+    }
+  },
+  {
+    "type": "Intent",
+    "reason": "missing limit",
+    "input": {
+      "schema": 1,
+      "action": "publish",
+      "subject": "subject01",
+      "revision": 1,
+      "evidence": [
+        "evidence01"
+      ],
+      "account": "account01",
+      "executeAt": "2027-04-02T09:00:00Z",
+      "artifact": "artifact01",
+      "destination": "destination01",
+      "visibility": "private",
+      "rights": "rights01"
+    }
+  },
+  {
+    "type": "Intent",
+    "reason": "missing executeAt",
+    "input": {
+      "schema": 1,
+      "action": "publish",
+      "subject": "subject01",
+      "revision": 1,
+      "evidence": [
+        "evidence01"
+      ],
+      "account": "account01",
+      "limit": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "artifact": "artifact01",
+      "destination": "destination01",
+      "visibility": "private",
+      "rights": "rights01"
+    }
+  },
+  {
+    "type": "Intent",
+    "reason": "missing artifact",
+    "input": {
+      "schema": 1,
+      "action": "publish",
+      "subject": "subject01",
+      "revision": 1,
+      "evidence": [
+        "evidence01"
+      ],
+      "account": "account01",
+      "limit": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "executeAt": "2027-04-02T09:00:00Z",
+      "destination": "destination01",
+      "visibility": "private",
+      "rights": "rights01"
+    }
+  },
+  {
+    "type": "Intent",
+    "reason": "missing destination",
+    "input": {
+      "schema": 1,
+      "action": "publish",
+      "subject": "subject01",
+      "revision": 1,
+      "evidence": [
+        "evidence01"
+      ],
+      "account": "account01",
+      "limit": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "executeAt": "2027-04-02T09:00:00Z",
+      "artifact": "artifact01",
+      "visibility": "private",
+      "rights": "rights01"
+    }
+  },
+  {
+    "type": "Intent",
+    "reason": "missing visibility",
+    "input": {
+      "schema": 1,
+      "action": "publish",
+      "subject": "subject01",
+      "revision": 1,
+      "evidence": [
+        "evidence01"
+      ],
+      "account": "account01",
+      "limit": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "executeAt": "2027-04-02T09:00:00Z",
+      "artifact": "artifact01",
+      "destination": "destination01",
+      "rights": "rights01"
+    }
+  },
+  {
+    "type": "Intent",
+    "reason": "missing rights",
+    "input": {
+      "schema": 1,
+      "action": "publish",
+      "subject": "subject01",
+      "revision": 1,
+      "evidence": [
+        "evidence01"
+      ],
+      "account": "account01",
+      "limit": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "executeAt": "2027-04-02T09:00:00Z",
+      "artifact": "artifact01",
+      "destination": "destination01",
+      "visibility": "private"
+    }
+  },
+  {
+    "type": "Intent",
+    "reason": "missing schema",
+    "input": {
+      "action": "refund",
+      "subject": "subject01",
+      "revision": 1,
+      "evidence": [
+        "evidence01"
+      ],
+      "account": "account01",
+      "limit": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "executeAt": "2027-04-02T09:00:00Z",
+      "payment": "payment01",
+      "amount": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "reason": "reason01"
+    }
+  },
+  {
+    "type": "Intent",
+    "reason": "missing action",
+    "input": {
+      "schema": 1,
+      "subject": "subject01",
+      "revision": 1,
+      "evidence": [
+        "evidence01"
+      ],
+      "account": "account01",
+      "limit": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "executeAt": "2027-04-02T09:00:00Z",
+      "payment": "payment01",
+      "amount": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "reason": "reason01"
+    }
+  },
+  {
+    "type": "Intent",
+    "reason": "missing subject",
+    "input": {
+      "schema": 1,
+      "action": "refund",
+      "revision": 1,
+      "evidence": [
+        "evidence01"
+      ],
+      "account": "account01",
+      "limit": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "executeAt": "2027-04-02T09:00:00Z",
+      "payment": "payment01",
+      "amount": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "reason": "reason01"
+    }
+  },
+  {
+    "type": "Intent",
+    "reason": "missing revision",
+    "input": {
+      "schema": 1,
+      "action": "refund",
+      "subject": "subject01",
+      "evidence": [
+        "evidence01"
+      ],
+      "account": "account01",
+      "limit": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "executeAt": "2027-04-02T09:00:00Z",
+      "payment": "payment01",
+      "amount": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "reason": "reason01"
+    }
+  },
+  {
+    "type": "Intent",
+    "reason": "missing evidence",
+    "input": {
+      "schema": 1,
+      "action": "refund",
+      "subject": "subject01",
+      "revision": 1,
+      "account": "account01",
+      "limit": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "executeAt": "2027-04-02T09:00:00Z",
+      "payment": "payment01",
+      "amount": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "reason": "reason01"
+    }
+  },
+  {
+    "type": "Intent",
+    "reason": "missing account",
+    "input": {
+      "schema": 1,
+      "action": "refund",
+      "subject": "subject01",
+      "revision": 1,
+      "evidence": [
+        "evidence01"
+      ],
+      "limit": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "executeAt": "2027-04-02T09:00:00Z",
+      "payment": "payment01",
+      "amount": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "reason": "reason01"
+    }
+  },
+  {
+    "type": "Intent",
+    "reason": "missing limit",
+    "input": {
+      "schema": 1,
+      "action": "refund",
+      "subject": "subject01",
+      "revision": 1,
+      "evidence": [
+        "evidence01"
+      ],
+      "account": "account01",
+      "executeAt": "2027-04-02T09:00:00Z",
+      "payment": "payment01",
+      "amount": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "reason": "reason01"
+    }
+  },
+  {
+    "type": "Intent",
+    "reason": "missing executeAt",
+    "input": {
+      "schema": 1,
+      "action": "refund",
+      "subject": "subject01",
+      "revision": 1,
+      "evidence": [
+        "evidence01"
+      ],
+      "account": "account01",
+      "limit": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "payment": "payment01",
+      "amount": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "reason": "reason01"
+    }
+  },
+  {
+    "type": "Intent",
+    "reason": "missing payment",
+    "input": {
+      "schema": 1,
+      "action": "refund",
+      "subject": "subject01",
+      "revision": 1,
+      "evidence": [
+        "evidence01"
+      ],
+      "account": "account01",
+      "limit": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "executeAt": "2027-04-02T09:00:00Z",
+      "amount": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "reason": "reason01"
+    }
+  },
+  {
+    "type": "Intent",
+    "reason": "missing amount",
+    "input": {
+      "schema": 1,
+      "action": "refund",
+      "subject": "subject01",
+      "revision": 1,
+      "evidence": [
+        "evidence01"
+      ],
+      "account": "account01",
+      "limit": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "executeAt": "2027-04-02T09:00:00Z",
+      "payment": "payment01",
+      "reason": "reason01"
+    }
+  },
+  {
+    "type": "Intent",
+    "reason": "missing reason",
+    "input": {
+      "schema": 1,
+      "action": "refund",
+      "subject": "subject01",
+      "revision": 1,
+      "evidence": [
+        "evidence01"
+      ],
+      "account": "account01",
+      "limit": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "executeAt": "2027-04-02T09:00:00Z",
+      "payment": "payment01",
+      "amount": {
+        "currency": "INR",
+        "minor": "600000"
+      }
+    }
+  },
+  {
+    "type": "Intent",
+    "reason": "missing schema",
+    "input": {
+      "action": "payment_link",
+      "subject": "subject01",
+      "revision": 1,
+      "evidence": [
+        "evidence01"
+      ],
+      "account": "account01",
+      "limit": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "executeAt": "2027-04-02T09:00:00Z",
+      "invoice": "invoice01",
+      "amount": {
+        "currency": "INR",
+        "minor": "600000"
+      }
+    }
+  },
+  {
+    "type": "Intent",
+    "reason": "missing action",
+    "input": {
+      "schema": 1,
+      "subject": "subject01",
+      "revision": 1,
+      "evidence": [
+        "evidence01"
+      ],
+      "account": "account01",
+      "limit": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "executeAt": "2027-04-02T09:00:00Z",
+      "invoice": "invoice01",
+      "amount": {
+        "currency": "INR",
+        "minor": "600000"
+      }
+    }
+  },
+  {
+    "type": "Intent",
+    "reason": "missing subject",
+    "input": {
+      "schema": 1,
+      "action": "payment_link",
+      "revision": 1,
+      "evidence": [
+        "evidence01"
+      ],
+      "account": "account01",
+      "limit": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "executeAt": "2027-04-02T09:00:00Z",
+      "invoice": "invoice01",
+      "amount": {
+        "currency": "INR",
+        "minor": "600000"
+      }
+    }
+  },
+  {
+    "type": "Intent",
+    "reason": "missing revision",
+    "input": {
+      "schema": 1,
+      "action": "payment_link",
+      "subject": "subject01",
+      "evidence": [
+        "evidence01"
+      ],
+      "account": "account01",
+      "limit": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "executeAt": "2027-04-02T09:00:00Z",
+      "invoice": "invoice01",
+      "amount": {
+        "currency": "INR",
+        "minor": "600000"
+      }
+    }
+  },
+  {
+    "type": "Intent",
+    "reason": "missing evidence",
+    "input": {
+      "schema": 1,
+      "action": "payment_link",
+      "subject": "subject01",
+      "revision": 1,
+      "account": "account01",
+      "limit": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "executeAt": "2027-04-02T09:00:00Z",
+      "invoice": "invoice01",
+      "amount": {
+        "currency": "INR",
+        "minor": "600000"
+      }
+    }
+  },
+  {
+    "type": "Intent",
+    "reason": "missing account",
+    "input": {
+      "schema": 1,
+      "action": "payment_link",
+      "subject": "subject01",
+      "revision": 1,
+      "evidence": [
+        "evidence01"
+      ],
+      "limit": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "executeAt": "2027-04-02T09:00:00Z",
+      "invoice": "invoice01",
+      "amount": {
+        "currency": "INR",
+        "minor": "600000"
+      }
+    }
+  },
+  {
+    "type": "Intent",
+    "reason": "missing limit",
+    "input": {
+      "schema": 1,
+      "action": "payment_link",
+      "subject": "subject01",
+      "revision": 1,
+      "evidence": [
+        "evidence01"
+      ],
+      "account": "account01",
+      "executeAt": "2027-04-02T09:00:00Z",
+      "invoice": "invoice01",
+      "amount": {
+        "currency": "INR",
+        "minor": "600000"
+      }
+    }
+  },
+  {
+    "type": "Intent",
+    "reason": "missing executeAt",
+    "input": {
+      "schema": 1,
+      "action": "payment_link",
+      "subject": "subject01",
+      "revision": 1,
+      "evidence": [
+        "evidence01"
+      ],
+      "account": "account01",
+      "limit": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "invoice": "invoice01",
+      "amount": {
+        "currency": "INR",
+        "minor": "600000"
+      }
+    }
+  },
+  {
+    "type": "Intent",
+    "reason": "missing invoice",
+    "input": {
+      "schema": 1,
+      "action": "payment_link",
+      "subject": "subject01",
+      "revision": 1,
+      "evidence": [
+        "evidence01"
+      ],
+      "account": "account01",
+      "limit": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "executeAt": "2027-04-02T09:00:00Z",
+      "amount": {
+        "currency": "INR",
+        "minor": "600000"
+      }
+    }
+  },
+  {
+    "type": "Intent",
+    "reason": "missing amount",
+    "input": {
+      "schema": 1,
+      "action": "payment_link",
+      "subject": "subject01",
+      "revision": 1,
+      "evidence": [
+        "evidence01"
+      ],
+      "account": "account01",
+      "limit": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "executeAt": "2027-04-02T09:00:00Z",
+      "invoice": "invoice01"
+    }
+  },
+  {
+    "type": "Intent",
+    "reason": "missing schema",
+    "input": {
+      "action": "callback",
+      "subject": "subject01",
+      "revision": 1,
+      "evidence": [
+        "evidence01"
+      ],
+      "account": "account01",
+      "limit": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "executeAt": "2027-04-02T09:00:00Z",
+      "party": "party01",
+      "consent": "consent01"
+    }
+  },
+  {
+    "type": "Intent",
+    "reason": "missing action",
+    "input": {
+      "schema": 1,
+      "subject": "subject01",
+      "revision": 1,
+      "evidence": [
+        "evidence01"
+      ],
+      "account": "account01",
+      "limit": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "executeAt": "2027-04-02T09:00:00Z",
+      "party": "party01",
+      "consent": "consent01"
+    }
+  },
+  {
+    "type": "Intent",
+    "reason": "missing subject",
+    "input": {
+      "schema": 1,
+      "action": "callback",
+      "revision": 1,
+      "evidence": [
+        "evidence01"
+      ],
+      "account": "account01",
+      "limit": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "executeAt": "2027-04-02T09:00:00Z",
+      "party": "party01",
+      "consent": "consent01"
+    }
+  },
+  {
+    "type": "Intent",
+    "reason": "missing revision",
+    "input": {
+      "schema": 1,
+      "action": "callback",
+      "subject": "subject01",
+      "evidence": [
+        "evidence01"
+      ],
+      "account": "account01",
+      "limit": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "executeAt": "2027-04-02T09:00:00Z",
+      "party": "party01",
+      "consent": "consent01"
+    }
+  },
+  {
+    "type": "Intent",
+    "reason": "missing evidence",
+    "input": {
+      "schema": 1,
+      "action": "callback",
+      "subject": "subject01",
+      "revision": 1,
+      "account": "account01",
+      "limit": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "executeAt": "2027-04-02T09:00:00Z",
+      "party": "party01",
+      "consent": "consent01"
+    }
+  },
+  {
+    "type": "Intent",
+    "reason": "missing account",
+    "input": {
+      "schema": 1,
+      "action": "callback",
+      "subject": "subject01",
+      "revision": 1,
+      "evidence": [
+        "evidence01"
+      ],
+      "limit": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "executeAt": "2027-04-02T09:00:00Z",
+      "party": "party01",
+      "consent": "consent01"
+    }
+  },
+  {
+    "type": "Intent",
+    "reason": "missing limit",
+    "input": {
+      "schema": 1,
+      "action": "callback",
+      "subject": "subject01",
+      "revision": 1,
+      "evidence": [
+        "evidence01"
+      ],
+      "account": "account01",
+      "executeAt": "2027-04-02T09:00:00Z",
+      "party": "party01",
+      "consent": "consent01"
+    }
+  },
+  {
+    "type": "Intent",
+    "reason": "missing executeAt",
+    "input": {
+      "schema": 1,
+      "action": "callback",
+      "subject": "subject01",
+      "revision": 1,
+      "evidence": [
+        "evidence01"
+      ],
+      "account": "account01",
+      "limit": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "party": "party01",
+      "consent": "consent01"
+    }
+  },
+  {
+    "type": "Intent",
+    "reason": "missing party",
+    "input": {
+      "schema": 1,
+      "action": "callback",
+      "subject": "subject01",
+      "revision": 1,
+      "evidence": [
+        "evidence01"
+      ],
+      "account": "account01",
+      "limit": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "executeAt": "2027-04-02T09:00:00Z",
+      "consent": "consent01"
+    }
+  },
+  {
+    "type": "Intent",
+    "reason": "missing consent",
+    "input": {
+      "schema": 1,
+      "action": "callback",
+      "subject": "subject01",
+      "revision": 1,
+      "evidence": [
+        "evidence01"
+      ],
+      "account": "account01",
+      "limit": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "executeAt": "2027-04-02T09:00:00Z",
+      "party": "party01"
+    }
+  },
+  {
+    "type": "Intent",
+    "reason": "missing schema",
+    "input": {
+      "action": "schedule",
+      "subject": "subject01",
+      "revision": 1,
+      "evidence": [
+        "evidence01"
+      ],
+      "account": "account01",
+      "limit": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "executeAt": "2027-04-02T09:00:00Z",
+      "reservation": "reservation01",
+      "recipient": "recipient01"
+    }
+  },
+  {
+    "type": "Intent",
+    "reason": "missing action",
+    "input": {
+      "schema": 1,
+      "subject": "subject01",
+      "revision": 1,
+      "evidence": [
+        "evidence01"
+      ],
+      "account": "account01",
+      "limit": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "executeAt": "2027-04-02T09:00:00Z",
+      "reservation": "reservation01",
+      "recipient": "recipient01"
+    }
+  },
+  {
+    "type": "Intent",
+    "reason": "missing subject",
+    "input": {
+      "schema": 1,
+      "action": "schedule",
+      "revision": 1,
+      "evidence": [
+        "evidence01"
+      ],
+      "account": "account01",
+      "limit": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "executeAt": "2027-04-02T09:00:00Z",
+      "reservation": "reservation01",
+      "recipient": "recipient01"
+    }
+  },
+  {
+    "type": "Intent",
+    "reason": "missing revision",
+    "input": {
+      "schema": 1,
+      "action": "schedule",
+      "subject": "subject01",
+      "evidence": [
+        "evidence01"
+      ],
+      "account": "account01",
+      "limit": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "executeAt": "2027-04-02T09:00:00Z",
+      "reservation": "reservation01",
+      "recipient": "recipient01"
+    }
+  },
+  {
+    "type": "Intent",
+    "reason": "missing evidence",
+    "input": {
+      "schema": 1,
+      "action": "schedule",
+      "subject": "subject01",
+      "revision": 1,
+      "account": "account01",
+      "limit": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "executeAt": "2027-04-02T09:00:00Z",
+      "reservation": "reservation01",
+      "recipient": "recipient01"
+    }
+  },
+  {
+    "type": "Intent",
+    "reason": "missing account",
+    "input": {
+      "schema": 1,
+      "action": "schedule",
+      "subject": "subject01",
+      "revision": 1,
+      "evidence": [
+        "evidence01"
+      ],
+      "limit": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "executeAt": "2027-04-02T09:00:00Z",
+      "reservation": "reservation01",
+      "recipient": "recipient01"
+    }
+  },
+  {
+    "type": "Intent",
+    "reason": "missing limit",
+    "input": {
+      "schema": 1,
+      "action": "schedule",
+      "subject": "subject01",
+      "revision": 1,
+      "evidence": [
+        "evidence01"
+      ],
+      "account": "account01",
+      "executeAt": "2027-04-02T09:00:00Z",
+      "reservation": "reservation01",
+      "recipient": "recipient01"
+    }
+  },
+  {
+    "type": "Intent",
+    "reason": "missing executeAt",
+    "input": {
+      "schema": 1,
+      "action": "schedule",
+      "subject": "subject01",
+      "revision": 1,
+      "evidence": [
+        "evidence01"
+      ],
+      "account": "account01",
+      "limit": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "reservation": "reservation01",
+      "recipient": "recipient01"
+    }
+  },
+  {
+    "type": "Intent",
+    "reason": "missing reservation",
+    "input": {
+      "schema": 1,
+      "action": "schedule",
+      "subject": "subject01",
+      "revision": 1,
+      "evidence": [
+        "evidence01"
+      ],
+      "account": "account01",
+      "limit": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "executeAt": "2027-04-02T09:00:00Z",
+      "recipient": "recipient01"
+    }
+  },
+  {
+    "type": "Intent",
+    "reason": "missing recipient",
+    "input": {
+      "schema": 1,
+      "action": "schedule",
+      "subject": "subject01",
+      "revision": 1,
+      "evidence": [
+        "evidence01"
+      ],
+      "account": "account01",
+      "limit": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "executeAt": "2027-04-02T09:00:00Z",
+      "reservation": "reservation01"
+    }
+  },
+  {
+    "type": "Intent",
+    "reason": "missing schema",
+    "input": {
+      "action": "draft",
+      "subject": "subject01",
+      "revision": 1,
+      "evidence": [
+        "evidence01"
+      ],
+      "brief": "brief01"
+    }
+  },
+  {
+    "type": "Intent",
+    "reason": "missing action",
+    "input": {
+      "schema": 1,
+      "subject": "subject01",
+      "revision": 1,
+      "evidence": [
+        "evidence01"
+      ],
+      "brief": "brief01"
+    }
+  },
+  {
+    "type": "Intent",
+    "reason": "missing subject",
+    "input": {
+      "schema": 1,
+      "action": "draft",
+      "revision": 1,
+      "evidence": [
+        "evidence01"
+      ],
+      "brief": "brief01"
+    }
+  },
+  {
+    "type": "Intent",
+    "reason": "missing revision",
+    "input": {
+      "schema": 1,
+      "action": "draft",
+      "subject": "subject01",
+      "evidence": [
+        "evidence01"
+      ],
+      "brief": "brief01"
+    }
+  },
+  {
+    "type": "Intent",
+    "reason": "missing evidence",
+    "input": {
+      "schema": 1,
+      "action": "draft",
+      "subject": "subject01",
+      "revision": 1,
+      "brief": "brief01"
+    }
+  },
+  {
+    "type": "Intent",
+    "reason": "missing brief",
+    "input": {
+      "schema": 1,
+      "action": "draft",
+      "subject": "subject01",
+      "revision": 1,
+      "evidence": [
+        "evidence01"
+      ]
+    }
+  },
+  {
+    "type": "Money",
+    "reason": "invalid value or extra authority",
+    "input": {
+      "currency": "INR",
+      "minor": 1.5
+    }
+  },
+  {
+    "type": "Money",
+    "reason": "invalid value or extra authority",
+    "input": {
+      "currency": "INR",
+      "minor": "-3"
+    }
+  },
+  {
+    "type": "Money",
+    "reason": "invalid value or extra authority",
+    "input": {
+      "currency": "inr",
+      "minor": "01"
+    }
+  },
+  {
+    "type": "CreateProposalRequest",
+    "reason": "invalid value or extra authority",
+    "input": {
+      "intent": {
+        "schema": 1,
+        "action": "send",
+        "subject": "subject01",
+        "revision": 1,
+        "evidence": [
+          "evidence01"
+        ],
+        "account": "account01",
+        "limit": {
+          "currency": "INR",
+          "minor": "600000"
+        },
+        "executeAt": "2027-04-02T09:00:00Z",
+        "recipient": "recipient01",
+        "artifact": "artifact01",
+        "consent": "consent01"
+      },
+      "approved": true
+    }
+  },
+  {
+    "type": "DecideProposalRequest",
+    "reason": "invalid value or extra authority",
+    "input": {
+      "decision": "approve",
+      "digest": "short"
+    }
+  },
+  {
+    "type": "RecordCollectionRequest",
+    "reason": "exactly one allocation context",
+    "input": {
+      "amount": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "evidence": "evidence01",
+      "reference": "reference01"
+    }
+  },
+  {
+    "type": "RecordCollectionRequest",
+    "reason": "exactly one allocation context",
+    "input": {
+      "amount": {
+        "currency": "INR",
+        "minor": "600000"
+      },
+      "evidence": "evidence01",
+      "reference": "reference01",
+      "agreement": "agreement01",
+      "invoice": "invoice01"
+    }
+  }
+]
