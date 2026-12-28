@@ -53,13 +53,13 @@ export async function busy(btn, fn) {
 }
 
 let liveTimer;
-/** Polite status message, held 6 s. Nothing depends on it: critical errors also stay inline. */
-export function say(text, error = false) {
+/** Polite status message, held 6 s, or 12 with something to press. Nothing depends on it: critical errors also stay inline. */
+export function say(text, error = false, act = null) {
   const live = $("#live");
   live.className = error ? "error" : "";
-  live.textContent = text;
+  live.replaceChildren(text, act ? button(act.label, act.run, { flat: true, ico: act.ico }) : "");
   clearTimeout(liveTimer);
-  liveTimer = setTimeout(() => (live.textContent = ""), 6000);
+  liveTimer = setTimeout(() => (live.textContent = ""), act ? 12000 : 6000);
 }
 
 export { listen };
@@ -204,22 +204,69 @@ export function connectionProblem(error) {
   return t("signin.failed");
 }
 
-/** A form in a dialog. fields: [{ key, label, value, type, hint, options, rows }]. save(values) may throw. */
+/** A form in a dialog. fields: [{ key, label, value, type, hint, options, rows, pick }]. save(values) may throw. */
 export function form({ title, note, fields, yes, save, extra = [] }) {
   const inputs = {};
   const view = fields.map(f => {
-    const input = f.options ? el("select", {}, ...f.options.map(([value, label]) => el("option", { value, selected: value === f.value }, label)))
+    const input = f.pick ?? (f.options ? el("select", {}, ...f.options.map(([value, label]) => el("option", { value, selected: value === f.value }, label)))
       : f.rows ? el("textarea", { rows: f.rows, value: f.value ?? "" })
-        : el("input", { type: f.type ?? "text", autocomplete: "off", ...(f.type === "checkbox" ? { checked: !!f.value } : { value: f.value ?? "" }), placeholder: f.placeholder ?? "" });
+        : el("input", { type: f.type ?? "text", autocomplete: "off", ...(f.type === "checkbox" ? { checked: !!f.value } : { value: f.value ?? "" }), placeholder: f.placeholder ?? "" }));
     inputs[f.key] = input;
+    if (f.pick) $("input", f.pick).setAttribute("aria-label", f.label);  // or the label would read out the whole list
     if (f.type === "checkbox") return el("label", { className: "row" }, input, el("span", {}, f.label));
     return el("label", { className: "field" }, el("span", {}, f.label), input, f.hint ? el("small", {}, f.hint) : null);
   });
   const values = () => Object.fromEntries(Object.entries(inputs).map(([k, i]) => [k, i.type === "checkbox" ? i.checked : i.value]));
   const d = confirm({ title, text: view, note, yes, extra, run: () => save(values()) });
   for (const i of Object.values(inputs)) if (i.tagName === "INPUT") i.onkeydown = ev => { if (ev.key === "Enter") { ev.preventDefault(); $("button.primary", d).click(); } };
-  Object.values(inputs)[0]?.focus();
+  const first = Object.values(inputs)[0];
+  (first?.matches("div") ? $("input", first) : first)?.focus();
   return d;
+}
+
+/** One detail of a record. With edit { value, type, options, save(value) } it can be changed right where it stands. */
+export function fact(name, label, value, edit) {
+  const dd = el("dd", { className: value ? "" : "quiet" });
+  const show = () => dd.replaceChildren(edit ? el("button", { type: "button", className: "inplace", ariaLabel: `${t("contact.edit")} ${label}`, title: t("contact.edit"), onclick: change }, el("span", {}, value || t("contact.missing")), icon("edit", 14)) : value || t("contact.missing"));
+  const change = () => {
+    const input = edit.options ? el("select", { ariaLabel: label }, ...edit.options.map(([v, l]) => el("option", { value: v, selected: v === (edit.value ?? "") }, l))) : el("input", { type: edit.type ?? "text", ariaLabel: label, value: edit.value ?? "" });
+    const back = () => { show(); $("button", dd).focus(); };
+    const save = button(t("page.save"), () => busy(save, async () => { if (input.value === (edit.value ?? "")) return back(); try { await edit.save(input.value); } catch (e) { say(String(e?.message ?? e), true); input.focus(); } }));
+    input.onkeydown = ev => { if (ev.key === "Enter") { ev.preventDefault(); save.click(); } else if (ev.key === "Escape") { ev.stopPropagation(); back(); } };
+    dd.replaceChildren(el("div", { className: "changing" }, input, save, button(t("page.cancel"), back, { flat: true })));
+    input.focus();
+  };
+  show();
+  return el("div", {}, el("dt", {}, icon(name, 18), label), dd);
+}
+
+let pickers = 0;
+/** A box that finds one record by typing. Its .value is the record's id, or "" when none is chosen. */
+export function picker({ command, value = null, name = r => r.name, note = () => "" }) {
+  const id = `picks-${++pickers}`, input = el("input", { type: "search", autocomplete: "off", value: value ? name(value) : "", placeholder: t("pick.hint"), role: "combobox", "aria-expanded": "false", "aria-controls": id });
+  const hits = el("div", { id, role: "listbox", ariaLabel: t("pick.found") }), box = el("div", { className: "picker" }, input, hits);
+  let at = 0, asked = 0, wait, found = [];
+  box.value = value?.id ?? "";
+  const close = () => { found = []; hits.replaceChildren(); input.setAttribute("aria-expanded", "false"); input.removeAttribute("aria-activedescendant"); };
+  const mark = to => { at = (to + found.length) % found.length; [...hits.children].forEach((o, i) => o.setAttribute("aria-selected", String(i === at))); input.setAttribute("aria-activedescendant", `${id}-${at}`); };
+  const take = r => { box.value = r.id; input.value = name(r); close(); };
+  const look = async () => {
+    const mine = ++asked, { rows } = await quiet(command, { query: { search: input.value, limit: 6 } });
+    if (mine !== asked || !input.isConnected) return;
+    found = rows;
+    hits.replaceChildren(...rows.map((r, i) => el("div", { role: "option", id: `${id}-${i}`, onclick: ev => { ev.preventDefault(); take(r); } }, el("span", { className: "grow" }, name(r)), el("small", {}, note(r)))));
+    input.setAttribute("aria-expanded", String(rows.length > 0));
+    if (rows.length) mark(0);
+  };
+  input.oninput = () => { box.value = ""; asked++; close(); clearTimeout(wait); wait = setTimeout(look, 120); };
+  input.onblur = () => setTimeout(close, 150);  // after a click on one of them
+  input.onkeydown = ev => {
+    if (!found.length) { if (ev.key === "ArrowDown") { ev.preventDefault(); look(); } return; }
+    if (ev.key === "ArrowDown" || ev.key === "ArrowUp") { ev.preventDefault(); mark(at + (ev.key === "ArrowDown" ? 1 : -1)); }
+    else if (ev.key === "Enter") { ev.preventDefault(); take(found[at]); }
+    else if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); close(); }
+  };
+  return box;
 }
 
 /** Money is kept in the smallest unit (paise, cents, pence). */
