@@ -134,11 +134,11 @@ A gap closes when its proof passes, not when its pull request merges.
 | Every call through Swytchcode | Through Swytchcode, or our own connector behind the same interface | The owner asked for both |
 | Manual mode has no chat | The assistant sits beside every screen and can be hidden | The CRM is one workspace |
 
-## 10. Still missing on `feat/crm-desktop`
+## 10. Gaps closed in Sprint 1
 
-- Many commit messages have only a subject, without the reason and the check.
-- There is no fix log, current-state page, threat model or contributor guide.
-- The nightly security scans are not set up.
-- Approval requests do not expire.
+`feat/records-foundation` (pull request 5) adds the fix log, the current-state page, the threat model, the
+contributor guide, the security scans and approvals that expire after 24 hours. Still open:
 
-Ticket SF-01.3 closes these before new features.
+- Older commits on `feat/crm-desktop` have only a subject, without the reason and the check.
+- The nightly scans start once the workflow is on the default branch.
+- CodeQL and dependency review need a paid plan while the repository is private.

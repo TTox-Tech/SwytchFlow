@@ -116,6 +116,7 @@ Done when: Every place is reachable in two clicks or one shortcut.
 2. `feat(ui): add the top bar with search and quick add`
 3. `feat(ui): add a command palette`
 4. `feat(ui): remember the last place, width and open panels`
+5. `feat(ui): let the assistant panel be dragged wider or narrower`
 
 **SF-02.4 Shared parts for every screen**
 
@@ -173,7 +174,8 @@ Done when: The chat answers from CRM data and drafts an email with a real model.
 1. `feat(assistant): start Hermes with only our tools`
 2. `feat(assistant): show each step the assistant takes`
 3. `feat(assistant): open the record or draft from a chat answer`
-4. `test(assistant): run the first ten CRM tasks with a real model`
+4. `feat(assistant): add the full agentic view with jobs that can be stopped`
+5. `test(assistant): run the first ten CRM tasks with a real model`
 
 ### Sprint 4: Contacts aur companies
 
