@@ -1,0 +1,15 @@
+# Current state
+
+What works today, how we know, and what nobody has checked. Update it when that changes.
+
+| Capability | State | Evidence | Not checked |
+|---|---|---|---|
+| Contacts, deals, tasks, notes, custom fields | Works | Store tests, browser smoke test | |
+| History and undo | Works | Store tests | |
+| Encrypted database | Works on Linux | Store tests; 3,000 contacts opened in milliseconds in a container | A real computer |
+| Move from the first file format | Works in tests | Store tests, also when it is cut off halfway | A file made on a real computer |
+| Approvals with a 24-hour limit | Works | Store tests | |
+| Sending an email or booking a meeting | Not connected | An approved draft answers "Gmail is not connected yet" | |
+| Assistant tools | Works in tests | Tool tests | A long session with a real model |
+| Windows | Only the database is tested there | The `windows` job in CI | The app window |
+| Nightly security scans | Written | They run on pull requests | Nightly runs start once the workflow is on `main` |
