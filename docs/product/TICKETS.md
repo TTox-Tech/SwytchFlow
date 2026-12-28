@@ -1,6 +1,6 @@
 # Tickets: har sprint ka poora kaam
 
-35 sprints, 131 tickets, 455 sub-tasks. Each sub-task is one atomic commit, and the line you read is its commit message. "Done when" is the check that closes the ticket.
+35 sprints, 131 tickets, 456 sub-tasks. Each sub-task is one atomic commit, and the line you read is its commit message. "Done when" is the check that closes the ticket.
 
 ## Phase 1: Beta: sales team roz chala sake
 
@@ -37,6 +37,7 @@ Done when: A change that breaks a standard fails before review.
 2. `docs(repo): start the fix log and current-state page`
 3. `docs(security): write the threat model for a CRM`
 4. `ci(security): scan code, secrets and packages every night`
+5. `feat(outbox): expire approval requests after 24 hours`
 
 **SF-01.4 Custom fields**
 
