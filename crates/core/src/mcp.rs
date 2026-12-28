@@ -24,7 +24,7 @@ pub fn tools() -> Value {
     let object = |properties: Value, required: &[&str]| json!({"type": "object", "properties": properties, "required": required, "additionalProperties": false});
     let contact = |extra: Value| {
         let mut p = json!({"name": text(120), "email": text(254), "phone": text(32), "company": {"type": "string", "maxLength": 160, "description": "The company's name. A new name adds the company."},
-            "source": {"type": "string", "maxLength": 80, "description": "Where they came from"}, "tags": {"type": "array", "items": text(40), "maxItems": 20}, "do_not_contact": {"type": "boolean"}, "fields": {"type": "object", "additionalProperties": text(1000)}});
+            "source": {"type": "string", "maxLength": 80, "description": "Where they came from"}, "tags": {"type": "array", "items": text(40), "maxItems": 20}, "do_not_contact": {"type": "boolean"}, "legal": {"enum": ["individual", "company"], "description": "A sole trader is an individual"}, "fields": {"type": "object", "additionalProperties": text(1000)}});
         p.as_object_mut().expect("object").extend(extra.as_object().expect("object").clone());
         p
     };
@@ -40,7 +40,7 @@ pub fn tools() -> Value {
         {"name": "add_task", "description": "Add something the person has to do, optionally for a contact or a deal. due is YYYY-MM-DD.", "inputSchema": object(json!({"title": text(200), "due": text(10), "contact_id": id(), "deal_id": id()}), &["title"])},
         {"name": "finish_task", "description": "Mark a task as done.", "inputSchema": object(json!({"task_id": id()}), &["task_id"])},
         {"name": "add_note", "description": "Write a note on a contact, optionally about one deal.", "inputSchema": object(json!({"contact_id": id(), "deal_id": id(), "text": text(8000)}), &["contact_id", "text"])},
-        {"name": "draft_email", "description": "Write an email to a contact. It waits under Approvals and is not sent. The app fills in the address. Returns the draft.", "inputSchema": object(json!({"contact_id": id(), "deal_id": id(), "subject": text(200), "body": text(20000)}), &["contact_id", "subject", "body"])},
+        {"name": "draft_email", "description": "Write an email to a contact. It waits under Approvals and is not sent. The app fills in the address. Returns the draft.", "inputSchema": object(json!({"contact_id": id(), "deal_id": id(), "subject": text(200), "body": text(20000), "marketing": {"type": "boolean", "description": "true for advertising. It is refused unless the contact agreed to marketing."}}), &["contact_id", "subject", "body"])},
         {"name": "draft_meeting", "description": "Write a calendar invitation to a contact. It waits under Approvals and is not sent. starts needs the time zone, like 2026-12-30T15:00:00+05:30.", "inputSchema": object(json!({"contact_id": id(), "deal_id": id(), "title": text(200), "starts": text(25), "minutes": {"type": "integer", "minimum": 5, "maximum": 480}}), &["contact_id", "title", "starts", "minutes"])},
         {"name": "list_drafts", "description": "The newest drafts and what became of them: waiting, expired (it waited a day and the person can renew it), sending, sent, failed, unknown or rejected. Read-only.", "inputSchema": object(json!({}), &[])},
         {"name": "withdraw_draft", "description": "Take back a draft you wrote that is still waiting.", "inputSchema": object(json!({"draft_id": id()}), &["draft_id"])}
@@ -179,7 +179,7 @@ pub(crate) fn run_tool(crm: &mut Crm, name: &str, args: &Value) -> Result<Value>
             Ok(json!({"note_id": n.id, "saved": true}))
         }
         "draft_email" => {
-            let d = crm.draft_email(By::Agent, need(args, "contact_id")?, args["deal_id"].as_str(), need(args, "subject")?, need(args, "body")?)?;
+            let d = crm.draft_email(By::Agent, need(args, "contact_id")?, args["deal_id"].as_str(), need(args, "subject")?, need(args, "body")?, args["marketing"].as_bool().unwrap_or(false))?;
             Ok(waiting(&d))
         }
         "draft_meeting" => {
@@ -230,7 +230,7 @@ fn named(values: &std::collections::BTreeMap<String, String>, b: Option<&Busines
 }
 
 fn contact(c: &Contact, b: Option<&Business>) -> Value {
-    json!({"contact_id": c.id, "name": c.name, "email": mask_email(&c.email), "phone": mask_phone(&c.phone), "source": masked(&c.source), "tags": c.tags, "do_not_contact": c.do_not_contact,
+    json!({"contact_id": c.id, "name": c.name, "email": mask_email(&c.email), "phone": mask_phone(&c.phone), "source": masked(&c.source), "tags": c.tags, "do_not_contact": c.do_not_contact, "legal": c.legal, "marketing_consent": c.consent.state,
         "fields": named(&c.fields, b), "added": c.created})
 }
 

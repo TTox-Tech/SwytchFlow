@@ -60,8 +60,9 @@ function backend() {
       let c = company && store.companies.find(x => x.name === company);
       if (company && !c) store.companies.push(c = { id: id(), name: company, created: now() });
       did(`Added ${rest.name}`);
-      return put("contacts", a.id, { ...rest, company_id: c?.id ?? null });
+      return put("contacts", a.id, { ...rest, company_id: c?.id ?? null }, { more_emails: [], more_phones: [], legal: "", consent: {} });
     },
+    save_company: a => put("companies", a.id, a.input),
     save_deal: a => {
       const input = { ...a.input };
       if ("amount" in input) input.amount = input.amount ? Math.round(Number(input.amount) * 100) : null;
@@ -74,7 +75,7 @@ function backend() {
     delete_contact: a => { store.contacts = store.contacts.filter(c => c.id !== a.id); },
     crm_history: a => store.history.slice(0, a.limit),
     undo_change: a => { store.history.find(x => x.seq === a.seq).undone = true; return "Undone."; },
-    draft_email: a => put("drafts", null, { contact_id: a.contactId, deal_id: null, by: "person", state: "waiting", note: "", hash: "h1", action: { kind: "email", to: store.contacts.find(c => c.id === a.contactId).email, subject: a.subject, body: a.body } }),
+    draft_email: a => put("drafts", null, { contact_id: a.contactId, deal_id: null, by: "person", state: "waiting", note: "", hash: "h1", action: { kind: "email", to: store.contacts.find(c => c.id === a.contactId).email, subject: a.subject, body: a.body, marketing: a.marketing } }),
     edit_draft: a => put("drafts", a.id, { action: a.action, hash: "h2" }),
     renew_draft: a => put("drafts", a.id, { state: "waiting" }),
     reject_draft: a => put("drafts", a.id, { state: "rejected" }),
@@ -192,6 +193,17 @@ function backend() {
   await page.evaluate(() => window.fire("crm-changed"));
   assert.equal(await page.getByLabel("Search contacts").inputValue(), "kaveri");
   await click("Asha Rao");
+  await click("Edit");
+  await dialog.getByLabel("Other emails").fill("asha@home.example, a.rao@example.com");
+  await dialog.getByLabel("Marketing emails").selectOption("given");
+  await dialog.getByLabel("How they said it").fill("Form on the website");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await see("asha@example.com, asha@home.example, a.rao@example.com");
+  assert.deepEqual((await last("save_contact")).input.consent, { state: "given", source: "Form on the website", day: "" });
+  await page.locator("section", { has: page.getByRole("heading", { name: "Company" }) }).last().getByRole("button", { name: "Edit" }).click();
+  await dialog.getByLabel("Website").fill("kaveri.example");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await see("kaveri.example");
   await page.getByPlaceholder("Write a note").fill("Wants the new site before Holi.");
   await click("Save note");
   await see("Wants the new site before Holi.");

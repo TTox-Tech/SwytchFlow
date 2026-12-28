@@ -8,7 +8,7 @@
 //! * A draft waits 24 hours. After that a person has to renew it before it can be approved.
 
 use super::kernel::{day, line, prose, By};
-use super::records::{own_deal, Contact};
+use super::records::{own_deal, ConsentState, Contact};
 use super::store::{get, record, rows, rows_with, save, Crm};
 use crate::files::new_id;
 use anyhow::{bail, ensure, Result};
@@ -28,7 +28,14 @@ fn cutoff() -> String {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Action {
-    Email { to: String, subject: String, body: String },
+    Email {
+        to: String,
+        subject: String,
+        body: String,
+        /// Advertising, and not an answer or an agreed follow-up. Needs their consent.
+        #[serde(default)]
+        marketing: bool,
+    },
     /// `starts` is local time with its offset, `2026-12-30T15:00:00+05:30`.
     Meeting { with: String, title: String, starts: String, minutes: u32 },
 }
@@ -125,12 +132,13 @@ fn check(who: &Contact, action: &Action) -> Result<Action> {
     ensure!(!who.email.is_empty(), "{} has no email address yet.", who.name);
     let keys = |text: &str| crate::redact::redact(text).1;
     Ok(match action {
-        Action::Email { to, subject, body } => {
+        Action::Email { to, subject, body, marketing } => {
             ensure!(*to == who.email, "The address is not the one saved for {}.", who.name);
             let (subject, body) = (line("The subject", subject, 200)?, prose("The email", body, 20_000)?);
             ensure!(!subject.is_empty() && !body.is_empty(), "An email needs a subject and a text.");
             ensure!(!keys(&subject) && !keys(&body), "The email contains something that looks like a password or key.");
-            Action::Email { to: to.clone(), subject, body }
+            ensure!(!marketing || who.consent.state == ConsentState::Given, "{} has not agreed to marketing. Record their consent first.", who.name);
+            Action::Email { to: to.clone(), subject, body, marketing: *marketing }
         }
         Action::Meeting { with, title, starts, minutes } => {
             ensure!(*with == who.email, "The address is not the one saved for {}.", who.name);
@@ -204,8 +212,8 @@ impl Crm {
 
     /// The address always comes from the contact, never from the caller: the assistant can't pick
     /// where a mail goes.
-    pub fn draft_email(&mut self, by: By, contact_id: &str, deal_id: Option<&str>, subject: &str, body: &str) -> Result<Draft> {
-        self.add_draft(by, contact_id, deal_id, |who| Action::Email { to: who.email.clone(), subject: subject.into(), body: body.into() })
+    pub fn draft_email(&mut self, by: By, contact_id: &str, deal_id: Option<&str>, subject: &str, body: &str, marketing: bool) -> Result<Draft> {
+        self.add_draft(by, contact_id, deal_id, |who| Action::Email { to: who.email.clone(), subject: subject.into(), body: body.into(), marketing })
     }
 
     pub fn draft_meeting(&mut self, by: By, contact_id: &str, deal_id: Option<&str>, title: &str, starts: &str, minutes: u32) -> Result<Draft> {

@@ -23,7 +23,10 @@ CREATE TABLE field_values (
 ) STRICT, WITHOUT ROWID;
 CREATE INDEX field_value_record ON field_values (record);
 
-CREATE TABLE companies (n INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, name TEXT NOT NULL, created TEXT NOT NULL) STRICT;
+CREATE TABLE companies (
+  n INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, name TEXT NOT NULL, domain TEXT NOT NULL, address TEXT NOT NULL,
+  phone TEXT NOT NULL, country TEXT NOT NULL, tax_id TEXT NOT NULL, created TEXT NOT NULL
+) STRICT;
 CREATE INDEX company_name ON companies (fold(name), id);
 
 CREATE TABLE contacts (
@@ -31,19 +34,25 @@ CREATE TABLE contacts (
   id TEXT NOT NULL UNIQUE,
   name TEXT NOT NULL,
   email TEXT NOT NULL,
+  more_emails TEXT NOT NULL,
   phone TEXT NOT NULL,
+  more_phones TEXT NOT NULL,
   company_id TEXT REFERENCES companies (id) DEFERRABLE INITIALLY DEFERRED,
+  legal TEXT NOT NULL,
   source TEXT NOT NULL,
   tags TEXT NOT NULL,
   do_not_contact INTEGER NOT NULL,
+  consent TEXT NOT NULL,
   fields TEXT NOT NULL,
   created TEXT NOT NULL,
   updated TEXT NOT NULL
 ) STRICT;
-CREATE UNIQUE INDEX contact_email ON contacts (email) WHERE email <> '';
 CREATE INDEX contact_name ON contacts (fold(name), id);
 CREATE INDEX contact_updated ON contacts (updated, id);
 CREATE INDEX contact_company ON contacts (company_id);
+-- Every address belongs to one contact, as the main one or as another. Filled by triggers.
+CREATE TABLE addresses (email TEXT PRIMARY KEY NOT NULL, contact TEXT NOT NULL) STRICT, WITHOUT ROWID;
+CREATE INDEX address_contact ON addresses (contact);
 
 CREATE TABLE deals (
   n INTEGER PRIMARY KEY,
@@ -126,6 +135,7 @@ CREATE VIRTUAL TABLE deal_text USING fts5 (text, content = '', contentless_delet
 CREATE VIRTUAL TABLE task_text USING fts5 (text, content = '', contentless_delete = 1, prefix = '2 3', tokenize = "unicode61 remove_diacritics 2 categories 'L* N* Co Mn Mc'");
 
 CREATE VIEW contact_words AS SELECT c.n, concat_ws(' ', c.name, c.email, c.phone, digits(c.phone), k.name, c.source,
+  (SELECT group_concat(value, ' ') FROM json_each(c.more_emails)), (SELECT group_concat(value || ' ' || digits(value), ' ') FROM json_each(c.more_phones)),
   (SELECT group_concat(value, ' ') FROM json_each(c.tags)), (SELECT group_concat(value, ' ') FROM json_each(c.fields))) AS text
   FROM contacts c LEFT JOIN companies k ON k.id = c.company_id;
 CREATE VIEW deal_words AS SELECT d.n, concat_ws(' ', d.title, c.name, (SELECT group_concat(value, ' ') FROM json_each(d.fields))) AS text
@@ -135,6 +145,14 @@ CREATE TRIGGER contact_added AFTER INSERT ON contacts BEGIN
   INSERT INTO contact_text (rowid, text) SELECT n, text FROM contact_words WHERE n = new.n;
   INSERT INTO field_values SELECT f.id, CASE f.kind WHEN 'number' THEN CAST(j.value AS REAL) ELSE fold(j.value) END, new.id FROM json_each(new.fields) j JOIN fields f ON f.id = j.key;
 END;
+CREATE TRIGGER contact_address_added AFTER INSERT ON contacts BEGIN
+  INSERT INTO addresses SELECT new.email, new.id WHERE new.email <> '' UNION ALL SELECT value, new.id FROM json_each(new.more_emails);
+END;
+CREATE TRIGGER contact_address_changed AFTER UPDATE OF email, more_emails ON contacts WHEN old.email <> new.email OR old.more_emails <> new.more_emails BEGIN
+  DELETE FROM addresses WHERE contact = new.id;
+  INSERT INTO addresses SELECT new.email, new.id WHERE new.email <> '' UNION ALL SELECT value, new.id FROM json_each(new.more_emails);
+END;
+CREATE TRIGGER contact_address_removed AFTER DELETE ON contacts BEGIN DELETE FROM addresses WHERE contact = old.id; END;
 CREATE TRIGGER contact_changed AFTER UPDATE OF name ON contacts BEGIN
   UPDATE contact_text SET text = (SELECT text FROM contact_words WHERE n = new.n) WHERE rowid = new.n;
 END;

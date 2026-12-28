@@ -38,11 +38,11 @@ pub const TABLES: &[Table] = &[
     Table { kind: "pipeline", name: "pipelines", cols: &[("id", Text), ("name", Text), ("position", Int)], refs: &[] },
     Table { kind: "stage", name: "stages", cols: &[("id", Text), ("pipeline", Text), ("name", Text), ("outcome", Text), ("position", Int)], refs: &[("pipeline", "pipeline", Gone::Take)] },
     Table { kind: "field", name: "fields", cols: &[("id", Text), ("on", Text), ("name", Text), ("kind", Text), ("options", List), ("position", Int), ("removed", Flag)], refs: &[] },
-    Table { kind: "company", name: "companies", cols: &[("id", Text), ("name", Text), ("created", Text)], refs: &[] },
+    Table { kind: "company", name: "companies", cols: &[("id", Text), ("name", Text), ("domain", Text), ("address", Text), ("phone", Text), ("country", Text), ("tax_id", Text), ("created", Text)], refs: &[] },
     Table {
         kind: "contact",
         name: "contacts",
-        cols: &[("id", Text), ("name", Text), ("email", Text), ("phone", Text), ("company_id", Maybe), ("source", Text), ("tags", List), ("do_not_contact", Flag), ("fields", Map), ("created", Text), ("updated", Text)],
+        cols: &[("id", Text), ("name", Text), ("email", Text), ("more_emails", List), ("phone", Text), ("more_phones", List), ("company_id", Maybe), ("legal", Text), ("source", Text), ("tags", List), ("do_not_contact", Flag), ("consent", Map), ("fields", Map), ("created", Text), ("updated", Text)],
         refs: &[("company_id", "company", Gone::Clear)],
     },
     Table {

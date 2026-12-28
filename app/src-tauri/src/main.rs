@@ -112,7 +112,7 @@ fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            crm::crm_home, crm::crm_contacts, crm::contact_card, crm::crm_board, crm::past_drafts, crm::set_business, crm::save_field, crm::save_contact, crm::delete_contact, crm::save_deal, crm::delete_deal, crm::add_task, crm::finish_task,
+            crm::crm_home, crm::crm_contacts, crm::contact_card, crm::crm_board, crm::past_drafts, crm::set_business, crm::save_field, crm::save_company, crm::save_contact, crm::delete_contact, crm::save_deal, crm::delete_deal, crm::add_task, crm::finish_task,
             crm::add_note, crm::crm_history, crm::undo_change, crm::draft_email, crm::edit_draft, crm::renew_draft, crm::reject_draft, crm::settle_draft, crm::approve_draft,
             account::has_token, account::clear_token, account::swytchcode_login, account::swytchcode_session, account::swytchcode_logout, account::keep_sign_in,
             account::setup, account::workspaces, account::check_workspace, account::change_workspace, account::replace_policy_pack,

@@ -1,6 +1,6 @@
 // The CRM screens: records, history, and the drafts a person decides on.
 use super::*;
-use swytchflow_core::crm::{self, Action, By, Column, Contact, ContactCard, ContactInput, ContactRow, Deal, DealInput, Draft, DraftRow, DraftState, Event, Field, FieldInput, FieldKind, Home, ListQuery, Note, Page, Task, TaskInput, Template};
+use swytchflow_core::crm::{self, Action, By, Column, Company, CompanyInput, Contact, ContactCard, ContactInput, ContactRow, Deal, DealInput, Draft, DraftRow, DraftState, Event, Field, FieldInput, FieldKind, Home, ListQuery, Note, Page, Task, TaskInput, Template};
 
 fn open() -> R<crm::Crm> {
     ctx()?.crm().map_err(e)
@@ -82,6 +82,11 @@ pub(crate) async fn delete_contact(id: String) -> R<()> {
 }
 
 #[tauri::command]
+pub(crate) async fn save_company(id: String, input: CompanyInput) -> R<Company> {
+    blocking(move || open()?.update_company(&id, &input).map_err(e)).await
+}
+
+#[tauri::command]
 pub(crate) async fn save_deal(id: Option<String>, input: DealInput) -> R<Deal> {
     blocking(move || {
         let mut c = open()?;
@@ -125,8 +130,8 @@ pub(crate) async fn undo_change(seq: i64) -> R<String> {
 }
 
 #[tauri::command]
-pub(crate) async fn draft_email(contact_id: String, deal_id: Option<String>, subject: String, body: String) -> R<Draft> {
-    blocking(move || open()?.draft_email(By::Person, &contact_id, deal_id.as_deref(), &subject, &body).map_err(e)).await
+pub(crate) async fn draft_email(contact_id: String, deal_id: Option<String>, subject: String, body: String, marketing: bool) -> R<Draft> {
+    blocking(move || open()?.draft_email(By::Person, &contact_id, deal_id.as_deref(), &subject, &body, marketing).map_err(e)).await
 }
 
 #[tauri::command]

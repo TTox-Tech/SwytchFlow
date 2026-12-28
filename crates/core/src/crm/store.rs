@@ -337,7 +337,7 @@ fn plain(e: anyhow::Error) -> anyhow::Error {
     };
     match text {
         t if t.contains("FOREIGN KEY") => e.context("Other records depend on this now. Change or undo those first."),
-        t if t.contains("contacts.email") => e.context("Another contact has that email address now."),
+        t if t.contains("addresses.email") => e.context("Another contact has that email address now."),
         _ => e,
     }
 }

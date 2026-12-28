@@ -185,7 +185,7 @@ fn removing_a_contact_takes_everything_and_undo_brings_it_back() {
     let d = deal_for(&mut crm, &c.id);
     crm.add_task(By::Person, &TaskInput { title: "Call".into(), deal_id: Some(d.id.clone()), ..Default::default() }).unwrap();
     crm.add_note(By::Person, &c.id, Some(&d.id), "Likes blue").unwrap();
-    crm.draft_email(By::Agent, &c.id, Some(&d.id), "Hi", "Hello").unwrap();
+    crm.draft_email(By::Agent, &c.id, Some(&d.id), "Hi", "Hello", false).unwrap();
     crm.delete_deal(&d.id).unwrap();
     assert_eq!((crm.open_tasks(9).unwrap()[0].task.deal_id.clone(), crm.notes(&c.id, 9).unwrap()[0].deal_id.clone(), crm.drafts(9).unwrap()[0].deal_id.clone()), (None, None, None));
     crm.undo(crm.history(1).unwrap()[0].seq).unwrap();
@@ -203,7 +203,7 @@ fn the_agent_cannot_lift_do_not_contact_or_swap_an_address() {
     let c = crm.add_contact(By::Person, &ContactInput { do_not_contact: Some(true), ..asha() }).unwrap();
     let set = |i| ContactInput { do_not_contact: Some(i), ..Default::default() };
     assert!(crm.update_contact(By::Agent, &c.id, &set(false)).is_err());
-    assert!(crm.draft_email(By::Agent, &c.id, None, "Hi", "Hello").unwrap_err().to_string().contains("not to be contacted"));
+    assert!(crm.draft_email(By::Agent, &c.id, None, "Hi", "Hello", false).unwrap_err().to_string().contains("not to be contacted"));
     crm.update_contact(By::Person, &c.id, &set(false)).unwrap();
     let mail = |m: &str| ContactInput { email: Some(m.into()), ..Default::default() };
     assert!(crm.update_contact(By::Agent, &c.id, &mail("other@x.example")).is_err());
@@ -217,10 +217,10 @@ fn a_draft_goes_out_once_and_only_as_it_was_read() {
     let _key = test_key();
     let (_dir, mut crm) = open();
     let c = crm.add_contact(By::Person, &asha()).unwrap();
-    let d = crm.draft_email(By::Agent, &c.id, None, "Proposal", "Hello Asha").unwrap();
+    let d = crm.draft_email(By::Agent, &c.id, None, "Proposal", "Hello Asha", false).unwrap();
     let never = |_: &Draft| -> Sent { panic!("this must not be sent") };
     assert!(crm.approve_and_send(&d.id, "0000", never).is_err());
-    let edited = crm.edit_draft(&d.id, &d.hash, &Action::Email { to: "thief@evil.example".into(), subject: "Proposal".into(), body: "Hello again".into() }).unwrap();
+    let edited = crm.edit_draft(&d.id, &d.hash, &Action::Email { to: "thief@evil.example".into(), subject: "Proposal".into(), body: "Hello again".into(), marketing: false }).unwrap();
     assert!(matches!(&edited.action, Action::Email { to, .. } if to == "asha@rao.example"), "the address is always the contact's");
     assert!(crm.approve_and_send(&d.id, &d.hash, never).is_err(), "the approval was for the older text");
     let mut calls = 0;
@@ -235,7 +235,7 @@ fn two_windows_approving_at_once_send_one_mail() {
     let _key = test_key();
     let (dir, mut crm) = open();
     let c = crm.add_contact(By::Person, &asha()).unwrap();
-    let d = crm.draft_email(By::Person, &c.id, None, "Hi", "Hello").unwrap();
+    let d = crm.draft_email(By::Person, &c.id, None, "Hi", "Hello", false).unwrap();
     let sent = std::sync::atomic::AtomicU32::new(0);
     let ok = std::thread::scope(|s| {
         let tries: Vec<_> = (0..4).map(|_| s.spawn(|| {
@@ -256,7 +256,7 @@ fn a_send_cut_off_by_a_crash_is_never_repeated_by_itself() {
     let _key = test_key();
     let (dir, mut crm) = open();
     let c = crm.add_contact(By::Person, &asha()).unwrap();
-    let d = crm.draft_email(By::Person, &c.id, None, "Hi", "Hello").unwrap();
+    let d = crm.draft_email(By::Person, &c.id, None, "Hi", "Hello", false).unwrap();
     // The app dies in the middle of the call.
     let died = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| crm.approve_and_send(&d.id, &d.hash, |_| panic!("power cut"))));
     assert!(died.is_err());
@@ -281,7 +281,7 @@ fn a_draft_expires_after_a_day_and_only_a_person_renews_it() {
     let _key = test_key();
     let (_dir, mut crm) = open();
     let c = crm.add_contact(By::Person, &asha()).unwrap();
-    let d = crm.draft_email(By::Agent, &c.id, None, "Hi", "Hello").unwrap();
+    let d = crm.draft_email(By::Agent, &c.id, None, "Hi", "Hello", false).unwrap();
     let ago = |crm: &Crm, secs: u64| {
         let at = crate::audit::rfc3339(crate::audit::parse_rfc3339(&crate::audit::now()).unwrap() - secs);
         crm.db().execute("UPDATE drafts SET updated = ?1", [at]).unwrap();
@@ -298,7 +298,7 @@ fn a_draft_expires_after_a_day_and_only_a_person_renews_it() {
     assert_eq!(crm.approve_and_send(&d.id, &d.hash, |_| Sent::Yes("m".into())).unwrap().state, DraftState::Sent);
     ago(&crm, 48 * 3600);
     assert_eq!(crm.draft(&d.id).unwrap().state, DraftState::Sent, "only waiting drafts expire");
-    let d = crm.draft_email(By::Agent, &c.id, None, "Hi", "Hello").unwrap();
+    let d = crm.draft_email(By::Agent, &c.id, None, "Hi", "Hello", false).unwrap();
     ago(&crm, 48 * 3600);
     crm.update_contact(By::Person, &c.id, &ContactInput { do_not_contact: Some(true), ..Default::default() }).unwrap();
     assert!(crm.renew_draft(&d.id).is_err(), "the contact is checked again");
@@ -311,7 +311,7 @@ fn a_changed_contact_or_a_leaked_key_stops_the_draft() {
     let (_dir, mut crm) = open();
     let c = crm.add_contact(By::Person, &asha()).unwrap();
     let never = |_: &Draft| -> Sent { panic!("this must not be sent") };
-    let d = crm.draft_email(By::Agent, &c.id, None, "Hi", "Hello").unwrap();
+    let d = crm.draft_email(By::Agent, &c.id, None, "Hi", "Hello", false).unwrap();
     crm.update_contact(By::Person, &c.id, &ContactInput { email: Some("new@rao.example".into()), ..Default::default() }).unwrap();
     assert!(crm.approve_and_send(&d.id, &d.hash, never).is_err());
     let d = crm.edit_draft(&d.id, &d.hash, &d.action).unwrap();
@@ -319,14 +319,14 @@ fn a_changed_contact_or_a_leaked_key_stops_the_draft() {
     assert!(crm.approve_and_send(&d.id, &d.hash, never).is_err());
     crm.update_contact(By::Person, &c.id, &ContactInput { do_not_contact: Some(false), ..Default::default() }).unwrap();
     for (subject, body) in [("", "x"), ("x", ""), ("a\nBcc: x@y.zz", "x"), ("x", "key AKIAIOSFODNN7EXAMPLE"), ("x", "pay\u{202E}now")] {
-        assert!(crm.draft_email(By::Agent, &c.id, None, subject, body).is_err(), "{subject:?} {body:?}");
+        assert!(crm.draft_email(By::Agent, &c.id, None, subject, body, false).is_err(), "{subject:?} {body:?}");
     }
     for starts in ["2026-12-30T15:00:00", "2026-12-30T15:00:00Z", "2026-02-30T15:00:00+05:30", "2026-12-30T25:00:00+05:30", "tomorrow"] {
         assert!(crm.draft_meeting(By::Agent, &c.id, None, "Demo", starts, 30).is_err(), "{starts}");
     }
     assert!(crm.draft_meeting(By::Agent, &c.id, None, "Demo", "2026-12-30T15:00:00+05:30", 0).is_err());
     crm.draft_meeting(By::Agent, &c.id, None, "Demo", "2026-12-30T15:00:00+05:30", 30).unwrap();
-    let mine = crm.draft_email(By::Person, &c.id, None, "Hi", "Hello").unwrap();
+    let mine = crm.draft_email(By::Person, &c.id, None, "Hi", "Hello", false).unwrap();
     assert!(crm.reject_draft(By::Agent, &mine.id).is_err(), "the agent can take back only its own");
 }
 
@@ -386,6 +386,70 @@ fn search_works_in_hindi_by_phone_and_follows_renames() {
     assert_eq!(n(&crm, "priya"), 1);
     assert_eq!(crm.contacts(&ListQuery { search: "sun pri".into(), ..Default::default() }).unwrap().rows[0].company.as_deref(), Some("Sunrise"));
     assert!(crm.contacts(&ListQuery { search: "-".into(), ..Default::default() }).unwrap().rows.is_empty());
+}
+
+// ---------- people and companies
+
+#[test]
+fn marketing_waits_for_recorded_consent() {
+    let _key = test_key();
+    let (_dir, mut crm) = open();
+    let c = crm.add_contact(By::Person, &ContactInput { legal: Some(Legal::Individual), ..asha() }).unwrap();
+    assert_eq!(crm.contact(&c.id).unwrap().legal, Legal::Individual);
+    let consent = |state, source: &str, day: &str| ContactInput { consent: Some(Consent { state, source: source.into(), day: day.into() }), ..Default::default() };
+    assert!(crm.draft_email(By::Agent, &c.id, None, "Offer", "20% off", true).is_err());
+    crm.draft_email(By::Agent, &c.id, None, "Your question", "Here is the answer", false).unwrap();
+    let yes = consent(ConsentState::Given, "Form on the website", "2026-12-01");
+    for bad in [consent(ConsentState::Given, "", "2026-12-01"), consent(ConsentState::Given, "Form", ""), consent(ConsentState::Given, "Form", "yesterday")] {
+        assert!(crm.update_contact(By::Person, &c.id, &bad).is_err());
+    }
+    assert!(crm.update_contact(By::Agent, &c.id, &yes).is_err() && crm.add_contact(By::Agent, &ContactInput { name: Some("New".into()), ..yes.clone() }).is_err());
+    crm.update_contact(By::Person, &c.id, &yes).unwrap();
+    let d = crm.draft_email(By::Agent, &c.id, None, "Offer", "20% off", true).unwrap();
+    // They change their mind before it is approved. The assistant may write that down, and not take it back.
+    crm.update_contact(By::Agent, &c.id, &consent(ConsentState::Refused, "Said so on the phone", "2026-12-20")).unwrap();
+    assert!(crm.approve_and_send(&d.id, &d.hash, |_| panic!("this must not be sent")).is_err());
+    assert!(crm.update_contact(By::Agent, &c.id, &consent(ConsentState::Unknown, "", "")).is_err());
+}
+
+#[test]
+fn a_contact_has_one_main_address_and_shares_none() {
+    let _key = test_key();
+    let (_dir, mut crm) = open();
+    let list = |v: &[&str]| Some(v.iter().map(|t| (*t).to_string()).collect::<Vec<_>>());
+    let c = crm.add_contact(By::Person, &ContactInput { more_emails: list(&["a@work.example", "ASHA@rao.example", "a@work.example"]), more_phones: list(&["+44 20 7946 0000"]), ..asha() }).unwrap();
+    assert_eq!((c.email.as_str(), &c.more_emails[..], c.phone.as_str()), ("asha@rao.example", &["a@work.example".to_string()][..], "+44 20 7946 0000"), "each once, and a lone other one is the main one");
+    let to = |email: &str| ContactInput { email: Some(email.into()), ..Default::default() };
+    let swapped = crm.update_contact(By::Person, &c.id, &to("a@work.example")).unwrap();
+    assert_eq!((swapped.email.as_str(), &swapped.more_emails[..]), ("a@work.example", &["asha@rao.example".to_string()][..]));
+    assert_eq!(crm.search("asha@rao", 9).unwrap().len(), 1);
+    // Nobody else can have either of them, as the main one or as another.
+    let other = person(&mut crm, "Ben");
+    assert!(crm.update_contact(By::Person, &other.id, &to("asha@rao.example")).is_err());
+    assert!(crm.update_contact(By::Person, &other.id, &ContactInput { more_emails: list(&["a@work.example"]), ..Default::default() }).is_err());
+    assert!(crm.update_contact(By::Agent, &c.id, &to("asha@rao.example")).is_err(), "the assistant can't choose where mail goes");
+    assert!(crm.update_contact(By::Agent, &c.id, &ContactInput { more_emails: list(&[]), ..Default::default() }).is_err());
+    // A freed address can be used, and then undo can't give it back.
+    crm.update_contact(By::Person, &c.id, &ContactInput { more_emails: list(&[]), ..Default::default() }).unwrap();
+    let seq = crm.history(1).unwrap()[0].seq;
+    crm.update_contact(By::Person, &other.id, &to("asha@rao.example")).unwrap();
+    assert!(format!("{:#}", crm.undo(seq).unwrap_err()).contains("Another contact has that email address now."));
+}
+
+#[test]
+fn a_company_keeps_its_details() {
+    let _key = test_key();
+    let (_dir, mut crm) = open();
+    let c = crm.add_contact(By::Person, &ContactInput { company: Some("Rao Foods".into()), ..asha() }).unwrap();
+    crm.add_contact(By::Person, &ContactInput { name: Some("Ben".into()), company: Some("Reed".into()), ..Default::default() }).unwrap();
+    let id = c.company_id.unwrap();
+    let k = crm.update_company(&id, &CompanyInput { domain: Some("https://www.Rao.example/about".into()), address: Some("1 High St\nLondon".into()), country: Some("gb".into()), tax_id: Some("GB123456789".into()), phone: Some("020 7946 0000".into()), ..Default::default() }).unwrap();
+    assert_eq!((k.domain.as_str(), k.country.as_str(), crm.company(&id).unwrap() == k), ("rao.example", "GB", true));
+    for bad in [CompanyInput { name: Some("reed".into()), ..Default::default() }, CompanyInput { name: Some(" ".into()), ..Default::default() }, CompanyInput { country: Some("U1".into()), ..Default::default() }, CompanyInput { domain: Some("rao".into()), ..Default::default() }, CompanyInput { domain: Some("127.0.0.1".into()), ..Default::default() }] {
+        assert!(crm.update_company(&id, &bad).is_err(), "{bad:?}");
+    }
+    crm.update_company(&id, &CompanyInput { name: Some("Rao & Co".into()), ..Default::default() }).unwrap();
+    assert_eq!(crm.search("rao co", 9).unwrap().len(), 1);
 }
 
 // ---------- custom fields
@@ -528,7 +592,7 @@ fn grow(crm: &mut Crm, from: usize, to: usize) {
         crm.add_task(By::Person, &TaskInput { title: format!("Call {i}"), deal_id: Some(d.id), ..Default::default() }).unwrap();
         crm.add_note(By::Person, &c.id, None, "Hello").unwrap();
         if i < 100 {
-            crm.draft_email(By::Person, &c.id, None, "Hi", "Hello").unwrap();
+            crm.draft_email(By::Person, &c.id, None, "Hi", "Hello", false).unwrap();
         }
     }
 }

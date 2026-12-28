@@ -8,6 +8,7 @@ import { taskForm, taskList } from "./today.js";
 import { t, plural } from "../strings.js";
 
 let query = "";
+const parts = typed => typed.split(",").map(x => x.trim()).filter(Boolean);
 
 function contactForm(c, company = "") {
   const fields = fieldsOf("contact");
@@ -22,11 +23,21 @@ function contactForm(c, company = "") {
       { key: "tags", label: t("contact.tags"), value: c?.tags.join(", "), hint: t("contact.tagsHint") },
       { key: "do_not_contact", label: t("contact.dnc"), type: "checkbox", value: c?.do_not_contact },
       ...fields.map(f => fieldInput(f, c?.fields[f.id])),
+      // A new contact asks only for what is known at the first call.
+      ...(c ? [
+        { key: "more_emails", label: t("contact.moreEmails"), value: c.more_emails.join(", "), hint: t("contact.tagsHint") },
+        { key: "more_phones", label: t("contact.morePhones"), value: c.more_phones.join(", "), hint: t("contact.tagsHint") },
+        { key: "legal", label: t("contact.legal"), value: c.legal, hint: t("contact.legalHint"), options: ["", "individual", "company"].map(x => [x, t(`contact.legal.${x || "none"}`)]) },
+        { key: "consent", label: t("consent.title"), value: c.consent.state ?? "", options: ["", "given", "refused"].map(x => [x, t(`consent.${x || "none"}`)]) },
+        { key: "consent_source", label: t("consent.source"), value: c.consent.source, placeholder: t("consent.sourceHint") },
+        { key: "consent_day", label: t("consent.day"), type: "date", value: c.consent.day },
+      ] : []),
     ],
     save: async v => {
       const saved = await quiet("save_contact", { id: c?.id ?? null, input: {
         name: v.name, email: v.email, phone: v.phone, company: v.company, source: v.source, do_not_contact: v.do_not_contact,
-        tags: v.tags.split(",").map(x => x.trim()).filter(Boolean), fields: fieldValues(fields, v),
+        tags: parts(v.tags), fields: fieldValues(fields, v),
+        ...(c ? { more_emails: parts(v.more_emails), more_phones: parts(v.more_phones), legal: v.legal, consent: { state: v.consent, source: v.consent_source, day: v.consent_day } } : {}),
       } });
       if (c) await refresh(); else { await refresh(); setTimeout(() => go("contacts", { id: saved.id })); }
     },
@@ -57,10 +68,17 @@ async function list(main) {
   await read();
 }
 
+function companyForm(k) {
+  form({ title: k.name, yes: t("page.save"),
+    fields: [{ key: "name", label: t("contact.name"), value: k.name }, { key: "domain", label: t("company.domain"), value: k.domain, placeholder: "example.com" }, { key: "phone", label: t("contact.phone"), type: "tel", value: k.phone },
+      { key: "address", label: t("company.address"), value: k.address, rows: 3 }, { key: "country", label: t("company.country"), value: k.country, hint: t("company.countryHint") }, { key: "tax_id", label: t("company.tax"), value: k.tax_id, hint: t("company.taxHint") }],
+    save: async input => { await quiet("save_company", { id: k.id, input }); await refresh(); } });
+}
+
 /** Write an email to this contact. It becomes a draft that waits for approval like any other. */
 function writeEmail(c) {
   form({ title: t("draft.writeTo", { name: c.name }), yes: t("draft.save"), note: t("draft.saveNote"),
-    fields: [{ key: "subject", label: t("draft.subject") }, { key: "body", label: t("draft.body"), rows: 8 }],
+    fields: [{ key: "subject", label: t("draft.subject") }, { key: "body", label: t("draft.body"), rows: 8 }, { key: "marketing", label: t("draft.marketing"), type: "checkbox" }],
     save: async v => { await quiet("draft_email", { contactId: c.id, dealId: null, ...v }); say(t("draft.saved")); await refresh(); } });
 }
 
@@ -88,8 +106,11 @@ function one(main, { contact: c, company, deals, tasks, notes, drafts }) {
         el("ul", { className: "rows" }, ...notes.map(x => el("li", {}, icon("note", 18), el("div", { className: "grow" }, el("p", { className: "said" }, x.text), el("small", {}, when(x.created)))))))),
     el("div", { className: "stack side" },
       el("section", {}, el("h2", {}, t("contact.details")), el("dl", { className: "facts" },
-        fact("email", t("contact.email"), c.email), fact("phone", t("contact.phone"), c.phone),
+        fact("email", t("contact.email"), [c.email, ...c.more_emails].filter(Boolean).join(", ")), fact("phone", t("contact.phone"), [c.phone, ...c.more_phones].filter(Boolean).join(", ")),
+        c.legal ? fact("contacts", t("contact.legal"), t(`contact.legal.${c.legal}`)) : "", c.consent.state ? fact("lock", t("consent.title"), [t(`consent.${c.consent.state}`), c.consent.source, dayName(c.consent.day)].filter(Boolean).join(", ")) : "",
         c.source ? fact("lead", t("contact.source"), c.source) : "", c.tags.length ? fact("note", t("contact.tags"), c.tags.join(", ")) : "", ...fieldsOf("contact").filter(f => c.fields[f.id]).map(f => fact("note", f.name, f.kind === "date" ? dayName(c.fields[f.id]) : f.kind === "yes_no" ? t(`field.${c.fields[f.id]}`) : c.fields[f.id])), fact("clock", t("contact.since"), dayName(c.created.slice(0, 10))))),
+      company ? el("section", {}, el("div", { className: "sectionhead" }, el("h2", {}, t("contact.company")), button(t("contact.edit"), () => companyForm(company), { flat: true, ico: "edit" })), el("dl", { className: "facts" },
+        ...[["contacts", "contact.name", company.name], ["phone", "contact.phone", company.phone], ["note", "company.domain", company.domain], ["note", "company.address", company.address], ["note", "company.country", company.country], ["note", "company.tax", company.tax_id]].filter(x => x[2]).map(([ico, label, value]) => fact(ico, t(label), value)))) : "",
       el("section", {}, el("div", { className: "sectionhead" }, el("h2", {}, t("deal.title")), button(t("deal.addOne", { deal: dealWord() }), () => editDeal(null, c), { ico: "add" })),
         deals.length ? el("ul", { className: "rows" }, ...deals.map(d => el("li", {}, el("div", { className: "grow" }, el("button", { type: "button", className: "link rowname", onclick: () => editDeal(d, c) }, d.title), el("small", {}, stageOf(d)?.name)), el("span", { className: "num" }, money(d.amount, d.currency)))))
           : el("p", { className: "quiet" }, t("deal.noneHere"))),

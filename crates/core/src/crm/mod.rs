@@ -30,7 +30,7 @@ pub use file::FILE;
 pub use kernel::{mask_email, mask_phone, By, ListQuery, Page, CURRENCIES};
 pub(crate) use kernel::day;
 pub use outbox::{Action, Draft, DraftRow, DraftState, Sent};
-pub use records::{Company, Contact, ContactInput, ContactRow, Note};
+pub use records::{Company, CompanyInput, Consent, ConsentState, Contact, ContactInput, ContactRow, Legal, Note};
 pub use sales::{Column, Deal, DealInput, DealRow};
 pub use setup::{templates, Business, Outcome, Pipeline, Stage, Template};
 pub use store::{Change, Crm, Event};
