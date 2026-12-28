@@ -10,6 +10,8 @@ rest is a plan. No new product code starts until the owner has approved the desi
 |---|---|
 | [TICKETS.md](TICKETS.md) | Every phase, sprint, ticket and sub-task. One sub-task is one commit |
 | [FEATURES.md](FEATURES.md) | Every feature: built, half built or missing, and its sprint |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Modules, data design, algorithms, the no N+1 rules and speed budgets |
+| [CREATOR-OS.md](CREATOR-OS.md) | One campaign posted to Instagram, YouTube, LinkedIn and X, each in its own format |
 
 ## How work is sized
 

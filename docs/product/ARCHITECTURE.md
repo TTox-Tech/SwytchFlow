@@ -59,7 +59,7 @@ section 6 are looser.
 | Keep row encryption and hold everything in memory | Simple up to a few thousand records, slow to open and heavy after that |
 
 Costs of this choice: the build is longer (it compiles OpenSSL), Windows must be proven, and old
-databases need a one-time move. Ticket SF-01.5 does the move with a backup first. Provider sign-in
+databases need a one-time move. Ticket SF-01.1 does the move with a backup first. Provider sign-in
 tokens stay in the vault, not in this file.
 
 ## 3. Modules
