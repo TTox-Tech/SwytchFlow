@@ -1,0 +1,6 @@
+# Go advisories we accept in a binary we don't build, until a date. After that date the gate blocks again.
+# Format: <OSV id> <last accepted day, YYYY-MM-DD> <reason>
+# swytchcode-cli 2.28.5 is built with Go 1.27.5 (stdlib advisories fixed) but still links golang.org/x/mod v0.36.0.
+# Only x/mod/semver is linked; the vulnerable sumdb/tlog code is not in the binary. Reported upstream 2026-12-13.
+GO-2026-6179 2027-01-12 swy 2.28.5, x/mod v0.36.0, fixed in v0.40.0, sumdb/tlog not linked, needs upstream bump
+GO-2026-6180 2027-01-12 swy 2.28.5, x/mod v0.36.0, fixed in v0.40.0, sumdb not linked, needs upstream bump
