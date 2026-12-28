@@ -72,12 +72,53 @@ pub fn fold(text: &str) -> String {
 /// The most rows one list answers with.
 pub const MAX_PAGE: usize = 200;
 
+/// How a rule compares. Not every one fits every kind of value; `filter` knows which.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Op {
+    Has,
+    HasNot,
+    Is,
+    IsNot,
+    Empty,
+    Filled,
+    More,
+    Less,
+    Before,
+    After,
+    /// More than so many days ago.
+    Older,
+    /// In the last so many days, today included.
+    Within,
+    /// In the next so many days, today included.
+    Ahead,
+}
+
+/// One rule of a filter: a column or the id of a custom field, how to compare, and with what.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Rule {
+    pub field: String,
+    pub op: Op,
+    #[serde(default)]
+    pub value: String,
+}
+
+/// Records that fit every rule, or with `any` at least one.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Filter {
+    pub any: bool,
+    pub rules: Vec<Rule>,
+}
+
 /// Which part of a list to show.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct ListQuery {
     /// Only records that contain every word of this.
     pub search: String,
+    pub filter: Filter,
     /// A built-in order such as `name`, or the id of a custom field. Empty is the usual order.
     pub sort: String,
     pub descending: bool,

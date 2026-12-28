@@ -1,5 +1,5 @@
 // Deals on a board: one column for each stage of this business. Move one by dragging it or with its menu.
-import { el, icon, button, confirm, face, form, head, money, moneys, quiet, say } from "../ui.js";
+import { el, icon, button, confirm, dialog, face, form, head, money, moneys, picker, quiet, say } from "../ui.js";
 import { S, dealWord, fieldsOf } from "../state.js";
 import { go, refresh } from "../app.js";
 import { t, plural } from "../strings.js";
@@ -19,25 +19,34 @@ const move = async (deal, stage) => {
   try { await quiet("save_deal", { id: deal.id, input: { stage } }); await refresh(); } catch (e) { say(String(e), true); await refresh(); }
 };
 
+/** Who else is on a deal, and what they do there. */
+async function people(d) {
+  const on = await quiet("deal_people", { deal: d.id });
+  dialog({ title: t("people.on", { title: d.title }), body: [on.length ? el("ul", { className: "rows" }, ...on.map(p => el("li", {}, face(p.contact), el("div", { className: "grow" }, el("div", {}, p.contact), el("small", {}, p.role)),
+    button(t("people.off"), async () => { try { await quiet("unlink_person", { id: p.id }); await refresh(); await people(d); } catch (e) { say(String(e), true); } }, { flat: true, title: t("people.offOf", { name: p.contact }) })))) : el("p", { className: "quiet" }, t("people.none"))],
+  actions: [button(t("people.add"), () => form({ title: t("people.add"), yes: t("people.add"),
+    fields: [{ key: "contact", label: t("deal.contact"), pick: picker({ command: "crm_contacts", note: c => c.company ?? "" }) }, { key: "role", label: t("people.role"), placeholder: t("people.roleHint") }],
+    save: async v => { if (!v.contact) throw t("deal.needsContact"); await quiet("link_person", { deal: d.id, contact: v.contact, role: v.role }); await refresh(); setTimeout(() => people(d)); } }), { dark: true, ico: "add" })] });
+}
+
 /** Add a deal, or change one. */
 export async function editDeal(d, contact = null) {
   const b = S.crm.business, fields = fieldsOf("deal");
-  // shortcut: offers the first 200 contacts, until the shared search box can pick a record.
-  const people = (await quiet("crm_contacts", { query: { limit: 200 } })).rows, own = contact ?? (d && { id: d.contact_id, name: d.contact });
-  if (own && !people.some(c => c.id === own.id)) people.unshift(own);
-  if (!people.length) { say(t("deal.contactFirst")); return go("contacts"); }
-  const extra = d ? [button(t("deal.remove"), () => confirm({ title: t("deal.removeTitle", { title: d.title }), text: t("deal.removeText"), yes: t("deal.remove"), run: async () => { await quiet("delete_deal", { id: d.id }); await refresh(); } }), { flat: true })] : [];
+  const own = contact ?? (d && { id: d.contact_id, name: d.contact });
+  if (!S.crm.summary.contacts) { say(t("deal.contactFirst")); return go("contacts"); }
+  const extra = d ? [button(t("people.title"), () => people(d), { flat: true, ico: "team" }), button(t("deal.remove"), () => confirm({ title: t("deal.removeTitle", { title: d.title }), text: t("deal.removeText"), yes: t("deal.remove"), run: async () => { await quiet("delete_deal", { id: d.id }); await refresh(); } }), { flat: true })] : [];
   form({
     title: d ? d.title : t("deal.addOne", { deal: dealWord() }), yes: t(d ? "page.save" : "deal.add"), extra,
     fields: [
       { key: "title", label: t("deal.name"), value: d?.title, placeholder: t("deal.nameHint") },
-      { key: "contact_id", label: t("deal.contact"), value: own?.id ?? people[0].id, options: people.map(c => [c.id, [c.name, c.company].filter(Boolean).join(", ")]) },
+      { key: "contact_id", label: t("deal.contact"), pick: picker({ command: "crm_contacts", value: own, note: c => c.company ?? "" }) },
       { key: "amount", label: t("deal.amount"), value: d?.amount == null ? "" : String(d.amount / 100), hint: t("deal.amountHint") },
       { key: "currency", label: t("business.currency"), value: d?.currency ?? b.currency, options: S.crm.currencies.map(c => [c, t(`currency.${c}`)]) },
       { key: "stage", label: t("deal.stage"), value: d?.stage ?? b.stages.find(s => s.outcome === "open" && s.pipeline === (shown ?? s.pipeline))?.id, options: stepOptions(b) },
       ...fields.map(f => fieldInput(f, d?.fields[f.id])),
     ],
     save: async v => {
+      if (!v.contact_id) throw t("deal.needsContact");
       await quiet("save_deal", { id: d?.id ?? null, input: { title: v.title, contact_id: v.contact_id, amount: v.amount, currency: v.currency, stage: v.stage, fields: fieldValues(fields, v) } });
       await refresh();
     },

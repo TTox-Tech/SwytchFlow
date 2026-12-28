@@ -1,7 +1,7 @@
 // The CRM screens: records, history, and the drafts a person decides on.
 use super::*;
 use std::collections::BTreeMap;
-use swytchflow_core::crm::{self, Action, Activity, ActivityInput, By, Column, Company, CompanyInput, Contact, ContactCard, ContactInput, ContactRow, Deal, DealInput, DealRow, Draft, DraftRow, DraftState, Event, Field, FieldInput, FieldKind, Home, ListQuery, Moment, Note, Page, Pipeline, StageInput, Task, TaskInput, Template};
+use swytchflow_core::crm::{self, Action, Activity, ActivityInput, Alike, Bulk, By, Column, Company, CompanyCard, CompanyInput, CompanyRow, Contact, ContactCard, ContactInput, ContactRow, Deal, DealInput, DealRow, Draft, DraftRow, DraftState, Event, Field, FieldInput, FieldKind, Hit, Home, ListQuery, Moment, Note, Page, Part, PartRow, Pipeline, StageInput, Task, TaskInput, Template, View as SavedView, ViewInput};
 
 fn open() -> R<crm::Crm> {
     ctx()?.crm().map_err(e)
@@ -110,9 +110,99 @@ pub(crate) async fn delete_contact(id: String) -> R<()> {
     blocking(move || open()?.delete_contact(&id).map_err(e)).await
 }
 
+/// Change many contacts in one step. Returns how many there were.
 #[tauri::command]
-pub(crate) async fn save_company(id: String, input: CompanyInput) -> R<Company> {
-    blocking(move || open()?.update_company(&id, &input).map_err(e)).await
+pub(crate) async fn update_contacts(ids: Vec<String>, input: Bulk) -> R<usize> {
+    blocking(move || open()?.update_contacts(&ids, &input).map_err(e)).await
+}
+
+#[tauri::command]
+pub(crate) async fn duplicates() -> R<Vec<Alike>> {
+    blocking(|| open()?.duplicates().map_err(e)).await
+}
+
+#[tauri::command]
+pub(crate) async fn merge_contacts(keep: String, gone: String, take: Vec<String>) -> R<Contact> {
+    blocking(move || open()?.merge_contacts(&keep, &gone, &take).map_err(e)).await
+}
+
+#[tauri::command]
+pub(crate) async fn crm_companies(query: ListQuery) -> R<Page<CompanyRow>> {
+    blocking(move || open()?.companies(&query).map_err(e)).await
+}
+
+#[tauri::command]
+pub(crate) async fn company_card(id: String) -> R<CompanyCard> {
+    blocking(move || open()?.company_card(&id).map_err(e)).await
+}
+
+/// Add a company, or change the one with this id.
+#[tauri::command]
+pub(crate) async fn save_company(id: Option<String>, input: CompanyInput) -> R<Company> {
+    blocking(move || {
+        let mut c = open()?;
+        match id {
+            Some(id) => c.update_company(&id, &input),
+            None => c.add_company(&input),
+        }
+        .map_err(e)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn delete_company(id: String) -> R<()> {
+    blocking(move || open()?.delete_company(&id).map_err(e)).await
+}
+
+#[tauri::command]
+pub(crate) async fn crm_views(on: String) -> R<Vec<SavedView>> {
+    blocking(move || open()?.views(&on).map_err(e)).await
+}
+
+/// Save a new view of a kind of record, or change the one with this id.
+#[tauri::command]
+pub(crate) async fn save_view(id: Option<String>, on: String, input: ViewInput) -> R<SavedView> {
+    blocking(move || {
+        let mut c = open()?;
+        match id {
+            Some(id) => c.update_view(&id, input),
+            None => c.add_view(&on, input),
+        }
+        .map_err(e)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn delete_view(id: String) -> R<()> {
+    blocking(move || open()?.remove_view(&id).map_err(e)).await
+}
+
+/// A few records of every kind that contain what was typed.
+#[tauri::command]
+pub(crate) async fn crm_search(words: String) -> R<Vec<Hit>> {
+    blocking(move || open()?.search(&words, 5).map_err(e)).await
+}
+
+#[tauri::command]
+pub(crate) async fn crm_deal(id: String) -> R<Deal> {
+    blocking(move || open()?.deal(&id).map_err(e)).await
+}
+
+#[tauri::command]
+pub(crate) async fn deal_people(deal: String) -> R<Vec<PartRow>> {
+    blocking(move || open()?.deal_people(&deal).map_err(e)).await
+}
+
+#[tauri::command]
+pub(crate) async fn link_person(deal: String, contact: String, role: String) -> R<Part> {
+    blocking(move || open()?.link_person(&deal, &contact, &role).map_err(e)).await
+}
+
+#[tauri::command]
+pub(crate) async fn unlink_person(id: String) -> R<()> {
+    blocking(move || open()?.unlink_person(&id).map_err(e)).await
 }
 
 #[tauri::command]

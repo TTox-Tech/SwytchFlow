@@ -110,7 +110,7 @@ fn search_finds_by_any_word_and_companies_are_shared() {
     deal_for(&mut crm, &a.id);
     let ids = |q: &str| crm.search(q, 10).unwrap().into_iter().map(|h| h.title).collect::<Vec<_>>();
     assert_eq!(ids("ASHA"), ["Asha Rao", "Website"]);
-    assert_eq!(ids("foods"), ["Asha Rao", "Ben"]);
+    assert_eq!(ids("foods"), ["Asha Rao", "Ben", "Rao Foods"]);
     assert_eq!(ids("asha vip"), ["Asha Rao"]);
     assert!(ids("  ").is_empty() && ids("nobody").is_empty());
     let again = crm.add_contact(By::Person, &asha()).unwrap_err().to_string();
@@ -381,7 +381,7 @@ fn search_works_in_hindi_by_phone_and_follows_renames() {
     assert_eq!((n(&crm, "9198765"), n(&crm, "43210"), n(&crm, "rao web")), (1, 1, 0));
     assert!(["\"", "* OR", "-", "()", "a\"b NEAR("].iter().all(|q| crm.search(q, 10).is_ok()), "typed text is never a query language");
     crm.update_contact(By::Person, &a.id, &ContactInput { name: Some("Priya".into()), company: Some("Sunrise".into()), ..Default::default() }).unwrap();
-    assert_eq!((n(&crm, "प्रिया"), n(&crm, "priya"), n(&crm, "rao"), n(&crm, "sunrise")), (0, 2, 0, 1));
+    assert_eq!((n(&crm, "प्रिया"), n(&crm, "priya"), n(&crm, "rao"), n(&crm, "sunrise")), (0, 2, 1, 2), "Rao Foods is still a company");
     crm.delete_deal(&d.id).unwrap();
     assert_eq!(n(&crm, "priya"), 1);
     assert_eq!(crm.contacts(&ListQuery { search: "sun pri".into(), ..Default::default() }).unwrap().rows[0].company.as_deref(), Some("Sunrise"));
@@ -507,7 +507,7 @@ fn a_backup_opens_on_another_computer_with_its_passphrase() {
         Crm::restore(dir, &saved, PASS).unwrap();
         let mut crm = Crm::open(dir).unwrap();
         assert_eq!((crm.contact(&c.id).unwrap(), crm.history(99).unwrap()), (c.clone(), history));
-        assert_eq!((crm.search("rao", 9).unwrap().len(), crm.home().unwrap().summary.open_deals), (2, 1));
+        assert_eq!((crm.search("rao", 9).unwrap().len(), crm.home().unwrap().summary.open_deals), (3, 1));
         assert!(crm.approve_and_send(&d.id, &d.hash, |_| panic!("it may have been sent since the backup")).is_err());
         assert_eq!(crm.draft(&d.id).unwrap().state, DraftState::Unknown);
         crm.undo(crm.history(1).unwrap()[0].seq).unwrap();
@@ -574,6 +574,16 @@ fn an_upgrade_keeps_a_copy_and_a_broken_one_changes_nothing() {
     assert!(Crm::open(dir.path()).is_err(), "an older app leaves newer data alone");
     std::fs::copy(dir.path().join(format!("crm-before-version-{}.db", had + 1)), dir.path().join(FILE)).unwrap();
     assert_eq!(Crm::open(dir.path()).unwrap().contact(&c.id).unwrap(), c);
+}
+
+#[test]
+fn companies_saved_before_they_had_a_search_are_found() {
+    let mut db = super::file::settle(rusqlite::Connection::open_in_memory().unwrap()).unwrap();
+    super::file::upgrade(&mut db, None, &super::schema::STEPS[..1]).unwrap();
+    db.execute("INSERT INTO companies (id, name, domain, address, phone, country, tax_id, created) VALUES ('k', 'Kaveri Foods', '', 'Pune', '', '', '', '')", []).unwrap();
+    super::file::upgrade(&mut db, None, super::schema::STEPS).unwrap();
+    let n: i64 = db.query_row("SELECT count(*) FROM company_text WHERE text MATCH 'kaveri AND pune'", [], |r| r.get(0)).unwrap();
+    assert_eq!(n, 1);
 }
 
 // ---------- timeline
@@ -685,7 +695,7 @@ fn a_company_keeps_its_details() {
         assert!(crm.update_company(&id, &bad).is_err(), "{bad:?}");
     }
     crm.update_company(&id, &CompanyInput { name: Some("Rao & Co".into()), ..Default::default() }).unwrap();
-    assert_eq!(crm.search("rao co", 9).unwrap().len(), 1);
+    assert_eq!(crm.search("rao co", 9).unwrap().into_iter().map(|h| h.kind).collect::<Vec<_>>(), ["contact", "company"]);
 }
 
 // ---------- custom fields
@@ -809,6 +819,12 @@ fn screens(contact: &str, field: &str) -> Vec<Screen> {
             drop(c.contacts(&ListQuery { after, ..Default::default() }).unwrap())
         })),
         ("contacts, searched", Box::new(|c| drop(c.contacts(&ListQuery { search: "person 1".into(), ..Default::default() }).unwrap()))),
+        ("contacts, filtered", Box::new(|c| drop(c.contacts(&ListQuery { filter: quiet_in("Pune"), ..Default::default() }).unwrap()))),
+        ("companies", Box::new(|c| drop(c.companies(&ListQuery::default()).unwrap()))),
+        ("companies, searched", Box::new(|c| drop(c.companies(&ListQuery { search: "company 1".into(), ..Default::default() }).unwrap()))),
+        ("company", Box::new(|c| drop(c.company_card(&c.companies(&ListQuery { limit: 1, ..Default::default() }).unwrap().rows[0].company.id).unwrap()))),
+        ("duplicates", Box::new(|c| drop(c.duplicates().unwrap()))),
+        ("views", Box::new(|c| drop(c.views("contact").unwrap()))),
         ("deals", Box::new(|c| drop(c.deals(&ListQuery::default()).unwrap()))),
         ("deals by amount", Box::new(|c| drop(c.deals(&ListQuery { sort: "amount".into(), ..Default::default() }).unwrap()))),
         ("deals by a custom field", Box::new(move |c| drop(c.deals(&ListQuery { sort: field.clone(), limit: 5, ..Default::default() }).unwrap()))),
@@ -859,12 +875,260 @@ fn a_screen_asks_the_same_number_of_questions_for_any_amount_of_data() {
                 let what = step.strip_prefix("SCAN ").unwrap_or("");
                 let table = what.split(' ').next().unwrap_or("");
                 let ordered = sql.contains("LIMIT") && what.contains("USING") && what.contains("INDEX") || (table == "e" && sql.contains("LIMIT"));
-                let small = ["business", "pipelines", "stages", "fields"].iter().any(|t| sql.contains(&format!("FROM {t} r")));
+                let small = ["business", "pipelines", "stages", "fields", "views"].iter().any(|t| sql.contains(&format!("FROM {t} r")));
                 let counted = sql.starts_with("SELECT (SELECT count(*) FROM contacts)");
                 assert!(!growing.iter().any(|g| g.trim() == table) || ordered || small || counted, "{name}: {step}\n{sql}\n{plan:#?}");
             }
         }
     }
+}
+
+#[test]
+fn lists_stay_fast_at_10_000_contacts() {
+    let _key = test_key();
+    let (_dir, crm) = open();
+    // Straight into the tables: this is about reading.
+    crm.db().execute_batch(
+        "PRAGMA synchronous = OFF; BEGIN;
+         WITH RECURSIVE i(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM i WHERE n < 2000)
+         INSERT INTO companies (id, name, domain, address, phone, country, tax_id, created) SELECT 'k' || n, 'Company ' || n, '', CASE n % 50 WHEN 0 THEN 'MG Road, Pune' ELSE 'Delhi' END, '', 'IN', '', '2026-01-01T00:00:00Z' FROM i;
+         WITH RECURSIVE i(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM i WHERE n < 10000)
+         INSERT INTO contacts (id, name, email, more_emails, phone, more_phones, company_id, role, legal, source, tags, do_not_contact, consent, fields, created, updated)
+         SELECT 'c' || n, 'Person ' || n, 'p' || n || '@x.example', '[]', '98' || (10000000 + n), '[]', 'k' || (n % 2000 + 1), '', '', '', '[]', 0, '{\"state\":\"\",\"source\":\"\",\"day\":\"\"}', '{}', '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z' FROM i;
+         INSERT INTO notes SELECT 'n' || n, 'Hello', id, NULL, '2026-02-01T00:00:00Z' FROM contacts;
+         INSERT INTO activities SELECT 'a' || n, 'call', '', '', '2026-03-01T00:00:00Z', NULL, id, NULL, '2026-03-01T00:00:00Z' FROM contacts;
+         COMMIT; ANALYZE;",
+    ).unwrap();
+    let mut took = vec![];
+    let mut time = |what: &'static str, run: &dyn Fn() -> usize| {
+        let from = std::time::Instant::now();
+        let n = run();
+        took.push((what, n, from.elapsed().as_millis()));
+    };
+    let q = ListQuery::default();
+    let find = |rule: &[(&str, Op, &str)]| ListQuery { filter: filter(rule), ..Default::default() };
+    time("first page", &|| crm.contacts(&q).unwrap().rows.len());
+    time("search", &|| crm.contacts(&ListQuery { search: "person 99".into(), ..Default::default() }).unwrap().rows.len());
+    time("quiet in Pune", &|| crm.contacts(&ListQuery { filter: quiet_in("Pune"), ..Default::default() }).unwrap().rows.len());
+    // Nothing matches, so every contact is looked at.
+    time("no match", &|| crm.contacts(&find(&[("last_touch", Op::Within, "1"), ("place", Op::Has, "Goa")])).unwrap().rows.len());
+    time("companies", &|| crm.companies(&q).unwrap().rows.len());
+    time("duplicates", &|| crm.duplicates().unwrap().len());
+    println!("{took:?}");
+    assert_eq!(took.iter().map(|t| t.1).collect::<Vec<_>>(), [50, 50, 50, 0, 50, 0]);
+    // The target is 50 ms in the real app. This is an unoptimised build on a shared machine.
+    assert!(took.iter().all(|t| t.2 < 1000), "{took:?}");
+}
+
+// ---------- companies, filters, views, and many contacts at once
+
+fn filter(rules: &[(&str, Op, &str)]) -> Filter {
+    Filter { any: false, rules: rules.iter().map(|(f, op, v)| Rule { field: (*f).into(), op: *op, value: (*v).into() }).collect() }
+}
+
+fn quiet_in(city: &str) -> Filter {
+    filter(&[("last_touch", Op::Older, "14"), ("place", Op::Has, city)])
+}
+
+/// Names that a filter leaves, in order.
+fn left(crm: &Crm, f: Filter) -> Vec<String> {
+    crm.contacts(&ListQuery { filter: f, ..Default::default() }).unwrap().rows.into_iter().map(|r| r.contact.name).collect()
+}
+
+#[test]
+fn companies_have_a_list_a_page_and_can_be_removed() {
+    let _key = test_key();
+    let (_dir, mut crm) = open();
+    let k = crm.add_company(&CompanyInput { name: Some("Kaveri Foods".into()), domain: Some("https://www.kaveri.example/about".into()), address: Some("FC Road, Pune".into()), ..Default::default() }).unwrap();
+    assert!(crm.add_company(&CompanyInput { name: Some("kaveri  FOODS".into()), ..Default::default() }).is_err(), "one company, one name");
+    let c = crm.add_contact(By::Person, &ContactInput { company: Some("kaveri foods".into()), role: Some("Owner".into()), ..asha() }).unwrap();
+    let d = deal_for(&mut crm, &c.id);
+    let row = |crm: &Crm, q: &str| crm.companies(&ListQuery { search: q.into(), ..Default::default() }).unwrap().rows.pop();
+    let found = row(&crm, "pune").unwrap();
+    assert_eq!((found.company.id.as_str(), found.people, found.open_deals), (k.id.as_str(), 1, 1));
+    let card = crm.company_card(&k.id).unwrap();
+    assert_eq!((card.people[0].role.as_str(), card.people_count, card.deals[0].deal.id.as_str()), ("Owner", 1, d.id.as_str()));
+    crm.update_company(&k.id, &CompanyInput { address: Some("Goa".into()), ..Default::default() }).unwrap();
+    assert!(row(&crm, "pune").is_none() && row(&crm, "goa").is_some(), "search follows a change");
+    crm.delete_company(&k.id).unwrap();
+    assert_eq!((crm.contact(&c.id).unwrap().company_id, row(&crm, "goa").is_none()), (None, true), "its people stay");
+    crm.undo(crm.history(1).unwrap()[0].seq).unwrap();
+    assert_eq!(crm.contact(&c.id).unwrap().company_id, Some(k.id));
+    assert!(row(&crm, "goa").is_some());
+}
+
+#[test]
+fn a_filter_joins_rules_and_knows_custom_fields() {
+    let _key = test_key();
+    let (_dir, mut crm) = open();
+    let (city, seats, since) = (field(&mut crm, "contact", "City", FieldKind::Text, &[]), field(&mut crm, "contact", "Seats", FieldKind::Number, &[]), field(&mut crm, "contact", "Since", FieldKind::Date, &[]));
+    let mut add = |name: &str, tags: &[&str], fields: &[(&Field, &str)]| {
+        let input = ContactInput { name: Some(name.into()), tags: Some(tags.iter().map(|t| (*t).into()).collect()), fields: Some(fields.iter().map(|(f, v)| (f.id.clone(), (*v).into())).collect()), ..Default::default() };
+        crm.add_contact(By::Person, &input).unwrap().id
+    };
+    let old = add("Asha", &["VIP"], &[(&city, "Pune"), (&seats, "9"), (&since, "2024-05-01")]);
+    add("Bela", &["vip", "new"], &[(&city, "pune city"), (&seats, "10")]);
+    add("Chand", &[], &[(&city, "Delhi")]);
+    crm.db().execute("UPDATE contacts SET created = '2026-01-01T00:00:00Z' WHERE id = ?1", [&old]).unwrap();
+    let id = |f: &Field| f.id.clone();
+    for (rules, want) in [
+        (vec![(id(&city), Op::Has, "PUNE")], vec!["Asha", "Bela"]),
+        (vec![(id(&city), Op::Is, "pune")], vec!["Asha"]),
+        (vec![("last_touch".into(), Op::Older, "14"), (id(&city), Op::Has, "pune")], vec!["Asha"]),
+        (vec![("created".into(), Op::Within, "7")], vec!["Bela", "Chand"]),
+        (vec![(id(&seats), Op::More, "9")], vec!["Bela"]),
+        (vec![(id(&seats), Op::Less, "10")], vec!["Asha"]),
+        (vec![(id(&seats), Op::Empty, "")], vec!["Chand"]),
+        (vec![(id(&since), Op::Before, "2025-01-01")], vec!["Asha"]),
+        (vec![("tags".into(), Op::Has, "vip")], vec!["Asha", "Bela"]),
+        (vec![("tags".into(), Op::HasNot, "new")], vec!["Asha", "Chand"]),
+        (vec![("tags".into(), Op::Empty, "")], vec!["Chand"]),
+        (vec![("open_deals".into(), Op::Is, "0"), ("next_task".into(), Op::Empty, "")], vec!["Asha", "Bela", "Chand"]),
+        (vec![("name".into(), Op::Has, "' OR 1=1 --")], vec![]),
+    ] {
+        let f: Vec<_> = rules.iter().map(|(f, op, v)| (f.as_str(), *op, *v)).collect();
+        assert_eq!(left(&crm, filter(&f)), want, "{f:?}");
+    }
+    let either = Filter { any: true, ..filter(&[(&city.id, Op::Has, "delhi"), (&seats.id, Op::Is, "9")]) };
+    assert_eq!(left(&crm, either.clone()), ["Asha", "Chand"]);
+    // Sorted by a custom field, page by page, the filter still holds.
+    assert_eq!(walk(&crm, &ListQuery { filter: either, sort: seats.id.clone(), limit: 1, ..Default::default() }), ["Asha", "Chand"]);
+    for bad in [("nothing", Op::Is, "x"), ("name", Op::More, "1"), ("created", Op::Before, "soon"), ("open_deals", Op::More, "many"), ("name", Op::Has, " "), ("created", Op::Older, "-3")] {
+        assert!(crm.contacts(&ListQuery { filter: filter(&[bad]), ..Default::default() }).is_err(), "{bad:?}");
+    }
+}
+
+#[test]
+fn a_view_keeps_its_filter_and_says_when_a_field_is_gone() {
+    let _key = test_key();
+    let (dir, mut crm) = open();
+    let city = field(&mut crm, "contact", "City", FieldKind::Text, &[]);
+    let look = Look { filter: filter(&[("last_touch", Op::Older, "14"), (&city.id, Op::Has, "Pune")]), columns: vec!["phone".into()], ..Default::default() };
+    let v = crm.add_view("contact", ViewInput { name: Some("Quiet in Pune".into()), look: Some(look.clone()), ..Default::default() }).unwrap();
+    drop(crm);
+    let mut crm = Crm::open(dir.path()).unwrap();
+    assert_eq!(crm.views("contact").unwrap(), std::slice::from_ref(&v));
+    assert_eq!((v.look, v.pinned, crm.views("company").unwrap().len()), (look, true, 0));
+    let named = |n: &str| ViewInput { name: Some(n.into()), ..Default::default() };
+    assert!(crm.add_view("contact", named("quiet in pune")).is_err() && crm.add_view("contact", named(" ")).is_err() && crm.add_view("task", named("x")).is_err());
+    let bad = Look { filter: filter(&[("nothing", Op::Is, "x")]), ..Default::default() };
+    assert!(crm.update_view(&v.id, ViewInput { look: Some(bad), ..Default::default() }).is_err());
+    assert!(!crm.update_view(&v.id, ViewInput { pinned: Some(false), ..Default::default() }).unwrap().pinned);
+    crm.update_field(&city.id, &FieldInput { removed: Some(true), ..Default::default() }).unwrap();
+    let f = crm.views("contact").unwrap()[0].look.filter.clone();
+    assert!(crm.contacts(&ListQuery { filter: f, ..Default::default() }).unwrap_err().to_string().contains("not there any more"));
+    crm.update_view(&v.id, named("Pune")).unwrap();
+    crm.remove_view(&v.id).unwrap();
+    assert!(crm.views("contact").unwrap().is_empty());
+    crm.undo(crm.history(1).unwrap()[0].seq).unwrap();
+    assert_eq!(crm.views("contact").unwrap()[0].name, "Pune");
+}
+
+#[test]
+fn many_contacts_change_in_one_step() {
+    let _key = test_key();
+    let (_dir, mut crm) = open();
+    let f = field(&mut crm, "contact", "City", FieldKind::Text, &[]);
+    let ids: Vec<String> = ["A", "B", "C"].iter().map(|n| person(&mut crm, n).id).collect();
+    crm.update_contact(By::Person, &ids[0], &ContactInput { tags: Some(vec!["old".into(), "keep".into()]), ..Default::default() }).unwrap();
+    let before: Vec<Contact> = ids.iter().map(|i| crm.contact(i).unwrap()).collect();
+    let bulk = Bulk { add_tags: vec!["diwali".into()], remove_tags: vec!["old".into()], source: Some("Fair".into()), company: Some("New Co".into()), fields: Values::from([(f.id.clone(), "Pune".into())]), ..Default::default() };
+    assert_eq!(crm.update_contacts(&ids[..2], &bulk).unwrap(), 2);
+    let (a, b) = (crm.contact(&ids[0]).unwrap(), crm.contact(&ids[1]).unwrap());
+    assert_eq!((a.tags, a.source.as_str(), &a.fields[&f.id]), (vec!["diwali".into(), "keep".into()], "Fair", &"Pune".to_owned()));
+    assert!(a.company_id.is_some() && a.company_id == b.company_id, "one new company for both");
+    assert_eq!(crm.contact(&ids[2]).unwrap(), before[2]);
+    crm.undo(crm.history(1).unwrap()[0].seq).unwrap();
+    assert_eq!(ids.iter().map(|i| crm.contact(i).unwrap()).collect::<Vec<_>>(), before);
+    assert!(crm.companies(&ListQuery::default()).unwrap().rows.is_empty());
+    assert!(crm.update_contacts(&[], &bulk).is_err() && crm.update_contacts(&["gone".into()], &bulk).is_err());
+}
+
+#[test]
+fn likely_duplicates_share_a_number_or_a_name() {
+    let _key = test_key();
+    let (_dir, mut crm) = open();
+    let mut add = |name: &str, phone: &str, company: &str| crm.add_contact(By::Person, &ContactInput { name: Some(name.into()), phone: Some(phone.into()), company: Some(company.into()), ..Default::default() }).unwrap().id;
+    let (a, b) = (add("Asha Rao", "+91 98765 43210", ""), add("A. Rao", "098765-43210", ""));
+    let (c, d) = (add("Tom Reed", "", "Reed & Co"), add("tom  reed", "", ""));
+    add("Rahul Sharma", "", "One Ltd");
+    add("Rahul Sharma", "", "Two Ltd");
+    let found: Vec<(&str, Vec<String>)> = crm.duplicates().unwrap().into_iter().map(|g| (g.why, g.contacts.into_iter().map(|c| c.id).collect())).collect();
+    assert_eq!(found.len(), 2, "two companies, two people");
+    let same = |g: &[String], x: &str, y: &str| g.len() == 2 && g.iter().any(|i| i == x) && g.iter().any(|i| i == y);
+    assert!(found[0].0 == "phone" && same(&found[0].1, &a, &b));
+    assert!(found[1].0 == "name" && same(&found[1].1, &c, &d));
+}
+
+/// Every row of the tables a merge touches, to compare before and after.
+fn everything(crm: &Crm) -> Vec<String> {
+    let mut out = vec![];
+    for t in ["contacts", "companies", "deals", "deal_people", "tasks", "notes", "activities", "drafts", "addresses", "field_values"] {
+        let mut q = crm.db().prepare(&format!("SELECT * FROM {t}")).unwrap();
+        let n = q.column_count();
+        // A row that was removed and put back gets another number inside the file; nothing uses it.
+        let from = usize::from(q.column_name(0).unwrap() == "n");
+        let mut rows: Vec<String> = q.query_map([], |r| Ok((from..n).map(|i| format!("{:?}", r.get_ref(i).unwrap())).collect::<Vec<_>>().join("|"))).unwrap().map(|r| format!("{t}: {}", r.unwrap())).collect();
+        rows.sort();
+        out.extend(rows);
+    }
+    out
+}
+
+#[test]
+fn a_merge_loses_nothing_and_undo_takes_all_of_it_back() {
+    let _key = test_key();
+    let (_dir, mut crm) = open();
+    let f = field(&mut crm, "contact", "City", FieldKind::Text, &[]);
+    let a = crm.add_contact(By::Person, &ContactInput { phone: Some("+91 98765 43210".into()), tags: Some(vec!["vip".into()]), ..asha() }).unwrap();
+    let b = crm.add_contact(By::Person, &ContactInput { name: Some("Asha R".into()), email: Some("asha@work.example".into()), more_emails: Some(vec!["a@old.example".into()]), company: Some("Kaveri".into()), role: Some("Owner".into()), tags: Some(vec!["diwali".into()]),
+        consent: Some(Consent { state: ConsentState::Refused, ..Default::default() }), fields: Some(Values::from([(f.id.clone(), "Pune".into())])), ..Default::default() }).unwrap();
+    let c = person(&mut crm, "Tom");
+    let (mine, theirs, toms) = (deal_for(&mut crm, &a.id), deal_for(&mut crm, &b.id), deal_for(&mut crm, &c.id));
+    // Both sit on Tom's deal, and each on the other's.
+    for (d, who) in [(&toms, &a), (&toms, &b), (&mine, &b), (&theirs, &a)] {
+        crm.link_person(&d.id, &who.id, "Decides").unwrap();
+    }
+    for who in [&a, &b] {
+        crm.add_note(By::Person, &who.id, None, &format!("About {}", who.name)).unwrap();
+        crm.add_task(By::Person, &TaskInput { title: "Call".into(), contact_id: Some(who.id.clone()), ..Default::default() }).unwrap();
+    }
+    crm.add_activity(By::Person, &ActivityInput { kind: ActivityKind::Call, contact_id: b.id.clone(), deal_id: None, title: "Hello".into(), text: String::new(), at: "2026-12-01T10:00:00+05:30".into(), minutes: None }).unwrap();
+    let before = everything(&crm);
+    assert!(crm.merge_contacts(&a.id, &a.id, &[]).is_err() && crm.merge_contacts(&a.id, &b.id, &["shoe size".into()]).is_err());
+    let m = crm.merge_contacts(&a.id, &b.id, &["email".into()]).unwrap();
+    assert_eq!((m.id.as_str(), m.name.as_str(), m.email.as_str(), m.role.as_str()), (a.id.as_str(), "Asha Rao", "asha@work.example", "Owner"));
+    assert_eq!((m.more_emails.clone(), m.tags.clone(), &m.fields[&f.id]), (vec!["asha@rao.example".into(), "a@old.example".into()], vec!["diwali".into(), "vip".into()], &"Pune".to_owned()));
+    assert_eq!(m.consent.state, ConsentState::Refused, "a no stays a no");
+    let card = crm.contact_card(&a.id).unwrap();
+    assert_eq!((card.deals.len(), card.notes.len(), card.tasks.len(), card.parts.len()), (2, 2, 2, 1));
+    assert_eq!(crm.contact_timeline(&a.id, None, 30).unwrap().rows.iter().filter(|m| m.title == "Hello").count(), 1);
+    assert!(crm.contact(&b.id).is_err());
+    crm.undo(crm.history(1).unwrap()[0].seq).unwrap();
+    assert_eq!(everything(&crm), before);
+    // Whoever has a mail on its way is left alone.
+    let draft = crm.draft_email(By::Person, &a.id, None, "Hi", "Hello", false).unwrap();
+    crm.db().execute("UPDATE drafts SET state = 'sending' WHERE id = ?1", [&draft.id]).unwrap();
+    assert!(crm.merge_contacts(&b.id, &a.id, &[]).is_err() && crm.merge_contacts(&a.id, &b.id, &[]).is_err());
+}
+
+#[test]
+fn a_deal_knows_who_else_is_on_it() {
+    let _key = test_key();
+    let (_dir, mut crm) = open();
+    let (a, b) = (person(&mut crm, "Asha"), person(&mut crm, "Tom"));
+    let d = deal_for(&mut crm, &a.id);
+    assert!(crm.link_person(&d.id, &a.id, "Pays").is_err(), "the contact is on it already");
+    crm.link_person(&d.id, &b.id, "Pays").unwrap();
+    crm.link_person(&d.id, &b.id, "Signs").unwrap();
+    let on = crm.deal_people(&d.id).unwrap();
+    assert_eq!((on.len(), on[0].contact.as_str(), on[0].part.role.as_str()), (1, "Tom", "Signs"));
+    assert_eq!(crm.contact_card(&b.id).unwrap().parts[0].deal, d.title);
+    crm.update_deal(By::Person, &d.id, &DealInput { contact_id: Some(b.id.clone()), ..Default::default() }).unwrap();
+    assert!(crm.deal_people(&d.id).unwrap().is_empty(), "the owner has no second part");
+    crm.undo(crm.history(1).unwrap()[0].seq).unwrap();
+    crm.unlink_person(&on[0].part.id).unwrap();
+    assert!(crm.deal_people(&d.id).unwrap().is_empty());
 }
 
 // ---------- the move from the first form of the file

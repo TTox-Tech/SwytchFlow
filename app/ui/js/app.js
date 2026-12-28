@@ -5,6 +5,7 @@ import { locked, business } from "./screens/setup.js";
 import signin from "./screens/signin.js";
 import today from "./screens/today.js";
 import contacts from "./screens/contacts.js";
+import companies from "./screens/companies.js";
 import deals from "./screens/deals.js";
 import approvals from "./screens/approvals.js";
 import assistant, { newChat } from "./screens/assistant.js";
@@ -14,7 +15,7 @@ import { PLACES, assistant as panel, build, close, counts, docked, find, moved }
 import { autoStartHermes, chatOn } from "./gateway.js";
 import { t, applyStrings } from "./strings.js";
 
-const SCREENS = { locked, business, signin, today, contacts, deals, approvals, assistant, apps, settings };
+const SCREENS = { locked, business, signin, today, contacts, companies, deals, approvals, assistant, apps, settings };
 // Pages that come before the app: no menu, no shortcuts.
 const GATES = ["locked", "business", "signin"];
 let current = null, shown = {};
@@ -57,6 +58,18 @@ export async function refresh(opts = {}) {
   return go(current, { ...shown, ...opts, focus: false });
 }
 
+/** After a change: draw the page again, say what was done, and offer to take it back. */
+export async function done(opts = {}, name = current) {
+  await load();
+  await go(name, { ...shown, ...opts, focus: false });
+  const [last] = await quiet("crm_history", { limit: 1 });
+  if (last?.by !== "person" || last.undoes) return;
+  say(last.what, false, { label: t("history.undo"), ico: "undo", run: async () => {
+    try { say(await quiet("undo_change", { seq: last.seq })); } catch (e) { return say(String(e), true); }
+    await refresh();
+  } });
+}
+
 // The assistant works in the same CRM, so a change can come from outside this window. Nothing is
 // redrawn under an open dialog, a field in use, or the chat (which has its own live view).
 let late = false;
@@ -66,7 +79,7 @@ async function follow() {
   if (inUse()) { late = true; return; }
   late = false;
   try {
-    if (["today", "contacts", "deals", "approvals"].includes(current)) return await refresh();
+    if (["today", "contacts", "companies", "deals", "approvals"].includes(current)) return await refresh();
     await load();
     counts();
   } catch { /* the next change, or the next click, says why */ }
@@ -74,7 +87,7 @@ async function follow() {
 listen("crm-changed", follow);
 document.addEventListener("focusout", () => { if (late) setTimeout(() => { if (late) follow(); }, 200); });
 
-const SHORTCUTS = [["Ctrl+K", "find"], ["Alt+1 … Alt+7", "places"], ["Ctrl+J", "panel"], ["Ctrl+N", "newChat"], ["Escape", "escape"], ["?", "list"]];
+const SHORTCUTS = [["Ctrl+K", "find"], ["Alt+1 … Alt+8", "places"], ["Ctrl+J", "panel"], ["Ctrl+N", "newChat"], ["Escape", "escape"], ["?", "list"]];
 export function showShortcuts() {
   const d = dialog({ title: t("shortcuts.title"), body: [el("div", { className: "shortcuts" }, ...SHORTCUTS.flatMap(([k, v]) => [el("kbd", {}, k), el("span", {}, t(`shortcuts.${v}`))])),
     el("p", { className: "quiet small" }, t("shortcuts.never"))], actions: [button(t("page.close"), () => d.close())] });
@@ -82,7 +95,7 @@ export function showShortcuts() {
 document.addEventListener("keydown", ev => {
   if ($("#app").classList.contains("gate") || $("dialog[open]")) return;
   const typing = ev.target.closest("input, textarea, select");
-  if (ev.altKey && !ev.ctrlKey && !ev.metaKey && /^[1-7]$/.test(ev.key)) { ev.preventDefault(); return go(PLACES[ev.key - 1]); }
+  if (ev.altKey && !ev.ctrlKey && !ev.metaKey && /^[1-8]$/.test(ev.key)) { ev.preventDefault(); return go(PLACES[ev.key - 1]); }
   if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && ev.key.toLowerCase() === "n" && chatOn()) {
     ev.preventDefault();
     newChat();

@@ -19,10 +19,10 @@ for (const f of fs.readdirSync(path.join(UI, "js"), { recursive: true }).filter(
 
 // Runs in the page. Only what the screens rely on; the real rules are tested in Rust.
 function backend() {
-  const store = JSON.parse(sessionStorage.getItem("db") || "null") ?? { business: null, contacts: [], companies: [], deals: [], tasks: [], drafts: [], notes: [], activities: [], history: [] };
+  const store = JSON.parse(sessionStorage.getItem("db") || "null") ?? { business: null, contacts: [], companies: [], deals: [], tasks: [], drafts: [], notes: [], activities: [], history: [], views: [], parts: [] };
   const stage = (name, outcome) => ({ id: name.toLowerCase().replaceAll(" ", "_"), pipeline: "main", name, outcome });
-  const templates = [{ id: "general", name: "Any business", deal: "Deal", stages: ["New", "Talking", "Quote sent", "Deciding"], won: "Won", lost: "Lost", fields: [] },
-    { id: "agency", name: "Agency or freelancer", deal: "Project", stages: ["Enquiry", "Discovery call", "Proposal sent", "Negotiation"], won: "Signed", lost: "Lost", fields: ["Service"] }];
+  const templates = [{ id: "general", name: "Any business", deal: "Deal", stages: ["New", "Talking", "Quote sent", "Deciding"], won: "Won", lost: "Lost", quiet_days: 14, fields: [] },
+    { id: "agency", name: "Agency or freelancer", deal: "Project", stages: ["Enquiry", "Discovery call", "Proposal sent", "Negotiation"], won: "Signed", lost: "Lost", quiet_days: 14, fields: ["Service"] }];
   let ids = 100;
   const now = () => new Date().toISOString(), id = () => `x${++ids}`;
   const did = (what, by = "person") => store.history.unshift({ seq: ++ids, at: now(), by, what, undone: false });
@@ -45,19 +45,34 @@ function backend() {
       for (const d of store.deals) { const x = stages[d.stage] ??= [0, {}]; x[0]++; if (d.amount != null) x[1][d.currency] = (x[1][d.currency] ?? 0) + d.amount; }
       const open = store.deals.filter(d => outcome(d) === "open");
       return structuredClone({ business: store.business, templates, currencies: ["INR", "USD", "GBP"], tasks: store.tasks.filter(x => !x.done).map(named), waiting: store.drafts.filter(needs).map(named),
-        summary: { contacts: store.contacts.length, open_deals: open.length, open_value: value(open), won_deals: 0, won_value: {}, open_tasks: 0, waiting_drafts: 0, stages } });
+        summary: { contacts: store.contacts.length, companies: store.companies.length, open_deals: open.length, open_value: value(open), won_deals: 0, won_value: {}, open_tasks: 0, waiting_drafts: 0, stages } });
     },
     crm_contacts: ({ query }) => {
       const rows = store.contacts.map(c => ({ ...c, company: company(c)?.name ?? "", next_task: "", next_due: "", open_deals: 0 }));
       if (window.broken) throw "The disk is full.";
       rows.sort((a, b) => a.name.localeCompare(b.name) * (query.descending ? -1 : 1));
-      return { rows: rows.filter(c => JSON.stringify(c).toLowerCase().includes((query.search ?? "").toLowerCase())), next: null };
+      const fits = c => (query.filter?.rules ?? []).every(r => { const v = String({ place: company(c)?.address, last_touch: c.created }[r.field] ?? c[r.field] ?? ""); return r.op === "has" ? v.toLowerCase().includes(r.value.toLowerCase()) : r.op === "empty" ? !v : r.op === "older" ? v && v < new Date(Date.now() - r.value * 864e5).toISOString() : true; });
+      return { rows: rows.filter(c => fits(c) && JSON.stringify(c).toLowerCase().includes((query.search ?? "").toLowerCase())), next: null };
     },
+    crm_companies: ({ query }) => ({ rows: store.companies.map(k => ({ ...k, people: store.contacts.filter(c => c.company_id === k.id).length, open_deals: 0 })).filter(k => JSON.stringify(k).toLowerCase().includes((query.search ?? "").toLowerCase())), next: null }),
+    company_card: a => { const k = store.companies.find(x => x.id === a.id), people = store.contacts.filter(c => c.company_id === a.id); if (!k) throw "That company is gone."; return structuredClone({ company: k, people, people_count: people.length, deals: store.deals.filter(d => people.some(c => c.id === d.contact_id)).map(named) }); },
+    delete_company: a => { store.companies = store.companies.filter(k => k.id !== a.id); for (const c of store.contacts) if (c.company_id === a.id) c.company_id = null; did("Removed a company"); },
+    crm_views: a => store.views.filter(v => v.on === a.on),
+    save_view: a => put("views", a.id, structuredClone(Object.fromEntries(Object.entries(a.input))), { on: a.on, pinned: true }),
+    delete_view: a => { store.views = store.views.filter(v => v.id !== a.id); },
+    update_contacts: a => { for (const c of store.contacts) if (a.ids.includes(c.id)) c.tags = [...new Set([...c.tags, ...a.input.add_tags])]; did(`Changed ${a.ids.length} contacts`); return a.ids.length; },
+    duplicates: () => { const same = store.contacts.filter(c => c.phone && store.contacts.some(o => o !== c && o.phone === c.phone)); return same.length ? [{ why: "phone", contacts: structuredClone(same) }] : []; },
+    merge_contacts: a => { const [k, g] = [a.keep, a.gone].map(x => store.contacts.find(c => c.id === x)); for (const f of a.take) k[f] = g[f]; store.contacts = store.contacts.filter(c => c !== g); did(`Merged ${g.name} into ${k.name}`); return k; },
+    crm_search: a => { const has = x => JSON.stringify(x).toLowerCase().includes(a.words.toLowerCase()); return [...store.contacts.filter(c => has([c, company(c)?.name])).map(c => ({ kind: "contact", id: c.id, title: c.name, detail: company(c)?.name ?? "" })), ...store.deals.filter(has).map(d => ({ kind: "deal", id: d.id, title: d.title, detail: named(d).contact })), ...store.companies.filter(has).map(k => ({ kind: "company", id: k.id, title: k.name, detail: k.domain ?? "" }))]; },
+    crm_deal: a => store.deals.find(d => d.id === a.id),
+    deal_people: a => store.parts.filter(p => p.deal_id === a.deal).map(named),
+    link_person: a => put("parts", null, { deal_id: a.deal, contact_id: a.contact, role: a.role }),
+    unlink_person: a => { store.parts = store.parts.filter(p => p.id !== a.id); },
     crm_deals: ({ query }) => ({ rows: store.deals.map(named).filter(d => JSON.stringify(d).toLowerCase().includes((query.search ?? "").toLowerCase())), next: null }),
     contact_card: a => {
       const contact = store.contacts.find(c => c.id === a.id), of = list => store[list].filter(x => x.contact_id === a.id);
       if (!contact) throw "That contact is gone.";
-      return structuredClone({ contact, company: company(contact), deals: of("deals"), tasks: of("tasks"), notes: of("notes"), drafts: of("drafts") });
+      return structuredClone({ contact, company: company(contact), deals: of("deals"), parts: of("parts").map(named), tasks: of("tasks"), notes: of("notes"), drafts: of("drafts") });
     },
     crm_board: a => store.business.stages.filter(s => s.pipeline === a.pipeline).map(s => { const here = store.deals.filter(d => d.stage === s.id); return structuredClone({ stage: s.id, count: here.length, value: value(here), deals: here.map(named) }); }),
     past_drafts: () => store.drafts.filter(d => !needs(d)).map(named),
@@ -67,12 +82,12 @@ function backend() {
       store.business = { name: a.name, template: a.template, currency: a.currency, pipelines: [{ id: "main", name: "Sales" }], fields: x.fields.map(name => ({ id: `f-${name}`, on: "deal", kind: "text", name, options: [], removed: false })), stages: [...x.stages.map(s => stage(s, "open")), stage(x.won, "won"), stage(x.lost, "lost")] };
     },
     save_contact: a => {
-      if (!a.input.name.trim()) throw "Enter a name.";
+      if (a.input.name?.trim() === "" || (!a.id && !a.input.name)) throw "Enter a name.";
       const { company, ...rest } = a.input;
       let c = company && store.companies.find(x => x.name === company);
-      if (company && !c) store.companies.push(c = { id: id(), name: company, created: now() });
-      did(`Added ${rest.name}`);
-      return put("contacts", a.id, { ...rest, company_id: c?.id ?? null }, { more_emails: [], more_phones: [], legal: "", consent: {} });
+      if (company && !c) store.companies.push(c = { id: id(), name: company, domain: "", address: "", phone: "", country: "", tax_id: "", created: now() });
+      did(a.id ? `Changed ${store.contacts.find(x => x.id === a.id).name}` : `Added ${rest.name}`);
+      return put("contacts", a.id, { ...rest, ...(company === undefined ? {} : { company_id: c?.id ?? null }) }, { more_emails: [], more_phones: [], legal: "", consent: {} });
     },
     add_activity: a => put("activities", null, { ...a.input, at: new Date(a.input.at).toISOString() }),
     contact_timeline: a => {
@@ -85,7 +100,7 @@ function backend() {
     save_stages: a => { store.business.stages = a.stages.map(s => ({ ...s, id: s.id ?? id(), pipeline: a.pipeline })); for (const d of store.deals) d.stage = a.moves[d.stage] ?? d.stage; },
     save_pipeline: a => { const p = { id: id(), name: a.name }; store.business.stages.push(...store.business.stages.map(s => ({ ...s, id: id(), pipeline: p.id }))); store.business.pipelines.push(p); },
     save_field: a => { const f = store.business.fields.find(x => x.id === a.id); if (f) return Object.assign(f, a.input); store.business.fields.push({ id: id(), on: a.on, kind: a.kind, removed: false, options: [], ...a.input }); },
-    save_company: a => put("companies", a.id, a.input),
+    save_company: a => { did(a.id ? "Changed a company" : `Added ${a.input.name}`); return put("companies", a.id, a.input); },
     save_deal: a => {
       const input = { ...a.input };
       if ("amount" in input) input.amount = input.amount ? Math.round(Number(input.amount) * 100) : null;
@@ -142,6 +157,7 @@ function backend() {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: SHOTS ? 2 : 1 });
   page.setDefaultTimeout(5000);
+  require.main.page = page;
   const problems = [];
   process.on("exit", code => { if (code) console.error(problems); });
   page.on("pageerror", e => problems.push(String(e)));
@@ -195,6 +211,10 @@ function backend() {
     await nav("Deals");
     await click("Add Project");
     await dialog.getByLabel("What is it for?").fill(title);
+    if (title === "Website redesign") { await dialog.getByRole("button", { name: "Add", exact: true }).click(); await see("Choose a contact from the list.", dialog); }
+    await dialog.getByLabel("Contact", { exact: true }).fill("asha");
+    await dialog.getByRole("option", { name: /Asha Rao/ }).waitFor();
+    await page.keyboard.press("Enter");
     await dialog.getByLabel("Amount").fill(amount);
     await dialog.getByLabel("Step").selectOption(stage);
     await dialog.getByRole("button", { name: "Add", exact: true }).click();
@@ -242,12 +262,23 @@ function backend() {
   await dialog.getByLabel("Marketing emails").selectOption("given");
   await dialog.getByLabel("How they said it").fill("Form on the website");
   await dialog.getByRole("button", { name: "Save" }).click();
-  await see("asha@example.com, asha@home.example, a.rao@example.com");
+  await see("asha@home.example, a.rao@example.com");
   assert.deepEqual((await last("save_contact")).input.consent, { state: "given", source: "Form on the website", day: "" });
-  await page.locator("section", { has: page.getByRole("heading", { name: "Company" }) }).last().getByRole("button", { name: "Edit" }).click();
-  await dialog.getByLabel("Website").fill("kaveri.example");
-  await dialog.getByRole("button", { name: "Save" }).click();
+  await click("Edit Website");
+  await page.getByLabel("Website", { exact: true }).fill("kaveri.example");
+  await page.keyboard.press("Enter");
   await see("kaveri.example");
+  // A detail is changed where it stands, and the message offers to take it back.
+  await click("Edit Role");
+  await page.getByLabel("Role", { exact: true }).fill("Buyer");
+  await page.keyboard.press("Escape");
+  await click("Edit Role");
+  await page.getByLabel("Role", { exact: true }).fill("Owner");
+  await page.keyboard.press("Enter");
+  await see("Owner, Kaveri Foods");
+  assert.deepEqual((await last("save_contact")).input, { role: "Owner" });
+  await page.locator("#live").getByRole("button", { name: "Undo" }).click();
+  await see("Undone.", page.locator("#live"));
   await page.getByPlaceholder("Write a note").fill("Wants the new site before Holi.");
   await click("Save note");
   await see("Wants the new site before Holi.");
@@ -269,6 +300,91 @@ function backend() {
   await dialog.getByRole("button", { name: "Save draft" }).click();
   await see("Waiting for you");
   await shot("3-contact");
+
+  // Views, filters, columns, and several contacts at once.
+  await nav("Contacts");
+  const rowsAre = n => page.waitForFunction(x => document.querySelectorAll("tbody tr").length === x, n);
+  await page.getByRole("button", { name: "Quiet for 14 days" }).click();
+  await see("Nothing matches.");
+  assert.deepEqual((await last("crm_contacts")).query.filter.rules[0], { field: "last_touch", op: "older", value: "14" });
+  await page.getByRole("button", { name: "All", exact: true }).click();
+  await rowsAre(3);
+  await click("Filter");
+  await dialog.getByLabel("What rule 1 is about").selectOption({ label: "Company" });
+  await dialog.getByLabel("Value of rule 1").fill("reed");
+  await dialog.getByRole("button", { name: "Add a rule" }).click();
+  await dialog.getByLabel("What rule 2 is about").selectOption({ label: "Last contact" });
+  await dialog.getByLabel("How rule 2 compares").selectOption({ label: "in the last (days)" });
+  await dialog.getByLabel("Value of rule 2").fill("7");
+  await shot("3-filter");
+  await dialog.getByRole("button", { name: "Show", exact: true }).click();
+  await rowsAre(1);
+  await click("Columns");
+  await dialog.getByLabel("Role").check();
+  await dialog.getByRole("button", { name: "Show", exact: true }).click();
+  await page.locator("th", { hasText: "Role" }).waitFor();
+  await click("Save view");
+  await dialog.getByLabel("Name of the view").fill("Reed people");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await page.getByRole("button", { name: "Reed people", pressed: true }).waitFor();
+  await page.getByRole("button", { name: "All", exact: true }).click();
+  await rowsAre(3);
+  await page.getByRole("button", { name: "Reed people" }).click();
+  await rowsAre(1);
+  await page.locator("th", { hasText: "Role" }).waitFor();
+  await click("Views");
+  await page.locator(".menu").getByRole("button", { name: "Remove Reed people" }).click();
+  await dialog.getByRole("button", { name: "Remove view" }).click();
+  await rowsAre(3);
+  await page.getByLabel("Tick Asha Rao").check();
+  assert.equal(await page.locator(".chosen").getByRole("button", { name: "Merge" }).count(), 0, "one contact can't be merged");
+  await page.getByLabel("Tick Tom Reed").check();
+  await shot("3-ticked");
+  await page.locator(".chosen").getByRole("button", { name: "Change" }).click();
+  await dialog.getByLabel("Add tags").fill("diwali, vip");
+  await dialog.getByRole("button", { name: "Change", exact: true }).click();
+  await see("Changed 2 contacts", page.locator("#live"));
+  assert.deepEqual((await last("update_contacts")).input, { add_tags: ["diwali", "vip"], remove_tags: [], source: null, company: null, do_not_contact: null, fields: {} });
+  // The same person saved twice becomes one.
+  await click("Add contact");
+  for (const [label, value] of [["Name", "Thomas Reed"], ["Phone", "555 0100 200"], ["Email", "thomas@example.org"]]) await dialog.getByLabel(label, { exact: true }).fill(value);
+  await dialog.getByRole("button", { name: "Add contact" }).click();
+  await page.getByRole("heading", { name: "Thomas Reed" }).waitFor();
+  await nav("Contacts");
+  await click("Tom Reed", false);
+  await click("Edit Phone");
+  await page.getByLabel("Phone", { exact: true }).fill("555 0100 200");
+  await page.keyboard.press("Enter");
+  await see("555 0100 200");
+  await nav("Contacts");
+  await click("Find duplicates");
+  await see("Same phone number");
+  await shot("3-duplicates");
+  await click("Compare", false);
+  await dialog.getByLabel("thomas@example.org").check();
+  await shot("3-merge");
+  await dialog.getByRole("button", { name: "Merge" }).click();
+  await page.getByRole("heading", { name: "Tom Reed", exact: true }).waitFor();
+  assert.deepEqual((await last("merge_contacts")).take, ["email"]);
+  await nav("Companies");
+  await see("2 companies");
+  await shot("3-companies");
+  await click("Quick look at Kaveri Foods");
+  await see("Asha Rao", page.locator("#dock"));
+  await page.locator("#dock").getByRole("button", { name: "Open the full page" }).last().click();
+  await page.getByRole("heading", { name: "Kaveri Foods", exact: true }).waitFor();
+  await shot("3-company");
+  // Who else is on a deal.
+  await click("Website redesign");
+  await dialog.getByRole("button", { name: "People" }).click();
+  await dialog.getByRole("button", { name: "Add a person" }).click();
+  await dialog.getByLabel("Contact", { exact: true }).fill("tom");
+  await dialog.getByRole("option", { name: /Tom Reed/ }).click();
+  await dialog.getByLabel("What they do here").fill("Signs");
+  await dialog.getByRole("button", { name: "Add a person" }).click();
+  await see("People on Website redesign", dialog);
+  await see("Signs", dialog);
+  await dialog.getByRole("button", { name: "Close" }).click();
 
   await nav("Settings");
   await click("Assistant");
@@ -365,7 +481,7 @@ function backend() {
   await click("Sign in with browser");
   await see("Sign in to Swytchcode");
   await click("Cancel");
-  await page.keyboard.press("Alt+4");
+  await page.keyboard.press("Alt+5");
   await page.locator(".board").waitFor();
 
   // One search reaches a contact, a deal and a page.
@@ -407,8 +523,8 @@ function backend() {
 
   // What a person can press on each page, by name. A phone may show it elsewhere, never leave it out.
   const actions = () => page.evaluate(() => [...document.querySelectorAll("#main :is(button, select, input, textarea)")].filter(x => x.checkVisibility()).map(x => x.getAttribute("aria-label") ?? x.labels?.[0]?.innerText ?? x.innerText).map(x => x.trim()).filter(Boolean));
-  const places = ["Today", "Contacts", "Deals", "Approvals", "Assistant", "Apps", "Settings"], bar = page.locator("#bar");
-  const pages = [...places.map(p => [p, async () => {}]), ["Contacts", () => click("Asha Rao", false)]];
+  const places = ["Today", "Contacts", "Companies", "Deals", "Approvals", "Assistant", "Apps", "Settings"], bar = page.locator("#bar");
+  const pages = [...places.map(p => [p, async () => {}]), ["Contacts", () => click("Asha Rao", false)], ["Companies", () => click("Kaveri Foods", false)]];
   const onComputer = [];
   for (const [place, then] of pages) { await nav(place); await then(); await page.waitForTimeout(150); onComputer.push(await actions()); }
   await page.setViewportSize({ width: 800, height: 700 });
@@ -446,4 +562,4 @@ function backend() {
   await browser.close();
   server.close();
   console.log("ui smoke passed");
-})().catch(e => { console.error(e); process.exit(1); });
+})().catch(async e => { console.error(e); if (SHOTS) await require.main.page?.screenshot({ path: path.join(SHOTS, "failed.png") }); process.exit(1); });

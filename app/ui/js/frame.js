@@ -1,21 +1,22 @@
 // The frame around every page: the menu, the top bar, the one search, and the panel on the right.
-import { $, $$, el, icon, button, dialog, money, quiet } from "./ui.js";
+import { $, $$, el, icon, button, dialog, dayName, quiet } from "./ui.js";
 import { S, keep, kept, dealWord } from "./state.js";
 import { go, place, showShortcuts } from "./app.js";
 import { addContact } from "./screens/contacts.js";
+import { companyForm } from "./screens/companies.js";
 import { editDeal } from "./screens/deals.js";
 import { mountChat, newChat } from "./screens/assistant.js";
 import { t } from "./strings.js";
 
 // The menu, in groups. Alt and a number opens a place by its order here.
-const GROUPS = [["", ["today", "approvals"]], ["customers", ["contacts", "deals"]], ["smart", ["assistant", "apps"]], ["", ["settings"]]];
+const GROUPS = [["", ["today", "approvals"]], ["customers", ["contacts", "companies", "deals"]], ["smart", ["assistant", "apps"]], ["", ["settings"]]];
 export const PLACES = GROUPS.flatMap(g => g[1]);
 
 const bare = (ico, label, onclick) => el("button", { type: "button", className: "flat bare", ariaLabel: label, title: label, onclick }, icon(ico, 20));
 const count = name => name === "approvals" ? el("span", { className: "count", title: t("nav.waiting") }) : null;
 
 /** A short list of things to do, under the button that opens it. */
-function menu(opener, items) {
+export function menu(opener, items) {
   const box = el("div", { className: "menu", popover: "auto" }, ...items.map(([ico, label, run]) => button(label, () => { box.hidePopover(); run(); }, { flat: true, ico })));
   box.addEventListener("toggle", ev => { if (ev.newState === "closed") box.remove(); });
   document.body.append(box);
@@ -25,9 +26,17 @@ function menu(opener, items) {
   box.style.left = `${Math.max(8, Math.min(at.left, innerWidth - box.offsetWidth - 8))}px`;
   $("button", box).focus();
 }
-const adding = () => [["lead", t("contact.add"), addContact], ["deals", t("deal.addOne", { deal: dealWord() }), () => editDeal(null)]];
+const adding = () => [["lead", t("contact.add"), addContact], ["companies", t("company.add"), () => companyForm(null)], ["deals", t("deal.addOne", { deal: dealWord() }), () => editDeal(null)]];
 
-/** One box that finds a page, something to do, a contact or a deal. */
+/** How a found record looks, and what opens it. */
+const HIT = {
+  contact: h => ["person", h.title, h.detail, () => go("contacts", { id: h.id })],
+  company: h => ["companies", h.title, h.detail || t("contact.company"), () => go("companies", { id: h.id })],
+  deal: h => ["deals", h.title, h.detail, async () => editDeal({ ...await quiet("crm_deal", { id: h.id }), contact: h.detail })],
+  task: h => ["task", h.title, h.detail ? dayName(h.detail) : t("time.task"), () => h.contact_id ? go("contacts", { id: h.contact_id }) : go("today")],
+};
+
+/** One box that finds a page, something to do, or any record. */
 export function find() {
   const input = el("input", { type: "search", placeholder: t("find.hint"), ariaLabel: t("find.title"), autocomplete: "off", spellcheck: false, role: "combobox", "aria-expanded": "true", "aria-controls": "hits" });
   const hits = el("div", { id: "hits", role: "listbox", ariaLabel: t("find.title") });
@@ -49,11 +58,9 @@ export function find() {
     const mine = ++asked, words = input.value.trim(), low = words.toLowerCase();
     const near = fixed.filter(f => f[1].toLowerCase().includes(low));
     if (!words) return paint(near);
-    const query = { search: words, limit: 6 };
-    const [people, deals] = await Promise.all(["crm_contacts", "crm_deals"].map(c => quiet(c, { query }).then(p => p.rows)));
+    const found = await quiet("crm_search", { words });
     if (mine !== asked || !input.isConnected) return;
-    paint([...near, ...people.map(c => ["person", c.name, c.company || c.email || "", () => go("contacts", { id: c.id })]),
-      ...deals.map(x => ["deals", x.title, [x.contact, money(x.amount, x.currency)].filter(Boolean).join(", "), () => editDeal(x)])]);
+    paint([...near, ...found.map(h => HIT[h.kind](h))]);
   };
   input.oninput = () => { clearTimeout(wait); wait = setTimeout(look, 120); };
   input.onkeydown = ev => {

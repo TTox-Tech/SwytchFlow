@@ -88,16 +88,18 @@ pub struct Template {
     pub won: &'static str,
     pub lost: &'static str,
     pub fields: &'static [&'static str],
+    /// After this many days without contact, somebody is listed as quiet.
+    pub quiet_days: u16,
 }
 
 const TEMPLATES: &[Template] = &[
-    Template { id: "general", name: "Any business", deal: "Deal", stages: &["New", "Talking", "Quote sent", "Deciding"], won: "Won", lost: "Lost", fields: &[] },
-    Template { id: "agency", name: "Agency or freelancer", deal: "Project", stages: &["Enquiry", "Discovery call", "Proposal sent", "Negotiation"], won: "Signed", lost: "Lost", fields: &["Service", "Start date"] },
-    Template { id: "real_estate", name: "Real estate", deal: "Property lead", stages: &["Enquiry", "Site visit", "Offer", "Paperwork"], won: "Closed", lost: "Dropped", fields: &["Property", "Location", "Budget"] },
-    Template { id: "clinic", name: "Clinic or salon", deal: "Booking", stages: &["Enquiry", "Appointment booked", "Visited", "Follow-up"], won: "Completed", lost: "Did not come", fields: &["Service"] },
-    Template { id: "shop", name: "Shop or online store", deal: "Order", stages: &["Enquiry", "Quote sent", "Order placed", "Payment due"], won: "Paid", lost: "Cancelled", fields: &["Product", "Quantity"] },
-    Template { id: "coaching", name: "Coaching or school", deal: "Admission", stages: &["Enquiry", "Demo class", "Fees discussed"], won: "Joined", lost: "Not joining", fields: &["Course", "Batch"] },
-    Template { id: "b2b", name: "B2B sales", deal: "Opportunity", stages: &["Qualified", "Meeting", "Proposal", "Procurement"], won: "Won", lost: "Lost", fields: &["Next step", "Competitor"] },
+    Template { id: "general", name: "Any business", deal: "Deal", stages: &["New", "Talking", "Quote sent", "Deciding"], won: "Won", lost: "Lost", fields: &[], quiet_days: 14 },
+    Template { id: "agency", name: "Agency or freelancer", deal: "Project", stages: &["Enquiry", "Discovery call", "Proposal sent", "Negotiation"], won: "Signed", lost: "Lost", fields: &["Service", "Start date"], quiet_days: 14 },
+    Template { id: "real_estate", name: "Real estate", deal: "Property lead", stages: &["Enquiry", "Site visit", "Offer", "Paperwork"], won: "Closed", lost: "Dropped", fields: &["Property", "Location", "Budget"], quiet_days: 7 },
+    Template { id: "clinic", name: "Clinic or salon", deal: "Booking", stages: &["Enquiry", "Appointment booked", "Visited", "Follow-up"], won: "Completed", lost: "Did not come", fields: &["Service"], quiet_days: 30 },
+    Template { id: "shop", name: "Shop or online store", deal: "Order", stages: &["Enquiry", "Quote sent", "Order placed", "Payment due"], won: "Paid", lost: "Cancelled", fields: &["Product", "Quantity"], quiet_days: 30 },
+    Template { id: "coaching", name: "Coaching or school", deal: "Admission", stages: &["Enquiry", "Demo class", "Fees discussed"], won: "Joined", lost: "Not joining", fields: &["Course", "Batch"], quiet_days: 7 },
+    Template { id: "b2b", name: "B2B sales", deal: "Opportunity", stages: &["Qualified", "Meeting", "Proposal", "Procurement"], won: "Won", lost: "Lost", fields: &["Next step", "Competitor"], quiet_days: 14 },
 ];
 
 pub fn templates() -> &'static [Template] {
