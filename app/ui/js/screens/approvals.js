@@ -1,11 +1,11 @@
 // Approvals: every message and meeting waits here until a person has read it. What is shown is what
 // goes out: Approve sends back the hash of the draft on this card, and the app refuses any other.
 import { el, icon, button, busy, chip, confirm, form, head, quiet, say, when } from "../ui.js";
-import { S, contactOf, dealOf, needsPerson } from "../state.js";
+import { S } from "../state.js";
 import { go, refresh } from "../app.js";
 import { t, plural } from "../strings.js";
 
-const STATE = { waiting: "pending", sending: "pending", sent: "ok", failed: "bad", unknown: "bad", rejected: "quiet" };
+const STATE = { waiting: "pending", expired: "quiet", sending: "pending", sent: "ok", failed: "bad", unknown: "bad", rejected: "quiet" };
 const kindIcon = d => d.action.kind === "email" ? "email" : "meeting";
 let picked = null;  // the draft that is open on the right
 const title = d => d.action.kind === "email" ? d.action.subject : d.action.title;
@@ -18,7 +18,7 @@ function meetingTime(a) {
 
 /** One line for a draft, on a contact's page and in the list of finished ones. */
 export const draftRow = d => el("li", {}, icon(kindIcon(d), 18), el("div", { className: "grow" }, el("button", { type: "button", className: "link rowname", onclick: () => go("approvals", { id: d.id }) }, title(d)),
-  el("small", {}, [contactOf(d.contact_id)?.name, when(d.updated)].filter(Boolean).join(", "))), chip(STATE[d.state], t(`draft.${d.state}`)));
+  el("small", {}, [d.contact, when(d.updated)].filter(Boolean).join(", "))), chip(STATE[d.state], t(`draft.${d.state}`)));
 
 function edit(d) {
   const a = d.action, email = a.kind === "email";
@@ -36,7 +36,7 @@ function edit(d) {
 
 /** The whole draft, as it would go out, with the decision under it. */
 function reader(d) {
-  const a = d.action, email = a.kind === "email", who = contactOf(d.contact_id), deal = dealOf(d.deal_id);
+  const a = d.action, email = a.kind === "email";
   const out = el("p", { role: "status", className: "small bad" });
   const row = (label, value) => el("div", {}, el("dt", {}, label), el("dd", {}, value));
   const act = (label, run, opts) => button(label, ev => busy(ev.currentTarget, async () => {
@@ -47,22 +47,25 @@ function reader(d) {
   return el("section", { className: "card reader", ariaLabel: title(d) },
     el("div", { className: "cardhead" }, el("span", { className: "kind" }, icon(kindIcon(d), 18), t(`draft.kind.${a.kind}`)), chip(STATE[d.state], d.state === "waiting" ? t(`draft.from.${d.by}`) : t(`draft.${d.state}`))),
     el("h2", {}, title(d)),
-    el("dl", {}, row(t("draft.to"), [who?.name, `<${email ? a.to : a.with}>`].filter(Boolean).join(" ")),
-      email ? "" : row(t("draft.when"), meetingTime(a)), email ? "" : row(t("draft.length"), plural("draft.min", a.minutes)), deal ? row(t("draft.about"), deal.title) : ""),
+    el("dl", {}, row(t("draft.to"), [d.contact, `<${email ? a.to : a.with}>`].filter(Boolean).join(" ")),
+      email ? "" : row(t("draft.when"), meetingTime(a)), email ? "" : row(t("draft.length"), plural("draft.min", a.minutes)), d.deal ? row(t("draft.about"), d.deal) : ""),
     email ? el("p", { className: "letter" }, a.body) : null,
     d.state === "unknown" ? el("p", { className: "warn" }, t(email ? "draft.unknownText" : "draft.unknownMeeting")) : null,
+    d.state === "expired" ? el("p", { className: "warn" }, t("draft.expiredText")) : null,
     out,
     d.state === "waiting" ? el("p", { className: "small quiet promise" }, icon("lock", 16), t(email ? "draft.promise" : "draft.promiseMeeting", { to: email ? a.to : a.with })) : null,
     d.state === "waiting" ? el("div", { className: "actions" },
       act(t(email ? "draft.approve" : "draft.approveMeeting"), async () => { await quiet("approve_draft", { id: d.id, seen: d.hash }); say(t("draft.went")); await refresh(); }, { primary: true }),
       button(t("draft.edit"), () => edit(d)), act(t("draft.reject"), async () => { await quiet("reject_draft", { id: d.id }); picked = null; await refresh(); }, { flat: true }))
+      : d.state === "expired" ? el("div", { className: "actions" }, act(t("draft.renew"), async () => { await quiet("renew_draft", { id: d.id }); await refresh(); }, { primary: true }),
+        act(t("draft.reject"), async () => { await quiet("reject_draft", { id: d.id }); await refresh(); }, { flat: true }))
       : d.state === "unknown" ? el("div", { className: "actions" }, act(t("draft.itWent"), settle(true)),
         button(t("draft.itDidNot"), () => confirm({ title: t("draft.sureTitle"), text: t("draft.sureText"), yes: t("draft.itDidNot"), run: settle(false) }))) : null);
 }
 
 export default {
-  render(main, opts = {}) {
-    const waiting = S.crm.drafts.filter(needsPerson), past = S.crm.drafts.filter(d => !needsPerson(d)).slice(0, 30);
+  async render(main, opts = {}) {
+    const waiting = S.crm.waiting, past = await quiet("past_drafts");
     if (opts.id) { picked = opts.id; delete opts.id; }  // a link opens its draft once; after that the person chooses
     main.append(head(t("nav.approvals"), t("draft.rule")));
     if (!waiting.length && !past.length) {
@@ -71,7 +74,7 @@ export default {
     }
     const list = el("div", { className: "queue" }), view = el("div", { className: "opened" });
     const item = d => el("li", {}, el("button", { type: "button", className: "queued", ariaCurrent: d.id === picked ? "true" : null, onclick: () => { picked = d.id; paint(); list.querySelector("[aria-current]")?.focus(); } },
-      icon(kindIcon(d), 20), el("span", { className: "grow" }, el("strong", {}, title(d)), el("small", {}, [contactOf(d.contact_id)?.name, when(d.updated)].filter(Boolean).join(", "))),
+      icon(kindIcon(d), 20), el("span", { className: "grow" }, el("strong", {}, title(d)), el("small", {}, [d.contact, when(d.updated)].filter(Boolean).join(", "))),
       d.state === "waiting" ? el("small", {}, t(`by.${d.by}`)) : chip(STATE[d.state], t(`draft.${d.state}`))));
     const paint = () => {
       const all = [...waiting, ...past];

@@ -1,7 +1,7 @@
 // The assistant chat. It works in the CRM with SwytchFlow's own tools and writes drafts; a person
 // approves them under Approvals. Replies are plain text (textContent).
 import { icon, el, button, quiet, dialog, busy, listen } from "../ui.js";
-import { S, load, needsPerson } from "../state.js";
+import { S, load } from "../state.js";
 import { go, counts } from "../app.js";
 import { AGENTS as NAMES, startHermes } from "../gateway.js";
 import { liveTrace, savedTrace } from "../trace.js";
@@ -200,7 +200,7 @@ function mountChat(host) {
         el("div", { className: "actions" }, start, button(t("agent.settings"), () => go("settings", { tab: "agent" }), { flat: true }))));
     }
     // Drafts are decided on their own page, where the whole message can be read.
-    const waiting = S.crm.drafts.filter(needsPerson).length;
+    const waiting = S.crm.waiting.length;
     if (waiting && !C.busy && C.history.length) thread.append(card(plural("today.waiting", waiting), el("p", { className: "quiet" }, t("chat.draftsText")),
       el("div", { className: "actions" }, button(t("today.look"), () => go("approvals"), { primary: true }))));
     thread.scrollTop = follow ? thread.scrollHeight : at;
@@ -313,7 +313,7 @@ function mountChat(host) {
   // Drawn again when a draft arrives, a run ends or the assistant starts or stops.
   let drawn = null;
   const paintRail = () => {
-    const now = [S.crm.drafts.filter(needsPerson).length, H.state, C.busy].join();
+    const now = [S.crm.waiting.length, H.state, C.busy].join();
     if (now === drawn) return;
     drawn = now;
     flow({ upright: true }).then(f => { if (drawn === now) rail.replaceChildren(rail.firstChild, f, button(t("flow.apps"), () => go("apps"), { flat: true, ico: "apps" })); });

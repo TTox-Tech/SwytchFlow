@@ -19,9 +19,9 @@ AI prepares the follow-up. You decide what gets sent.
 
 SwytchFlow is being built for agencies and small service teams. It will help you review new leads, draft replies, suggest meetings and prepare payment links. You’ll see the recipient and the details before you approve an outgoing action.
 
-**Status: day 1 of a beta.** Contacts, deals, tasks, notes, history with undo, and approvals work.
-No app is connected yet, so an approved draft answers "Gmail is not connected yet." The Apps page
-lists what is planned.
+**Status: beta, not released.** Contacts, companies, deals in several pipelines, tasks, calls and meetings,
+consent, history with undo, approvals and encrypted backups work. No app is connected yet, so an approved draft
+answers "Gmail is not connected yet." What is tested and what is not is in [docs/STATE.md](docs/STATE.md).
 
 ## Run it
 

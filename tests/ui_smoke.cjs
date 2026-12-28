@@ -10,8 +10,8 @@ const CSP = JSON.parse(fs.readFileSync(path.join(__dirname, "../app/src-tauri/ta
 
 // Runs in the page. Only what the screens rely on; the real rules are tested in Rust.
 function backend() {
-  const store = JSON.parse(sessionStorage.getItem("db") || "null") ?? { business: null, contacts: [], companies: [], deals: [], tasks: [], drafts: [], notes: [], history: [] };
-  const stage = (name, outcome) => ({ id: name.toLowerCase().replaceAll(" ", "_"), name, outcome });
+  const store = JSON.parse(sessionStorage.getItem("db") || "null") ?? { business: null, contacts: [], companies: [], deals: [], tasks: [], drafts: [], notes: [], activities: [], history: [] };
+  const stage = (name, outcome) => ({ id: name.toLowerCase().replaceAll(" ", "_"), pipeline: "main", name, outcome });
   const templates = [{ id: "general", name: "Any business", deal: "Deal", stages: ["New", "Talking", "Quote sent", "Deciding"], won: "Won", lost: "Lost", fields: [] },
     { id: "agency", name: "Agency or freelancer", deal: "Project", stages: ["Enquiry", "Discovery call", "Proposal sent", "Negotiation"], won: "Signed", lost: "Lost", fields: ["Service"] }];
   let ids = 100;
@@ -22,20 +22,37 @@ function backend() {
     if (!r) store[list].push(r = { id: id(), created: now(), ...fresh });
     return Object.assign(r, input, { updated: now() });
   };
+  const needs = d => ["waiting", "sending", "unknown"].includes(d.state);
+  const company = c => store.companies.find(x => x.id === c.company_id) ?? null;
+  const named = x => ({ ...x, contact: store.contacts.find(c => c.id === x.contact_id)?.name ?? null, deal: store.deals.find(d => d.id === x.deal_id)?.title ?? null });
+  const value = deals => { const sum = {}; for (const d of deals) if (d.amount != null) sum[d.currency] = (sum[d.currency] ?? 0) + d.amount; return sum; };
   const listeners = {}, calls = window.calls = [];
   const commands = {
     doctor: () => ({ runtime: "linux", environment: false, workspace: null, configured: false, cli: "swy 2.28.5", token: false, locked: window.locked ?? false, session: null }),
     app_settings: () => ({ agent: store.agent ?? "none", mode: "agentic", stored: true }),
     save_app_settings: a => { store.agent = a.agent; },
-    crm_view: () => {
-      const open = store.deals.filter(d => !["won", "lost", "signed"].includes(d.stage)), sum = {};
-      for (const d of open) if (d.amount != null) sum[d.currency] = (sum[d.currency] ?? 0) + d.amount;
-      return structuredClone({ ...store, templates, currencies: ["INR", "USD", "GBP"], summary: { contacts: store.contacts.length, open_deals: open.length, open_value: sum, won_deals: 0, won_value: {}, open_tasks: 0, waiting_drafts: 0 } });
+    crm_home: () => {
+      const outcome = d => store.business.stages.find(s => s.id === d.stage).outcome, stages = {};
+      for (const d of store.deals) { const x = stages[d.stage] ??= [0, {}]; x[0]++; if (d.amount != null) x[1][d.currency] = (x[1][d.currency] ?? 0) + d.amount; }
+      const open = store.deals.filter(d => outcome(d) === "open");
+      return structuredClone({ business: store.business, templates, currencies: ["INR", "USD", "GBP"], tasks: store.tasks.filter(x => !x.done).map(named), waiting: store.drafts.filter(needs).map(named),
+        summary: { contacts: store.contacts.length, open_deals: open.length, open_value: value(open), won_deals: 0, won_value: {}, open_tasks: 0, waiting_drafts: 0, stages } });
     },
+    crm_contacts: ({ query }) => {
+      const rows = store.contacts.map(c => ({ ...c, company: company(c)?.name ?? "", next_task: "", next_due: "", open_deals: 0 }));
+      return { rows: rows.filter(c => JSON.stringify(c).toLowerCase().includes((query.search ?? "").toLowerCase())), next: null };
+    },
+    contact_card: a => {
+      const contact = store.contacts.find(c => c.id === a.id), of = list => store[list].filter(x => x.contact_id === a.id);
+      if (!contact) throw "That contact is gone.";
+      return structuredClone({ contact, company: company(contact), deals: of("deals"), tasks: of("tasks"), notes: of("notes"), drafts: of("drafts") });
+    },
+    crm_board: a => store.business.stages.filter(s => s.pipeline === a.pipeline).map(s => { const here = store.deals.filter(d => d.stage === s.id); return structuredClone({ stage: s.id, count: here.length, value: value(here), deals: here.map(named) }); }),
+    past_drafts: () => store.drafts.filter(d => !needs(d)).map(named),
     set_business: a => {
       if (!a.name.trim()) throw "Enter the name of your business.";
       const x = templates.find(k => k.id === a.template);
-      store.business = { name: a.name, template: a.template, currency: a.currency, fields: x.fields, stages: [...x.stages.map(s => stage(s, "open")), stage(x.won, "won"), stage(x.lost, "lost")] };
+      store.business = { name: a.name, template: a.template, currency: a.currency, pipelines: [{ id: "main", name: "Sales" }], fields: x.fields.map(name => ({ id: `f-${name}`, on: "deal", kind: "text", name, options: [], removed: false })), stages: [...x.stages.map(s => stage(s, "open")), stage(x.won, "won"), stage(x.lost, "lost")] };
     },
     save_contact: a => {
       if (!a.input.name.trim()) throw "Enter a name.";
@@ -43,8 +60,20 @@ function backend() {
       let c = company && store.companies.find(x => x.name === company);
       if (company && !c) store.companies.push(c = { id: id(), name: company, created: now() });
       did(`Added ${rest.name}`);
-      return put("contacts", a.id, { ...rest, company_id: c?.id ?? null });
+      return put("contacts", a.id, { ...rest, company_id: c?.id ?? null }, { more_emails: [], more_phones: [], legal: "", consent: {} });
     },
+    add_activity: a => put("activities", null, { ...a.input, at: new Date(a.input.at).toISOString() }),
+    contact_timeline: a => {
+      const of = (list, make) => store[list].filter(x => x.contact_id === a.id).map(make);
+      return { next: null, rows: [...of("activities", x => ({ ...x, detail: x.text })), ...of("notes", x => ({ at: x.created, kind: "note", id: x.id, title: "", detail: x.text })), ...of("tasks", x => ({ at: x.created, kind: "task", id: x.id, title: x.title, detail: x.due })),
+        ...of("drafts", x => ({ at: x.updated, kind: "draft", id: x.id, title: x.action.subject ?? x.action.title, detail: x.state }))].sort((x, y) => y.at.localeCompare(x.at)) };
+    },
+    back_up: a => { if (a.passphrase.length < 12) throw "Use a passphrase of at least 12 characters."; return "/home/demo/Downloads/SwytchFlow backup.swytchflow"; },
+    restore_backup: a => { window.restored = new TextDecoder().decode(a); },
+    save_stages: a => { store.business.stages = a.stages.map(s => ({ ...s, id: s.id ?? id(), pipeline: a.pipeline })); for (const d of store.deals) d.stage = a.moves[d.stage] ?? d.stage; },
+    save_pipeline: a => { const p = { id: id(), name: a.name }; store.business.stages.push(...store.business.stages.map(s => ({ ...s, id: id(), pipeline: p.id }))); store.business.pipelines.push(p); },
+    save_field: a => { const f = store.business.fields.find(x => x.id === a.id); if (f) return Object.assign(f, a.input); store.business.fields.push({ id: id(), on: a.on, kind: a.kind, removed: false, options: [], ...a.input }); },
+    save_company: a => put("companies", a.id, a.input),
     save_deal: a => {
       const input = { ...a.input };
       if ("amount" in input) input.amount = input.amount ? Math.round(Number(input.amount) * 100) : null;
@@ -53,13 +82,13 @@ function backend() {
     },
     add_task: a => { did(`Added task ${a.input.title}`); return put("tasks", null, { contact_id: null, deal_id: null, ...a.input }, { done: false }); },
     finish_task: a => put("tasks", a.id, { done: a.done }),
-    contact_notes: a => store.notes.filter(x => x.contact_id === a.id),
     add_note: a => put("notes", null, { contact_id: a.contactId, text: a.text }),
     delete_contact: a => { store.contacts = store.contacts.filter(c => c.id !== a.id); },
     crm_history: a => store.history.slice(0, a.limit),
     undo_change: a => { store.history.find(x => x.seq === a.seq).undone = true; return "Undone."; },
-    draft_email: a => put("drafts", null, { contact_id: a.contactId, deal_id: null, by: "person", state: "waiting", note: "", hash: "h1", action: { kind: "email", to: store.contacts.find(c => c.id === a.contactId).email, subject: a.subject, body: a.body } }),
+    draft_email: a => put("drafts", null, { contact_id: a.contactId, deal_id: null, by: "person", state: "waiting", note: "", hash: "h1", action: { kind: "email", to: store.contacts.find(c => c.id === a.contactId).email, subject: a.subject, body: a.body, marketing: a.marketing } }),
     edit_draft: a => put("drafts", a.id, { action: a.action, hash: "h2" }),
+    renew_draft: a => put("drafts", a.id, { state: "waiting" }),
     reject_draft: a => put("drafts", a.id, { state: "rejected" }),
     settle_draft: a => put("drafts", a.id, { state: a.wentOut ? "sent" : "waiting" }),
     approve_draft: a => { if (store.drafts.find(d => d.id === a.id).hash !== a.seen) throw "This draft changed after you opened it. Read it again."; throw "Gmail is not connected yet."; },
@@ -170,14 +199,32 @@ function backend() {
 
   await nav("Contacts");
   await page.getByLabel("Search contacts").fill("kaveri");
-  assert.equal(await page.locator("tbody tr").count(), 1);
+  await page.waitForFunction(() => document.querySelectorAll("tbody tr").length === 1);
   // A change from outside waits while someone types, then shows.
   await page.evaluate(() => window.fire("crm-changed"));
   assert.equal(await page.getByLabel("Search contacts").inputValue(), "kaveri");
   await click("Asha Rao");
+  await click("Edit");
+  await dialog.getByLabel("Other emails").fill("asha@home.example, a.rao@example.com");
+  await dialog.getByLabel("Marketing emails").selectOption("given");
+  await dialog.getByLabel("How they said it").fill("Form on the website");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await see("asha@example.com, asha@home.example, a.rao@example.com");
+  assert.deepEqual((await last("save_contact")).input.consent, { state: "given", source: "Form on the website", day: "" });
+  await page.locator("section", { has: page.getByRole("heading", { name: "Company" }) }).last().getByRole("button", { name: "Edit" }).click();
+  await dialog.getByLabel("Website").fill("kaveri.example");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await see("kaveri.example");
   await page.getByPlaceholder("Write a note").fill("Wants the new site before Holi.");
   await click("Save note");
   await see("Wants the new site before Holi.");
+  await click("Log a call or meeting");
+  await dialog.getByLabel("What was it about?").fill("Colours of the new site");
+  await dialog.getByLabel("When").fill("2026-12-20T15:30");
+  await dialog.getByLabel("Minutes").fill("20");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await see("Colours of the new site");
+  assert.match((await last("add_activity")).input.at, /^2026-12-20T15:30:00[+-]\d\d:\d\d$/);
   await page.getByPlaceholder("What needs doing?").fill("Send the revised quote");
   await page.getByLabel("Due date").focus();
   await page.getByLabel("Due date").fill("2026-12-01");
@@ -234,6 +281,48 @@ function backend() {
     await page.locator(".line").first().waitFor();
     await shot(`8-${tab.toLowerCase().replaceAll(" ", "-")}`);
   }
+  await nav("Settings");
+  await page.locator(".setnav").getByRole("button", { name: "Data and privacy" }).click();
+  await click("Make a backup");
+  await dialog.getByLabel("Passphrase", { exact: true }).fill("nine purple kites");
+  await dialog.getByLabel("The same passphrase again").fill("nine purple kite");
+  await dialog.getByRole("button", { name: "Make a backup" }).click();
+  await see("The two passphrases are not the same.", dialog);
+  await dialog.getByLabel("The same passphrase again").fill("nine purple kites");
+  await dialog.getByRole("button", { name: "Make a backup" }).click();
+  await see("/home/demo/Downloads/SwytchFlow backup.swytchflow", dialog);
+  await dialog.getByRole("button", { name: "Close" }).last().click();
+  await click("Restore a backup");
+  await dialog.getByLabel("Backup file").setInputFiles({ name: "b.swytchflow", mimeType: "application/octet-stream", buffer: Buffer.from("file") });
+  await dialog.getByLabel("Passphrase", { exact: true }).fill("nine purple kites");
+  await dialog.getByRole("button", { name: "Replace my records" }).click();
+  await page.waitForFunction(() => window.restored === "nine purple kites\nfile");
+  await nav("Settings");
+  await page.locator(".setnav").getByRole("button", { name: "Business" }).click();
+  await click("Change steps");
+  await dialog.getByLabel("Name of step 1").fill("Lead");
+  await dialog.getByLabel("Days until a deal is stuck in Negotiation").fill("2");
+  await dialog.getByRole("button", { name: "Remove Discovery call" }).click();
+  await dialog.getByLabel("Deals in Discovery call go to").selectOption({ label: "Lead" });
+  await dialog.getByRole("button", { name: "Move Negotiation up" }).click();
+  await shot("8-steps");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await see("Lead → Negotiation → Proposal sent → Signed → Lost");
+  assert.deepEqual((await last("save_stages")).moves, { discovery_call: "enquiry" });
+  await page.getByRole("group", { name: "Extra fields on deals" }).getByRole("button").click();
+  await dialog.getByRole("button", { name: "Add field" }).click();
+  await dialog.getByLabel("Name", { exact: true }).fill("Handover");
+  await dialog.getByLabel("What it holds").selectOption("date");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await see("Service, Handover");
+  await click("Add pipeline");
+  await dialog.getByLabel("Name", { exact: true }).fill("Renewals");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await see("Renewals");
+  await nav("Deals");
+  await see(/^Stuck: 3 days/);
+  await page.getByLabel("Pipeline", { exact: true }).selectOption({ label: "Renewals" });
+  await page.waitForFunction(() => !document.querySelector(".dealcard"));
   await nav("Apps");
   await see("Swytchcode passes it on");
   await see("Razorpay");

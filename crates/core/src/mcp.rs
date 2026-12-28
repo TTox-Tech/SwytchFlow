@@ -8,9 +8,9 @@
 //! * It can fill in a missing address but not replace one: a swapped address would send the next
 //!   approved mail to somebody else.
 
-use crate::crm::{mask_email, mask_phone, By, Contact, ContactInput, Crm, Deal, DealInput, Draft, DraftState, Task, TaskInput};
+use crate::crm::{mask_email, mask_phone, Business, By, Contact, ContactInput, Crm, Deal, DealInput, Draft, DraftState, Task, TaskInput};
 use crate::Ctx;
-use anyhow::{bail, ensure, Context, Result};
+use anyhow::{bail, Context, Result};
 use serde::de::DeserializeOwned;
 use serde_json::{json, Value};
 use std::io::{BufRead, Write};
@@ -24,7 +24,7 @@ pub fn tools() -> Value {
     let object = |properties: Value, required: &[&str]| json!({"type": "object", "properties": properties, "required": required, "additionalProperties": false});
     let contact = |extra: Value| {
         let mut p = json!({"name": text(120), "email": text(254), "phone": text(32), "company": {"type": "string", "maxLength": 160, "description": "The company's name. A new name adds the company."},
-            "source": {"type": "string", "maxLength": 80, "description": "Where they came from"}, "tags": {"type": "array", "items": text(40), "maxItems": 20}, "do_not_contact": {"type": "boolean"}});
+            "source": {"type": "string", "maxLength": 80, "description": "Where they came from"}, "tags": {"type": "array", "items": text(40), "maxItems": 20}, "do_not_contact": {"type": "boolean"}, "legal": {"enum": ["individual", "company"], "description": "A sole trader is an individual"}, "fields": {"type": "object", "additionalProperties": text(1000)}});
         p.as_object_mut().expect("object").extend(extra.as_object().expect("object").clone());
         p
     };
@@ -40,9 +40,9 @@ pub fn tools() -> Value {
         {"name": "add_task", "description": "Add something the person has to do, optionally for a contact or a deal. due is YYYY-MM-DD.", "inputSchema": object(json!({"title": text(200), "due": text(10), "contact_id": id(), "deal_id": id()}), &["title"])},
         {"name": "finish_task", "description": "Mark a task as done.", "inputSchema": object(json!({"task_id": id()}), &["task_id"])},
         {"name": "add_note", "description": "Write a note on a contact, optionally about one deal.", "inputSchema": object(json!({"contact_id": id(), "deal_id": id(), "text": text(8000)}), &["contact_id", "text"])},
-        {"name": "draft_email", "description": "Write an email to a contact. It waits under Approvals and is not sent. The app fills in the address. Returns the draft.", "inputSchema": object(json!({"contact_id": id(), "deal_id": id(), "subject": text(200), "body": text(20000)}), &["contact_id", "subject", "body"])},
+        {"name": "draft_email", "description": "Write an email to a contact. It waits under Approvals and is not sent. The app fills in the address. Returns the draft.", "inputSchema": object(json!({"contact_id": id(), "deal_id": id(), "subject": text(200), "body": text(20000), "marketing": {"type": "boolean", "description": "true for advertising. It is refused unless the contact agreed to marketing."}}), &["contact_id", "subject", "body"])},
         {"name": "draft_meeting", "description": "Write a calendar invitation to a contact. It waits under Approvals and is not sent. starts needs the time zone, like 2026-12-30T15:00:00+05:30.", "inputSchema": object(json!({"contact_id": id(), "deal_id": id(), "title": text(200), "starts": text(25), "minutes": {"type": "integer", "minimum": 5, "maximum": 480}}), &["contact_id", "title", "starts", "minutes"])},
-        {"name": "list_drafts", "description": "The newest drafts and what became of them: waiting, sending, sent, failed, unknown or rejected. Read-only.", "inputSchema": object(json!({}), &[])},
+        {"name": "list_drafts", "description": "The newest drafts and what became of them: waiting, expired (it waited a day and the person can renew it), sending, sent, failed, unknown or rejected. Read-only.", "inputSchema": object(json!({}), &[])},
         {"name": "withdraw_draft", "description": "Take back a draft you wrote that is still waiting.", "inputSchema": object(json!({"draft_id": id()}), &["draft_id"])}
     ])
 }
@@ -148,15 +148,30 @@ pub(crate) fn run_tool(crm: &mut Crm, name: &str, args: &Value) -> Result<Value>
         }
         "get_contact" => contact_card(crm, need(args, "contact_id")?),
         "list_deals" => {
-            let business = crm.business()?.context("The person has not set up their business yet.")?;
-            let stage = args["stage"].as_str().filter(|s| !s.is_empty()).map(|s| business.find_stage(s)).transpose()?;
-            let deals: Vec<Deal> = crm.deals()?.into_iter().filter(|d| stage.is_none_or(|s| s.id == d.stage)).collect();
-            Ok(json!({"deals": deals.iter().take(MAX_ROWS).map(deal).collect::<Vec<_>>(), "total": deals.len()}))
+            let b = crm.business()?.context("The person has not set up their business yet.")?;
+            let stage = args["stage"].as_str().filter(|s| !s.is_empty()).map(|s| b.find_stage(s, "")).transpose()?;
+            let (deals, total) = match stage {
+                Some(s) => crm.stage_deals(&s.id, MAX_ROWS)?,
+                None => (crm.deals(&Default::default())?.rows.into_iter().map(|r| r.deal).collect(), crm.summary()?.stages.values().map(|s| s.0).sum()),
+            };
+            Ok(json!({"deals": deals.iter().map(|d| deal(d, &b)).collect::<Vec<_>>(), "total": total}))
         }
-        "add_contact" => Ok(contact(&crm.add_contact(By::Agent, &input(args, "")?)?)),
-        "update_contact" => Ok(contact(&crm.update_contact(By::Agent, need(args, "contact_id")?, &input::<ContactInput>(args, "contact_id")?)?)),
-        "add_deal" => Ok(deal(&crm.add_deal(By::Agent, &input(args, "")?)?)),
-        "update_deal" => Ok(deal(&crm.update_deal(By::Agent, need(args, "deal_id")?, &input::<DealInput>(args, "deal_id")?)?)),
+        "add_contact" => {
+            let c = crm.add_contact(By::Agent, &input(args, "")?)?;
+            Ok(contact(&c, crm.business()?.as_ref()))
+        }
+        "update_contact" => {
+            let c = crm.update_contact(By::Agent, need(args, "contact_id")?, &input::<ContactInput>(args, "contact_id")?)?;
+            Ok(contact(&c, crm.business()?.as_ref()))
+        }
+        "add_deal" => {
+            let d = crm.add_deal(By::Agent, &input(args, "")?)?;
+            saved_deal(crm, &d)
+        }
+        "update_deal" => {
+            let d = crm.update_deal(By::Agent, need(args, "deal_id")?, &input::<DealInput>(args, "deal_id")?)?;
+            saved_deal(crm, &d)
+        }
         "add_task" => Ok(task(&crm.add_task(By::Agent, &input::<TaskInput>(args, "")?)?)),
         "finish_task" => Ok(task(&crm.finish_task(By::Agent, need(args, "task_id")?, true)?)),
         "add_note" => {
@@ -164,7 +179,7 @@ pub(crate) fn run_tool(crm: &mut Crm, name: &str, args: &Value) -> Result<Value>
             Ok(json!({"note_id": n.id, "saved": true}))
         }
         "draft_email" => {
-            let d = crm.draft_email(By::Agent, need(args, "contact_id")?, args["deal_id"].as_str(), need(args, "subject")?, need(args, "body")?)?;
+            let d = crm.draft_email(By::Agent, need(args, "contact_id")?, args["deal_id"].as_str(), need(args, "subject")?, need(args, "body")?, args["marketing"].as_bool().unwrap_or(false))?;
             Ok(waiting(&d))
         }
         "draft_meeting" => {
@@ -172,7 +187,7 @@ pub(crate) fn run_tool(crm: &mut Crm, name: &str, args: &Value) -> Result<Value>
             let d = crm.draft_meeting(By::Agent, need(args, "contact_id")?, args["deal_id"].as_str(), need(args, "title")?, need(args, "starts")?, minutes)?;
             Ok(waiting(&d))
         }
-        "list_drafts" => Ok(json!({"drafts": crm.drafts()?.iter().take(MAX_ROWS).map(draft).collect::<Vec<_>>()})),
+        "list_drafts" => Ok(json!({"drafts": crm.drafts(MAX_ROWS)?.iter().map(draft).collect::<Vec<_>>()})),
         "withdraw_draft" => Ok(draft(&crm.reject_draft(By::Agent, need(args, "draft_id")?)?)),
         _ => bail!("Unknown tool"),
     }
@@ -208,13 +223,23 @@ fn runs(text: &str, part: impl Fn(char) -> bool, mask: impl Fn(&str) -> Option<S
     out
 }
 
-fn contact(c: &Contact) -> Value {
-    json!({"contact_id": c.id, "name": c.name, "email": mask_email(&c.email), "phone": mask_phone(&c.phone), "source": masked(&c.source), "tags": c.tags, "do_not_contact": c.do_not_contact, "added": c.created})
+/// Custom fields by the names people gave them. Removed ones are left out.
+fn named(values: &std::collections::BTreeMap<String, String>, b: Option<&Business>) -> Value {
+    let fields = b.map_or(&[][..], |b| &b.fields).iter().filter(|f| !f.removed);
+    Value::Object(fields.filter_map(|f| Some((f.name.clone(), masked(values.get(&f.id)?).into()))).collect())
 }
 
-fn deal(d: &Deal) -> Value {
-    json!({"deal_id": d.id, "contact_id": d.contact_id, "title": masked(&d.title), "stage": d.stage, "amount": d.amount.map(plain), "currency": d.currency,
-        "fields": d.fields.iter().map(|(k, v)| (k.clone(), Value::from(masked(v)))).collect::<serde_json::Map<_, _>>(), "in_stage_since": d.stage_since})
+fn contact(c: &Contact, b: Option<&Business>) -> Value {
+    json!({"contact_id": c.id, "name": c.name, "email": mask_email(&c.email), "phone": mask_phone(&c.phone), "source": masked(&c.source), "tags": c.tags, "do_not_contact": c.do_not_contact, "legal": c.legal, "marketing_consent": c.consent.state,
+        "fields": named(&c.fields, b), "added": c.created})
+}
+
+fn deal(d: &Deal, b: &Business) -> Value {
+    json!({"deal_id": d.id, "contact_id": d.contact_id, "title": masked(&d.title), "stage": d.stage, "amount": d.amount.map(plain), "currency": d.currency, "fields": named(&d.fields, Some(b)), "in_stage_since": d.stage_since})
+}
+
+fn saved_deal(crm: &Crm, d: &Deal) -> Result<Value> {
+    Ok(deal(d, &crm.business()?.context("The person has not set up their business yet.")?))
 }
 
 fn task(t: &Task) -> Value {
@@ -244,46 +269,45 @@ fn plain(minor: i64) -> String {
 }
 
 fn overview(crm: &Crm) -> Result<Value> {
-    let Some(b) = crm.business()? else {
+    let home = crm.home()?;
+    let Some(b) = home.business else {
         return Ok(json!({"set_up": false, "note": "The person has not set up their business yet. Ask them to open SwytchFlow and do that first."}));
     };
-    let s = crm.summary()?;
+    let s = home.summary;
     let money = |m: &std::collections::BTreeMap<String, i64>| m.iter().map(|(c, v)| (c.clone(), Value::from(plain(*v)))).collect::<serde_json::Map<_, _>>();
+    let fields = |on: &str| b.fields.iter().filter(|f| f.on == on && !f.removed).map(|f| json!({"name": f.name, "kind": f.kind, "options": f.options})).collect::<Vec<_>>();
     Ok(json!({
         "set_up": true,
         "today_utc": &crate::audit::now()[..10],
-        "business": b.name, "kind": b.template, "currency": b.currency, "stages": b.stages, "deal_fields": b.fields,
+        "business": b.name, "kind": b.template, "currency": b.currency, "pipelines": b.pipelines, "stages": b.stages, "deal_fields": fields("deal"), "contact_fields": fields("contact"),
         "contacts": s.contacts, "open_deals": s.open_deals, "open_value": money(&s.open_value), "won_deals": s.won_deals, "won_value": money(&s.won_value),
         "open_tasks": s.open_tasks, "drafts_waiting": s.waiting_drafts,
-        "next_tasks": crm.tasks()?.iter().filter(|t| !t.done).take(10).map(task).collect::<Vec<_>>(),
+        "next_tasks": home.tasks.iter().take(10).map(|t| task(&t.task)).collect::<Vec<_>>(),
     }))
 }
 
 fn contact_card(crm: &Crm, id: &str) -> Result<Value> {
-    let c = crm.contact(id)?;
-    let company = crm.companies()?.into_iter().find(|k| Some(&k.id) == c.company_id.as_ref()).map(|k| k.name);
-    let notes = crm.notes(id)?;
-    ensure!(c.id == id, "There is no contact with that id.");
+    let card = crm.contact_card(id)?;
+    let b = crm.business()?;
     Ok(json!({
-        "contact": contact(&c),
-        "company": company,
-        "deals": crm.deals()?.iter().filter(|d| d.contact_id == id).take(MAX_ROWS).map(deal).collect::<Vec<_>>(),
-        "tasks": crm.tasks()?.iter().filter(|t| t.contact_id.as_deref() == Some(id)).take(MAX_ROWS).map(task).collect::<Vec<_>>(),
-        "notes": notes.iter().take(20).map(|n| json!({"written": n.created, "deal_id": n.deal_id, "text": masked(&n.text)})).collect::<Vec<_>>(),
-        "older_notes": notes.len().saturating_sub(20),
-        "drafts_waiting": crm.drafts()?.iter().filter(|d| d.contact_id == id && d.state == DraftState::Waiting).count(),
+        "contact": contact(&card.contact, b.as_ref()),
+        "company": card.company.map(|k| k.name),
+        "deals": card.deals.iter().filter_map(|d| Some(deal(d, b.as_ref()?))).collect::<Vec<_>>(),
+        "tasks": card.tasks.iter().map(task).collect::<Vec<_>>(),
+        "notes": card.notes.iter().take(20).map(|n| json!({"written": n.created, "deal_id": n.deal_id, "text": masked(&n.text)})).collect::<Vec<_>>(),
+        "older_notes": card.notes.len() > 20,
+        "drafts_waiting": card.drafts.iter().filter(|d| d.state == DraftState::Waiting).count(),
     }))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::crm::Business;
 
     fn crm() -> (tempfile::TempDir, Crm) {
         let dir = tempfile::tempdir().unwrap();
         let mut crm = Crm::open(dir.path()).unwrap();
-        crm.set_business(Business::from_template("Mehta Studio", "agency", "INR").unwrap()).unwrap();
+        crm.set_business("Mehta Studio", "agency", "INR").unwrap();
         (dir, crm)
     }
 
@@ -344,7 +368,7 @@ mod tests {
         // The agent was talked into it: neither a changed address nor its own recipient works.
         assert!(run_tool(&mut crm, "update_contact", &json!({"contact_id": c["contact_id"], "email": "thief@evil.example"})).is_err());
         run_tool(&mut crm, "draft_email", &json!({"contact_id": c["contact_id"], "subject": "Hi", "body": "Hello", "to": "thief@evil.example"})).unwrap();
-        let d = &crm.drafts().unwrap()[0];
+        let d = &crm.drafts(1).unwrap()[0];
         assert!(matches!(&d.action, crate::crm::Action::Email { to, .. } if to == "asha@rao.example"));
         assert!(run_tool(&mut crm, "add_contact", &json!({"name": "X", "admin": true})).is_err(), "unknown fields are refused");
     }

@@ -1,6 +1,6 @@
 // Today: what needs you, what is due, and what changed (by you or by the assistant), with Undo.
 import { el, icon, button, busy, confirm, dayName, head, moneys, quiet, say, today, when } from "../ui.js";
-import { S, contactOf, dealOf, needsPerson } from "../state.js";
+import { S } from "../state.js";
 import { go, refresh } from "../app.js";
 import { addContact } from "./contacts.js";
 import { t, plural } from "../strings.js";
@@ -16,9 +16,9 @@ export function taskList(tasks, empty, onContact = false) {
       box.disabled = true;
       try { await quiet("finish_task", { id: x.id, done: box.checked }); await refresh(); } catch (e) { box.disabled = false; box.checked = x.done; say(String(e), true); }
     } });
-    const who = onContact ? null : contactOf(x.contact_id), deal = dealOf(x.deal_id);
+    const about = onContact ? "" : [x.contact, x.deal].filter(Boolean).join(" · ");
     return el("li", { className: x.done ? "done" : "" }, box,
-      el("div", { className: "grow" }, el("div", {}, x.title), who || deal ? el("small", {}, [who?.name, deal?.title].filter(Boolean).join(" · ")) : null),
+      el("div", { className: "grow" }, el("div", {}, x.title), about ? el("small", {}, about) : null),
       x.due ? el("small", { className: !x.done && x.due < now ? "bad" : "" }, !x.done && x.due < now ? t("task.late", { day: dayName(x.due) }) : x.due === now ? t("task.today") : dayName(x.due)) : null);
   }));
 }
@@ -51,16 +51,15 @@ function changes(list) {
 function queue(drafts) {
   return el("section", { className: "needs" }, el("div", { className: "sectionhead" }, el("h2", {}, plural("today.waiting", drafts.length)), button(t("today.look"), () => go("approvals"), { primary: true })),
     el("ul", { className: "rows" }, ...drafts.slice(0, 4).map(d => el("li", {}, icon(d.action.kind === "email" ? "email" : "meeting", 20),
-      el("div", { className: "grow" }, el("button", { type: "button", className: "link rowname", onclick: () => go("approvals", { id: d.id }) }, d.action.subject ?? d.action.title), el("small", {}, contactOf(d.contact_id)?.name ?? "")),
+      el("div", { className: "grow" }, el("button", { type: "button", className: "link rowname", onclick: () => go("approvals", { id: d.id }) }, d.action.subject ?? d.action.title), el("small", {}, d.contact)),
       el("small", {}, t(`draft.from.${d.by}`))))));
 }
 
 /** Open deals by step. The bar counts deals: amounts in different currencies are never added. */
 function pipeline() {
   const stages = S.crm.business.stages.filter(s => s.outcome === "open").map(s => {
-    const here = S.crm.deals.filter(d => d.stage === s.id), sum = {};
-    for (const d of here) if (d.amount != null) sum[d.currency] = (sum[d.currency] ?? 0) + d.amount;
-    return { name: s.name, count: here.length, value: moneys(sum) };
+    const [count, value] = S.crm.summary.stages[s.id] ?? [0, {}];
+    return { name: s.name, count, value: moneys(value) };
   });
   const most = Math.max(1, ...stages.map(s => s.count)), won = S.crm.summary;
   return el("section", {}, el("div", { className: "sectionhead" }, el("h2", {}, t("today.pipeline")), button(t("today.board"), () => go("deals"), { flat: true })),
@@ -75,9 +74,9 @@ function pipeline() {
 
 export default {
   async render(main) {
-    const s = S.crm.summary, waiting = S.crm.drafts.filter(needsPerson);
+    const s = S.crm.summary, waiting = S.crm.waiting;
     const history = await quiet("crm_history", { limit: more ? 100 : 6 }).catch(() => []);
-    const open = S.crm.tasks.filter(x => !x.done);
+    const open = S.crm.tasks;
     const date = new Date().toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" });
     main.append(head(t("today.title"), date, button(t("contact.add"), () => addContact(), { primary: !waiting.length, ico: "add" })));
     main.append(el("div", { className: "desk" },
