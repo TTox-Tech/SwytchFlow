@@ -1,6 +1,6 @@
 # Features: kya hai, kya missing hai
 
-220 features dekhe. 16 bane hue hain, 12 aadhe hain, 185 missing hain aur sprint mein rakhe hain, 7 launch ke baad ke liye hain.
+223 features dekhe. 16 bane hue hain, 12 aadhe hain, 188 missing hain aur sprint mein rakhe hain, 7 launch ke baad ke liye hain.
 
 ## Contacts aur companies
 
@@ -261,6 +261,9 @@
 | Self update | Nahi | 29 |
 | Mac | Nahi | 28 |
 | Android and iPhone | Nahi | 28 |
+| Phone layout | Nahi | 2 |
+| Login from phone browser | Nahi | 17 |
+| Pair phone with desktop | Nahi | 18 |
 | Online server | Nahi | 17 |
 | Public API | Nahi | 25 |
 | Plugin kit | Nahi | 25 |

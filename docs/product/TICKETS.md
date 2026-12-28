@@ -1,6 +1,6 @@
 # Tickets: har sprint ka poora kaam
 
-35 sprints, 131 tickets, 456 sub-tasks. Each sub-task is one atomic commit, and the line you read is its commit message. "Done when" is the check that closes the ticket.
+35 sprints, 134 tickets, 467 sub-tasks. Each sub-task is one atomic commit, and the line you read is its commit message. "Done when" is the check that closes the ticket.
 
 ## Phase 1: Beta: sales team roz chala sake
 
@@ -126,6 +126,14 @@ Done when: Lists, record pages and side panels look and behave the same everywhe
 3. `feat(ui): add the side panel and dialogs`
 4. `feat(ui): add empty, loading, error and offline states`
 5. `test(ui): run axe and overflow checks on every part`
+
+**SF-02.5 Phone layout**
+
+Done when: Every page and action on the desktop is reachable at 360 px wide with one thumb.
+
+1. `feat(ui): add the phone bar with four places and a full menu`
+2. `feat(ui): turn tables, records and dialogs into phone pages`
+3. `test(ui): fail when a desktop action is missing on a phone`
 
 ### Sprint 3: AI chat, Gmail aur Calendar asli mein
 
@@ -700,6 +708,15 @@ Done when: A restore drill passes before any real user.
 2. `feat(server): add health checks and alerts`
 3. `test(server): restore from backup on a clean machine`
 
+**SF-17.5 Sign in from any browser**
+
+Done when: A phone browser opens the same business after sign-in, and signing out leaves nothing behind.
+
+1. `feat(web): serve the same screens to signed-in people`
+2. `feat(web): sign in with a passkey or password and a second step`
+3. `feat(web): install the web app on a phone's home screen`
+4. `test(web): keep no customer data on a signed-out phone`
+
 ### Sprint 18: Sync
 
 Do computers par ek hi data. Pehle chahiye: S17.
@@ -728,6 +745,15 @@ Done when: A lost laptop can be cut off.
 1. `feat(devices): list signed-in devices`
 2. `feat(devices): sign out and wipe one device`
 3. `test(devices): refuse a removed device`
+
+**SF-18.4 Pair a phone with the desktop app**
+
+Done when: A scanned code works once for two minutes, and both screens show the same number.
+
+1. `feat(pair): show a one-time code on the desktop`
+2. `feat(pair): give each phone its own key and permissions`
+3. `feat(pair): pass messages through the server without reading them`
+4. `test(pair): refuse an old, copied or removed phone`
 
 ### Sprint 19: Team
 

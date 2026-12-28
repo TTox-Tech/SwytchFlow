@@ -194,6 +194,27 @@ web pages and comments is treated as data, not orders.
 - Screens ask for a page and a filter. Search waits a moment while typing and drops old answers.
 - No business rule lives in a screen, so mobile and web can use the same commands later.
 
+### Phones
+
+Three ways to use SwytchFlow on a phone. All three show the same screens and call the same commands.
+
+| Way | Where the data is | Needs | Sprint |
+|---|---|---|---|
+| Sign in from the phone's browser | On the online server | Server, accounts, two-step sign-in | 17 |
+| Pair the phone with the desktop app | On the desktop. The phone keeps only what it shows | A small relay, and the desktop switched on | 18 |
+| Phone app from the store | On the phone, synced | Sync, Apple and Google developer accounts | 28 |
+
+- The phone layout itself comes in Sprint 2, so a narrow window works before any of these exist. A
+  test compares the list of actions on desktop and phone, and fails if the phone misses one.
+- **Pairing:** the desktop shows a QR code that works once, for two minutes. Phone and desktop make
+  their own keys, and both show the same number for the person to compare. Messages are encrypted
+  between the two, so the relay passes them on and can't read them.
+- Each phone has its own entry under Devices, its own permissions, and can be removed.
+- Approving a send on a phone follows the same rule as on the desktop: the whole message on screen,
+  and the approval covers that exact copy.
+- Pairing over the same Wi-Fi without a relay was left out for now. Phone browsers allow the needed
+  features only on trusted HTTPS pages, which a desktop app on a home network can't easily offer.
+
 ## 9. Order of work
 
 | Step | Sprint |
@@ -204,6 +225,7 @@ web pages and comments is treated as data, not orders.
 | Pages, filters and search on the new store | 4 |
 | Import in batches | 7 |
 | Jobs that survive a restart | 13 |
+| Phone sign-in, pairing, store app | 17, 18, 28 |
 | Budgets at 100,000 contacts | 27 |
 
 ## 10. Still to prove
