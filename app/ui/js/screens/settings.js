@@ -170,7 +170,10 @@ async function device() {
   const [d, info, updates] = await Promise.all([quiet("doctor").catch(() => S.doctor ?? {}), quiet("settings_info").catch(() => null), quiet("updates_offered").catch(() => false)]);
   const found = el("span", { role: "status" });
   S.doctor = d;
+  const look = el("select", { ariaLabel: t("device.theme"), onchange: () => window.theme.set(look.value) },
+    ...["system", "light", "dark"].map(v => el("option", { value: v, selected: v === window.theme.get() }, t(`theme.${v}`))));
   return lines(
+    line(t("device.theme"), look),
     line(t("device.version"), t("device.versionText", { v: info?.version ?? "" }), el("span", {}, d.runtime ?? "", el("br"), el("code", {}, d.cli || t("device.noCli")), updates ? el("br") : "", found), updates ? button(t("update.check"), ev => busy(ev.currentTarget, () => checkUpdates(found))) : ""),
     line(t("device.motion"), t("device.motionText")),
     line(t("device.keyboard"), t("shortcuts.title"), null, button(t("device.view"), showShortcuts)),

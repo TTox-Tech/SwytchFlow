@@ -5,7 +5,7 @@ import { start } from "../app.js";
 import { t } from "../strings.js";
 
 /** A page of its own in the middle of the window. */
-export const page = (title, text, ...body) => el("div", { className: "setup" }, el("div", { className: "wordmark" }, "SwytchFlow"),
+export const page = (title, text, ...body) => el("div", { className: "setup" }, el("div", { className: "wordmark", role: "img", ariaLabel: "SwytchFlow" }),
   el("h1", { id: "screen-title" }, title), text ? el("p", { className: "quiet" }, text) : null, ...body);
 
 export const locked = {

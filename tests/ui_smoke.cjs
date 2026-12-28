@@ -111,9 +111,14 @@ function backend() {
     // A page may scroll down, never sideways.
     const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     assert.equal(wide, 0, `${name} is wider than the window`);
+    // Every page is checked in both themes.
+    for (const theme of ["light", "dark"]) {
+    await page.evaluate(x => window.theme.set(x), theme);
+    await page.waitForTimeout(150);  // row colours fade
     const found = await page.evaluate(() => axe.run(document, { runOnly: ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"] }).then(r => r.violations.map(v => `${v.id}: ${v.nodes[0].html}`)));
-    assert.deepEqual(found, [], `${name} has accessibility problems`);
-    if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${name}.png`) });
+    assert.deepEqual(found, [], `${name} (${theme}) has accessibility problems`);
+    if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${name}-${theme}.png`) });
+    }
   };
   const click = (name, exact = true) => page.getByRole("button", { name, exact }).first().click();
   const nav = name => page.locator("#nav button", { hasText: name }).click();
