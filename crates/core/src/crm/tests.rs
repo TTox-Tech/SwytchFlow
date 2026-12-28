@@ -1,10 +1,13 @@
+use super::fields::Values;
+use super::kernel::line;
 use super::*;
 use crate::vault::test_key;
+use std::cell::RefCell;
 
 fn open() -> (tempfile::TempDir, Crm) {
     let dir = tempfile::tempdir().unwrap();
     let mut crm = Crm::open(dir.path()).unwrap();
-    crm.set_business(Business::from_template("Mehta Studio", "agency", "INR").unwrap()).unwrap();
+    crm.set_business("Mehta Studio", "agency", "INR").unwrap();
     (dir, crm)
 }
 
@@ -18,22 +21,23 @@ fn deal_for(crm: &mut Crm, id: &str) -> Deal {
 
 #[test]
 fn every_template_makes_a_usable_business() {
-    for t in templates() {
-        let b = Business::from_template("Shop", t.id, "GBP").unwrap();
-        let ids: std::collections::HashSet<_> = b.stages.iter().map(|s| &s.id).collect();
-        assert_eq!(ids.len(), b.stages.len(), "{}: stage ids repeat", t.id);
-        assert_eq!(b.stages[0].outcome, Outcome::Open);
-        for o in [Outcome::Won, Outcome::Lost] {
-            assert_eq!(b.stages.iter().filter(|s| s.outcome == o).count(), 1);
-        }
+    let _key = test_key();
+    let dir = tempfile::tempdir().unwrap();
+    let mut crm = Crm::open(dir.path()).unwrap();
+    assert!(crm.business().unwrap().is_none());
+    for t in templates().iter().chain(&templates()[..1]) {
+        crm.set_business("Shop", t.id, "GBP").unwrap();
+        let b = crm.business().unwrap().unwrap();
+        assert_eq!(b.stages.iter().map(|s| s.name.as_str()).collect::<Vec<_>>(), [t.stages, &[t.won, t.lost]].concat(), "{}", t.id);
+        assert_eq!(b.fields.iter().filter(|f| !f.removed).map(|f| f.name.as_str()).collect::<Vec<_>>(), t.fields, "{}", t.id);
     }
-    assert!(Business::from_template("Shop", "agency", "EUR").is_err());
-    assert!(Business::from_template(" ", "agency", "INR").is_err());
+    assert!(crm.set_business("Shop", "agency", "EUR").is_err());
+    assert!(crm.set_business(" ", "agency", "INR").is_err());
 }
 
 #[test]
 fn amounts_days_and_addresses_are_checked() {
-    use super::records::{amount, email};
+    use super::{records::email, sales::amount};
     for (text, want) in [("", None), ("50000", Some(5_000_000)), ("1,25,000.5", Some(12_500_050)), ("0.07", Some(7)), (" 1 000 ", Some(100_000))] {
         assert_eq!(amount(text).unwrap(), want, "{text}");
     }
@@ -64,7 +68,7 @@ fn records_survive_a_restart_and_are_unreadable_on_disk() {
     let crm = Crm::open(dir.path()).unwrap();
     assert_eq!(crm.contact(&c.id).unwrap(), c);
     assert_eq!(crm.deal(&d.id).unwrap().amount, Some(12_500_050));
-    assert_eq!(crm.companies().unwrap()[0].name, "Rao Foods");
+    assert_eq!(crm.contact_card(&c.id).unwrap().company.unwrap().name, "Rao Foods");
     let raw = std::fs::read(dir.path().join(FILE)).unwrap();
     for secret in [&b"Asha"[..], b"rao.example", b"Website", b"Rao Foods", b"Mehta"] {
         assert!(!raw.windows(secret.len()).any(|w| w == secret), "{} is readable in the file", String::from_utf8_lossy(secret));
@@ -74,15 +78,26 @@ fn records_survive_a_restart_and_are_unreadable_on_disk() {
 }
 
 #[test]
-fn a_row_put_in_another_place_is_refused() {
+fn a_changed_file_or_another_key_is_refused() {
     let _key = test_key();
     let (dir, mut crm) = open();
-    let a = crm.add_contact(By::Person, &asha()).unwrap();
-    let b = crm.add_contact(By::Person, &ContactInput { name: Some("Ben".into()), ..Default::default() }).unwrap();
-    let db = rusqlite::Connection::open(dir.path().join(FILE)).unwrap();
-    db.execute("UPDATE records SET data = (SELECT data FROM records WHERE id = ?1) WHERE id = ?2", [&a.id, &b.id]).unwrap();
-    let e = crm.contact(&b.id).unwrap_err().to_string();
-    assert!(e.contains("can't be opened"), "{e}");
+    for i in 0..50 {
+        crm.add_contact(By::Person, &ContactInput { name: Some(format!("Person {i}")), ..Default::default() }).unwrap();
+    }
+    drop(crm);
+    let path = dir.path().join(FILE);
+    let good = std::fs::read(&path).unwrap();
+    let mut bad = good.clone();
+    let middle = bad.len() / 2;
+    bad[middle] ^= 1;
+    std::fs::write(&path, &bad).unwrap();
+    let read = Crm::open(dir.path()).and_then(|c| c.open.db.query_row("PRAGMA integrity_check", [], |r| r.get::<_, String>(0)).map_err(Into::into));
+    assert!(!matches!(read.as_deref(), Ok("ok")), "one changed bit must be noticed");
+    bad = good;
+    bad[100] ^= 1;
+    std::fs::write(&path, &bad).unwrap();
+    let e = Crm::open(dir.path()).err().unwrap().to_string();
+    assert!(e.contains("can't be opened on this device"), "{e}");
 }
 
 #[test]
@@ -125,10 +140,14 @@ fn a_new_kind_of_business_keeps_every_deal_on_the_board() {
     let (open, won) = (deal_for(&mut crm, &c.id), deal_for(&mut crm, &c.id));
     crm.update_deal(By::Person, &open.id, &DealInput { stage: Some("negotiation".into()), ..Default::default() }).unwrap();
     crm.update_deal(By::Person, &won.id, &DealInput { stage: Some("signed".into()), ..Default::default() }).unwrap();
-    let shop = Business::from_template("Mehta Stores", "shop", "INR").unwrap();
-    crm.set_business(shop.clone()).unwrap();
+    crm.update_deal(By::Person, &open.id, &DealInput { fields: Some(Values::from([("Service".into(), "Design".into())])), ..Default::default() }).unwrap();
+    crm.set_business("Mehta Stores", "shop", "INR").unwrap();
     assert_eq!(crm.deal(&open.id).unwrap().stage, "enquiry");
-    assert_eq!(shop.outcome(&crm.deal(&won.id).unwrap().stage), Outcome::Won);
+    assert_eq!(crm.deal(&open.id).unwrap().fields["service"], "Design", "a value stays when its field goes away");
+    assert_eq!(crm.business().unwrap().unwrap().outcome(&crm.deal(&won.id).unwrap().stage), Outcome::Won);
+    let changed = crm.history(1).unwrap()[0].seq;
+    crm.undo(changed).unwrap();
+    assert_eq!(crm.deal(&open.id).unwrap().stage, "negotiation");
 }
 
 #[test]
@@ -168,13 +187,13 @@ fn removing_a_contact_takes_everything_and_undo_brings_it_back() {
     crm.add_note(By::Person, &c.id, Some(&d.id), "Likes blue").unwrap();
     crm.draft_email(By::Agent, &c.id, Some(&d.id), "Hi", "Hello").unwrap();
     crm.delete_deal(&d.id).unwrap();
-    assert_eq!((crm.tasks().unwrap()[0].deal_id.clone(), crm.notes(&c.id).unwrap()[0].deal_id.clone(), crm.drafts().unwrap()[0].deal_id.clone()), (None, None, None));
+    assert_eq!((crm.open_tasks(9).unwrap()[0].task.deal_id.clone(), crm.notes(&c.id, 9).unwrap()[0].deal_id.clone(), crm.drafts(9).unwrap()[0].deal_id.clone()), (None, None, None));
     crm.undo(crm.history(1).unwrap()[0].seq).unwrap();
     crm.delete_contact(&c.id).unwrap();
-    assert!(crm.contacts().unwrap().is_empty() && crm.deals().unwrap().is_empty() && crm.tasks().unwrap().is_empty() && crm.drafts().unwrap().is_empty() && crm.notes(&c.id).unwrap().is_empty());
+    assert!(crm.contacts(&ListQuery::default()).unwrap().rows.is_empty() && crm.deals(&ListQuery::default()).unwrap().rows.is_empty() && crm.open_tasks(9).unwrap().is_empty() && crm.drafts(9).unwrap().is_empty() && crm.notes(&c.id, 9).unwrap().is_empty());
     crm.undo(crm.history(1).unwrap()[0].seq).unwrap();
     assert_eq!((crm.contact(&c.id).unwrap(), crm.deal(&d.id).unwrap()), (c.clone(), d));
-    assert_eq!((crm.notes(&c.id).unwrap().len(), crm.drafts().unwrap().len()), (1, 1));
+    assert_eq!((crm.notes(&c.id, 9).unwrap().len(), crm.drafts(9).unwrap().len()), (1, 1));
 }
 
 #[test]
@@ -243,7 +262,7 @@ fn a_send_cut_off_by_a_crash_is_never_repeated_by_itself() {
     assert!(died.is_err());
     drop(crm);
     let mut crm = Crm::open(dir.path()).unwrap();
-    assert_eq!(crm.drafts().unwrap()[0].state, DraftState::Sending);
+    assert_eq!(crm.drafts(9).unwrap()[0].state, DraftState::Sending);
     assert!(crm.delete_contact(&c.id).is_err());
     assert_eq!(crm.recover_drafts().unwrap(), 1);
     assert_eq!(crm.recover_drafts().unwrap(), 0);
@@ -280,4 +299,243 @@ fn a_changed_contact_or_a_leaked_key_stops_the_draft() {
     crm.draft_meeting(By::Agent, &c.id, None, "Demo", "2026-12-30T15:00:00+05:30", 30).unwrap();
     let mine = crm.draft_email(By::Person, &c.id, None, "Hi", "Hello").unwrap();
     assert!(crm.reject_draft(By::Agent, &mine.id).is_err(), "the agent can take back only its own");
+}
+
+// ---------- lists and search
+
+fn person(crm: &mut Crm, name: &str) -> Contact {
+    crm.add_contact(By::Person, &ContactInput { name: Some(name.into()), ..Default::default() }).unwrap()
+}
+
+/// Every row of a list, read page by page.
+fn walk(crm: &Crm, q: &ListQuery) -> Vec<String> {
+    let (mut names, mut q) = (vec![], q.clone());
+    loop {
+        let p = crm.contacts(&q).unwrap();
+        names.extend(p.rows.into_iter().map(|r| r.contact.name));
+        match p.next {
+            Some(n) => q.after = Some(n),
+            None => return names,
+        }
+    }
+}
+
+#[test]
+fn pages_show_every_contact_once_in_order() {
+    let _key = test_key();
+    let (_dir, mut crm) = open();
+    for name in ["ben", "Asha", "आशा", "Zoya", "asha", "Émile", "Dev"] {
+        person(&mut crm, name);
+    }
+    for limit in [1, 2, 3, 50] {
+        for descending in [false, true] {
+            let got = walk(&crm, &ListQuery { limit, descending, ..Default::default() });
+            let mut want = got.clone();
+            want.sort_by_key(|n| n.to_lowercase());
+            if descending { want.reverse(); }
+            let low = |v: &[String]| v.iter().map(|n| n.to_lowercase()).collect::<Vec<_>>();
+            assert_eq!((got.len(), low(&got)), (7, low(&want)), "limit {limit}, descending {descending}");
+        }
+    }
+    assert!(crm.contacts(&ListQuery { sort: "phone; DROP TABLE contacts".into(), ..Default::default() }).is_err());
+    assert!(crm.contacts(&ListQuery { after: Some("junk".into()), ..Default::default() }).is_err());
+}
+
+#[test]
+fn search_works_in_hindi_by_phone_and_follows_renames() {
+    let _key = test_key();
+    let (_dir, mut crm) = open();
+    let a = crm.add_contact(By::Person, &ContactInput { name: Some("प्रिया शर्मा".into()), phone: Some("+91 98765 43210".into()), company: Some("Rao Foods".into()), ..Default::default() }).unwrap();
+    let d = deal_for(&mut crm, &a.id);
+    let n = |crm: &Crm, q: &str| crm.search(q, 10).unwrap().len();
+    assert_eq!((n(&crm, "प्रिया"), n(&crm, "शर्म"), n(&crm, "रिया")), (2, 2, 0), "whole words and their start");
+    assert_eq!((n(&crm, "9198765"), n(&crm, "43210"), n(&crm, "rao web")), (1, 1, 0));
+    assert!(["\"", "* OR", "-", "()", "a\"b NEAR("].iter().all(|q| crm.search(q, 10).is_ok()), "typed text is never a query language");
+    crm.update_contact(By::Person, &a.id, &ContactInput { name: Some("Priya".into()), company: Some("Sunrise".into()), ..Default::default() }).unwrap();
+    assert_eq!((n(&crm, "प्रिया"), n(&crm, "priya"), n(&crm, "rao"), n(&crm, "sunrise")), (0, 2, 0, 1));
+    crm.delete_deal(&d.id).unwrap();
+    assert_eq!(n(&crm, "priya"), 1);
+    assert_eq!(crm.contacts(&ListQuery { search: "sun pri".into(), ..Default::default() }).unwrap().rows[0].company.as_deref(), Some("Sunrise"));
+    assert!(crm.contacts(&ListQuery { search: "-".into(), ..Default::default() }).unwrap().rows.is_empty());
+}
+
+// ---------- speed
+
+thread_local!(static ASKED: RefCell<Vec<String>> = const { RefCell::new(vec![]) });
+
+/// The SQL a screen sends, with its values filled in. What triggers and searches do inside one
+/// statement is not counted.
+fn asked<R>(crm: &mut Crm, screen: impl FnOnce(&Crm) -> R) -> (R, Vec<String>) {
+    use rusqlite::trace::{TraceEvent, TraceEventCodes};
+    ASKED.take();
+    crm.open.db.trace_v2(TraceEventCodes::SQLITE_TRACE_STMT, Some(|e: TraceEvent<'_>| {
+        if let TraceEvent::Stmt(s, text) = e {
+            if !text.starts_with("--") {
+                ASKED.with_borrow_mut(|a| a.push(s.expanded_sql().unwrap_or_else(|| text.into())));
+            }
+        }
+    })).unwrap();
+    let r = screen(crm);
+    crm.open.db.trace_v2(TraceEventCodes::empty(), None::<fn(TraceEvent)>).unwrap();
+    (r, ASKED.take().into_iter().filter(|q| q.starts_with("SELECT") || q.starts_with("WITH")).collect())
+}
+
+type Screen = (&'static str, Box<dyn Fn(&Crm)>);
+
+/// Every read a window or the assistant does. A new screen belongs in this list.
+fn screens(contact: &str, field: &str) -> Vec<Screen> {
+    let (contact, field) = (contact.to_owned(), field.to_owned());
+    vec![
+        ("home", Box::new(|c| drop(c.home().unwrap()))),
+        ("contacts", Box::new(|c| drop(c.contacts(&ListQuery::default()).unwrap()))),
+        ("contacts, a middle page", Box::new(|c| {
+            let after = c.contacts(&ListQuery { limit: 5, ..Default::default() }).unwrap().next;
+            ASKED.take();
+            drop(c.contacts(&ListQuery { after, ..Default::default() }).unwrap())
+        })),
+        ("contacts, searched", Box::new(|c| drop(c.contacts(&ListQuery { search: "person 1".into(), ..Default::default() }).unwrap()))),
+        ("deals", Box::new(|c| drop(c.deals(&ListQuery::default()).unwrap()))),
+        ("deals by amount", Box::new(|c| drop(c.deals(&ListQuery { sort: "amount".into(), ..Default::default() }).unwrap()))),
+        ("deals by a custom field", Box::new(move |c| drop(c.deals(&ListQuery { sort: field.clone(), limit: 5, ..Default::default() }).unwrap()))),
+        ("board", Box::new(|c| drop(c.board("main", 20).unwrap()))),
+        ("contact", Box::new(move |c| drop(c.contact_card(&contact).unwrap()))),
+        ("search", Box::new(|c| drop(c.search("person 1", 20).unwrap()))),
+        ("past drafts", Box::new(|c| drop(c.past_drafts(30).unwrap()))),
+        ("history", Box::new(|c| drop(c.history(50).unwrap()))),
+    ]
+}
+
+fn grow(crm: &mut Crm, from: usize, to: usize) {
+    // One transaction, so a thousand records take seconds and not minutes.
+    crm.open.db.execute_batch("PRAGMA synchronous = OFF").unwrap();
+    for i in from..to {
+        let c = crm.add_contact(By::Person, &ContactInput { name: Some(format!("Person {i}")), email: Some(format!("p{i}@x.example")), company: Some(format!("Company {}", i / 5)), ..Default::default() }).unwrap();
+        let d = crm.add_deal(By::Person, &DealInput { title: Some(format!("Deal {i}")), contact_id: Some(c.id.clone()), amount: Some(i.to_string()), fields: Some(Values::from([("Service".into(), format!("S{i}"))])), ..Default::default() }).unwrap();
+        crm.add_task(By::Person, &TaskInput { title: format!("Call {i}"), deal_id: Some(d.id), ..Default::default() }).unwrap();
+        crm.add_note(By::Person, &c.id, None, "Hello").unwrap();
+        if i < 100 {
+            crm.draft_email(By::Person, &c.id, None, "Hi", "Hello").unwrap();
+        }
+    }
+}
+
+#[test]
+fn a_screen_asks_the_same_number_of_questions_for_any_amount_of_data() {
+    let _key = test_key();
+    let (_dir, mut crm) = open();
+    grow(&mut crm, 0, 10);
+    let first = crm.contacts(&ListQuery::default()).unwrap().rows[0].contact.id.clone();
+    let screens = screens(&first, "service");
+    let count = |crm: &mut Crm| screens.iter().map(|(name, s)| (*name, asked(crm, s).1.len())).collect::<Vec<_>>();
+    let few = count(&mut crm);
+    grow(&mut crm, 10, 1000);
+    assert_eq!(few, count(&mut crm), "a query per row (N+1)");
+    for (name, n) in few {
+        assert!((1..=8).contains(&n), "{name} asks {n} questions");
+    }
+    // The plan of each question, on the big database: no walk through a whole table that grows.
+    let growing = ["contacts", "companies", "deals", "tasks", "notes", "drafts", "events", "changes", "field_values", " r", " c", " d", " t", " k", " x", " v"];
+    for (name, s) in &screens {
+        for sql in asked(&mut crm, s).1 {
+            let mut q = crm.open.db.prepare(&format!("EXPLAIN QUERY PLAN {sql}")).unwrap();
+            let plan: Vec<String> = q.query_map([], |r| r.get(3)).unwrap().map(Result::unwrap).collect();
+            for step in &plan {
+                let what = step.strip_prefix("SCAN ").unwrap_or("");
+                let table = what.split(' ').next().unwrap_or("");
+                let ordered = sql.contains("LIMIT") && what.contains("USING") && what.contains("INDEX") || (table == "e" && sql.contains("LIMIT"));
+                let small = ["business", "pipelines", "stages", "fields"].iter().any(|t| sql.contains(&format!("FROM {t} r")));
+                let counted = sql.starts_with("SELECT (SELECT count(*) FROM contacts)");
+                assert!(!growing.iter().any(|g| g.trim() == table) || ordered || small || counted, "{name}: {step}\n{sql}\n{plan:#?}");
+            }
+        }
+    }
+}
+
+// ---------- the move from the first form of the file
+
+/// What the version before this one wrote.
+fn old_file(dir: &std::path::Path) {
+    use serde_json::json;
+    let db = rusqlite::Connection::open(dir.join(FILE)).unwrap();
+    db.execute_batch("CREATE TABLE records (kind TEXT NOT NULL, id TEXT NOT NULL, data BLOB NOT NULL, PRIMARY KEY (kind, id)) WITHOUT ROWID; CREATE TABLE events (seq INTEGER PRIMARY KEY AUTOINCREMENT, data BLOB NOT NULL); PRAGMA user_version = 1;").unwrap();
+    let seal = |kind: &str, id: &str, v: &serde_json::Value| crate::vault::lock_for(&format!("crm:{kind}:{id}"), &serde_json::to_vec(v).unwrap()).unwrap();
+    let t = "2026-12-27T10:00:00Z";
+    let contact = json!({"id": "c1", "name": "Asha Rao", "email": "asha@rao.example", "phone": "", "company_id": "k1", "source": "Referral", "tags": ["vip"], "do_not_contact": true, "created": t, "updated": t});
+    let deal = |stage: &str| json!({"id": "d1", "title": "Website", "contact_id": "c1", "stage": stage, "amount": 5000, "currency": "INR", "fields": {"Service": "Design", "Batch": "May"}, "created": t, "updated": t, "stage_since": t});
+    let business = json!({"name": "Mehta Studio", "template": "agency", "currency": "INR", "fields": ["Service", "Start date"], "stages": [{"id": "enquiry", "name": "Enquiry", "outcome": "open"}, {"id": "signed", "name": "Signed", "outcome": "won"}, {"id": "lost", "name": "Lost", "outcome": "lost"}]});
+    for (kind, id, v) in [
+        ("business", "main", business.clone()),
+        ("company", "k1", json!({"id": "k1", "name": "Rao Foods", "created": t})),
+        ("contact", "c1", contact),
+        ("deal", "d1", deal("signed")),
+        ("task", "t1", json!({"id": "t1", "title": "Call", "due": "", "done": false, "contact_id": "c1", "deal_id": null, "created": t})),
+        ("note", "n1", json!({"id": "n1", "text": "Likes blue", "contact_id": "c1", "deal_id": "d1", "created": t})),
+        ("draft", "x1", json!({"id": "x1", "contact_id": "c1", "deal_id": null, "action": {"kind": "email", "to": "asha@rao.example", "subject": "Hi", "body": "Hello"}, "by": "agent", "state": "waiting", "hash": "h", "note": "", "created": t, "updated": t})),
+    ] {
+        db.execute("INSERT INTO records VALUES (?1, ?2, ?3)", (kind, id, seal(kind, id, &v))).unwrap();
+    }
+    for (seq, what, changes) in [
+        (1, "Set up Mehta Studio", json!([{"kind": "business", "id": "main", "before": null, "after": business}])),
+        (2, "Moved Website to Signed", json!([{"kind": "deal", "id": "d1", "before": deal("enquiry"), "after": deal("signed")}])),
+    ] {
+        db.execute("INSERT INTO events VALUES (?1, ?2)", (seq, seal("event", &seq.to_string(), &json!({"seq": 0, "at": t, "by": "person", "what": what, "changes": changes, "undoes": null})))).unwrap();
+    }
+}
+
+#[test]
+fn an_old_file_moves_over_with_nothing_lost() {
+    let _key = test_key();
+    let dir = tempfile::tempdir().unwrap();
+    old_file(dir.path());
+    let before = std::fs::read(dir.path().join(FILE)).unwrap();
+    let mut crm = Crm::open(dir.path()).unwrap();
+    let card = crm.contact_card("c1").unwrap();
+    assert!(card.contact.do_not_contact && card.contact.tags == ["vip"] && card.company.unwrap().name == "Rao Foods");
+    assert_eq!((card.notes[0].text.as_str(), card.tasks[0].title.as_str(), card.drafts[0].hash.as_str()), ("Likes blue", "Call", "h"));
+    let b = crm.business().unwrap().unwrap();
+    let field = |name: &str| b.fields.iter().find(|f| f.name == name).unwrap();
+    assert_eq!((card.deals[0].fields[&field("Service").id].as_str(), card.deals[0].fields[&field("Batch").id].as_str()), ("Design", "May"));
+    assert_eq!((field("Service").removed, field("Batch").removed), (false, true));
+    // The history still works: this undoes a change the old version made.
+    crm.undo(2).unwrap();
+    assert_eq!(crm.deal("d1").unwrap().stage, "enquiry");
+    assert!(crm.undo(1).unwrap_err().to_string().contains("older version"));
+    assert_eq!(std::fs::read(dir.path().join(old::BACKUP)).unwrap(), before, "the old file is kept as it was");
+    assert!(!dir.path().join("crm.db.new").exists());
+}
+
+#[test]
+fn a_move_that_stops_halfway_starts_again() {
+    let _key = test_key();
+    let dir = tempfile::tempdir().unwrap();
+    old_file(dir.path());
+    let before = std::fs::read(dir.path().join(FILE)).unwrap();
+    // The power went while the new file was being written.
+    std::fs::write(dir.path().join("crm.db.new"), b"half a file").unwrap();
+    std::fs::write(dir.path().join("crm.db.new-journal"), b"half a journal").unwrap();
+    assert_eq!(Crm::open(dir.path()).unwrap().contact("c1").unwrap().name, "Asha Rao");
+    // A row that can't be read stops the move, and the old file stays as it was.
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join(FILE), &before).unwrap();
+    rusqlite::Connection::open(dir.path().join(FILE)).unwrap().execute("UPDATE records SET data = x'00' WHERE id = 'n1'", []).unwrap();
+    let damaged = std::fs::read(dir.path().join(FILE)).unwrap();
+    for _ in 0..2 {
+        let e = Crm::open(dir.path()).err().unwrap().to_string();
+        assert!(e.contains("note can't be opened"), "{e}");
+        assert_eq!(std::fs::read(dir.path().join(FILE)).unwrap(), damaged);
+    }
+}
+
+#[test]
+fn four_windows_that_start_together_move_it_once() {
+    let _key = test_key();
+    let dir = tempfile::tempdir().unwrap();
+    old_file(dir.path());
+    std::thread::scope(|s| {
+        for i in 0..4 {
+            let dir = dir.path();
+            s.spawn(move || person(&mut Crm::open(dir).unwrap(), &format!("New {i}")));
+        }
+    });
+    assert_eq!(walk(&Crm::open(dir.path()).unwrap(), &ListQuery::default()).len(), 5);
 }

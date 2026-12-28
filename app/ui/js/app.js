@@ -1,6 +1,6 @@
 // SwytchFlow desktop shell: the menu, the first-run gates and the keyboard. Screens live in their own files.
 import { $, $$, el, icon, button, listen, say, dialog, quiet } from "./ui.js";
-import { S, load, loadSettings, needsPerson } from "./state.js";
+import { S, load, loadSettings } from "./state.js";
 import { locked, business } from "./screens/setup.js";
 import signin from "./screens/signin.js";
 import today from "./screens/today.js";
@@ -48,7 +48,7 @@ export async function refresh(opts = {}) {
 }
 
 export function counts() {
-  const waiting = S.crm?.drafts.filter(needsPerson).length ?? 0;
+  const waiting = S.crm?.waiting.length ?? 0;
   const c = $("#nav .count");
   if (c) c.textContent = waiting ? String(waiting) : "";
 }

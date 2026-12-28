@@ -6,12 +6,13 @@
 //! * A draft is marked "sending" on disk before the call is made. If the app dies then, the draft
 //!   comes back as "unknown". It is never sent again by itself: a person checks first.
 
-use super::records::Record;
-use super::store::{all, get, write};
-use super::*;
+use super::kernel::{day, line, prose, By};
+use super::records::{own_deal, Contact};
+use super::store::{get, record, rows, rows_with, save, Crm};
 use crate::files::new_id;
 use anyhow::{bail, ensure, Result};
-use rusqlite::Transaction;
+use rusqlite::Connection;
+use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 const MAX_WAITING: usize = 200;
@@ -53,12 +54,18 @@ pub struct Draft {
     pub updated: String,
 }
 
-impl Record for Draft {
-    const KIND: &'static str = "draft";
-    fn id(&self) -> &str {
-        &self.id
-    }
+record!(Draft, "draft");
+
+/// A draft with the names of the person it is for and the deal it is about.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DraftRow {
+    #[serde(flatten)]
+    pub draft: Draft,
+    pub contact: String,
+    pub deal: Option<String>,
 }
+
+const EXTRA: &str = ", (SELECT name FROM contacts c WHERE c.id = r.contact_id) AS contact, (SELECT title FROM deals d WHERE d.id = r.deal_id) AS deal";
 
 /// How an attempt to send ended.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -117,35 +124,59 @@ fn check(who: &Contact, action: &Action) -> Result<Action> {
     })
 }
 
-/// True while something is on its way to this contact.
-pub(super) fn busy(t: &Transaction, contact_id: &str) -> Result<bool> {
-    Ok(all::<Draft>(t)?.iter().any(|d| d.contact_id == contact_id && d.state == DraftState::Sending))
+/// Refuse to remove what a message on its way belongs to. `col` is `contact_id` or `deal_id`.
+pub(super) fn idle(t: &Connection, col: &str, id: &str) -> Result<()> {
+    let on_its_way = rows::<Draft>(t, &format!("WHERE r.{col} = ?1 AND +r.state = 'sending' LIMIT 1"), &[id.to_owned().into()])?;
+    ensure!(on_its_way.is_empty(), "Something is being sent for this. Wait until that is finished.");
+    Ok(())
 }
 
-fn save(t: &Transaction, d: &mut Draft) -> Result<()> {
+/// The newest drafts of one contact.
+pub(super) fn of_contact(c: &Connection, id: &str, limit: usize) -> Result<Vec<Draft>> {
+    rows(c, &format!("WHERE r.contact_id = ?1 ORDER BY r.updated DESC LIMIT {limit}"), &[id.to_owned().into()])
+}
+
+/// Drafts that wait for a person: to approve them, or to look whether they went out.
+pub(super) fn needs_person(c: &Connection) -> Result<Vec<DraftRow>> {
+    rows_with::<Draft, _>(c, EXTRA, "WHERE r.state IN ('waiting', 'unknown') ORDER BY r.created DESC, r.id DESC", &[])
+}
+
+/// The newest drafts nobody has to look at any more.
+pub(super) fn settled(c: &Connection, limit: usize) -> Result<Vec<DraftRow>> {
+    rows_with::<Draft, _>(c, EXTRA, &format!("WHERE r.state NOT IN ('waiting', 'unknown') ORDER BY r.created DESC, r.id DESC LIMIT {limit}"), &[])
+}
+
+fn keep(t: &Connection, d: &mut Draft) -> Result<()> {
     d.updated = crate::audit::now();
-    write(t, Draft::KIND, &d.id, Some(&serde_json::to_value(&*d)?))
+    save(t, &*d)
 }
 
 impl Crm {
-    /// Drafts, newest first.
-    pub fn drafts(&self) -> Result<Vec<Draft>> {
-        let mut v: Vec<Draft> = self.all()?;
-        v.sort_by(|a, b| b.created.cmp(&a.created).then_with(|| b.id.cmp(&a.id)));
-        Ok(v)
+    /// The newest drafts, whatever became of them.
+    pub fn drafts(&self, limit: usize) -> Result<Vec<Draft>> {
+        rows(self.db(), &format!("ORDER BY r.created DESC, r.id DESC LIMIT {limit}"), &[])
+    }
+
+    /// The newest drafts that no longer wait for anybody.
+    pub fn past_drafts(&self, limit: usize) -> Result<Vec<DraftRow>> {
+        settled(self.db(), limit)
+    }
+
+    pub fn draft(&self, id: &str) -> Result<Draft> {
+        get(self.db(), id)
     }
 
     fn add_draft(&mut self, by: By, contact_id: &str, deal_id: Option<&str>, make: impl FnOnce(&Contact) -> Action) -> Result<Draft> {
         self.transaction(|t| {
             let who: Contact = get(t, contact_id)?;
             if let Some(id) = deal_id {
-                ensure!(get::<Deal>(t, id)?.contact_id == who.id, "That deal belongs to another contact.");
+                own_deal(t, id, &who.id)?;
             }
-            ensure!(all::<Draft>(t)?.iter().filter(|d| d.state == DraftState::Waiting).count() < MAX_WAITING, "Too many drafts are waiting. Decide on those first.");
+            ensure!(needs_person(t)?.len() < MAX_WAITING, "Too many drafts are waiting. Decide on those first.");
             let action = check(&who, &make(&who))?;
             let (id, now) = (new_id(), crate::audit::now());
             let mut d = Draft { hash: hash(&id, &who.id, &action)?, id, contact_id: who.id, deal_id: deal_id.map(str::to_owned), action, by, state: DraftState::Waiting, note: String::new(), created: now.clone(), updated: now };
-            save(t, &mut d)?;
+            keep(t, &mut d)?;
             Ok(d)
         })
     }
@@ -173,7 +204,7 @@ impl Crm {
             }
             d.action = check(&who, &action)?;
             d.hash = hash(&d.id, &d.contact_id, &d.action)?;
-            save(t, &mut d)?;
+            keep(t, &mut d)?;
             Ok(d)
         })
     }
@@ -185,7 +216,7 @@ impl Crm {
             ensure!(d.state == DraftState::Waiting, "This draft is no longer waiting.");
             ensure!(by == By::Person || d.by == By::Agent, "That draft was written by a person.");
             d.state = DraftState::Rejected;
-            save(t, &mut d)?;
+            keep(t, &mut d)?;
             Ok(d)
         })
     }
@@ -200,7 +231,7 @@ impl Crm {
             let who: Contact = get(t, &d.contact_id)?;
             ensure!(check(&who, &d.action)? == d.action, "The contact changed since this was written. Write it again.");
             d.state = DraftState::Sending;
-            save(t, &mut d)?;
+            keep(t, &mut d)?;
             Ok(d)
         })?;
         let result = send(&draft);
@@ -213,7 +244,7 @@ impl Crm {
                 Sent::Unsure(why) => (DraftState::Unknown, why),
             };
             d.note = d.note.chars().filter(|c| !c.is_control()).take(300).collect();
-            save(t, &mut d)?;
+            keep(t, &mut d)?;
             Ok(d)
         })
     }
@@ -223,10 +254,10 @@ impl Crm {
     pub fn recover_drafts(&mut self) -> Result<usize> {
         self.transaction(|t| {
             let mut n = 0;
-            for mut d in all::<Draft>(t)?.into_iter().filter(|d| d.state == DraftState::Sending) {
+            for mut d in rows::<Draft>(t, "WHERE r.state = 'sending'", &[])? {
                 d.state = DraftState::Unknown;
                 d.note = "The app stopped while this was being sent.".into();
-                save(t, &mut d)?;
+                keep(t, &mut d)?;
                 n += 1;
             }
             Ok(n)
@@ -244,13 +275,13 @@ impl Crm {
                 _ => bail!("There is nothing to settle for this draft."),
             }
             d.note = String::new();
-            save(t, &mut d)?;
+            keep(t, &mut d)?;
             Ok(d)
         })
     }
 }
 
-fn waiting(t: &Transaction, id: &str, seen: &str) -> Result<Draft> {
+fn waiting(t: &Connection, id: &str, seen: &str) -> Result<Draft> {
     let d: Draft = get(t, id)?;
     ensure!(d.state == DraftState::Waiting, "This draft is no longer waiting.");
     ensure!(d.hash == seen, "This draft changed after you opened it. Read it again.");

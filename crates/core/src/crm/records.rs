@@ -1,30 +1,12 @@
-//! The records and the rules for what may be saved in them.
+//! People, the companies they work for, and notes about them.
 
-use super::{day, line, prose, Business, CURRENCIES};
-use anyhow::{ensure, Result};
-use serde::{de::DeserializeOwned, Deserialize, Serialize};
-use std::collections::BTreeMap;
-
-pub(super) trait Record: Serialize + DeserializeOwned {
-    const KIND: &'static str;
-    fn id(&self) -> &str;
-}
-
-macro_rules! record {
-    ($t:ty, $kind:literal) => {
-        impl Record for $t {
-            const KIND: &'static str = $kind;
-            fn id(&self) -> &str {
-                &self.id
-            }
-        }
-    };
-}
-record!(Contact, "contact");
-record!(Company, "company");
-record!(Deal, "deal");
-record!(Task, "task");
-record!(Note, "note");
+use super::fields::{self, Values};
+use super::kernel::{fold, line, prose, By, ListQuery, Page};
+use super::store::{get, page, record, rows, Crm, Listing, Step};
+use crate::files::new_id;
+use anyhow::{bail, ensure, Result};
+use rusqlite::Connection;
+use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Contact {
@@ -38,6 +20,7 @@ pub struct Contact {
     pub tags: Vec<String>,
     /// They asked not to be contacted. No draft to them can be made or sent.
     pub do_not_contact: bool,
+    pub fields: Values,
     pub created: String,
     pub updated: String,
 }
@@ -50,34 +33,6 @@ pub struct Company {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Deal {
-    pub id: String,
-    pub title: String,
-    pub contact_id: String,
-    pub stage: String,
-    /// In the smallest unit of `currency`. None when nobody knows it yet.
-    pub amount: Option<i64>,
-    pub currency: String,
-    pub fields: BTreeMap<String, String>,
-    pub created: String,
-    pub updated: String,
-    /// When it reached the stage it is in.
-    pub stage_since: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Task {
-    pub id: String,
-    pub title: String,
-    /// `YYYY-MM-DD`, or empty.
-    pub due: String,
-    pub done: bool,
-    pub contact_id: Option<String>,
-    pub deal_id: Option<String>,
-    pub created: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Note {
     pub id: String,
     pub text: String,
@@ -85,6 +40,10 @@ pub struct Note {
     pub deal_id: Option<String>,
     pub created: String,
 }
+
+record!(Contact, "contact");
+record!(Company, "company");
+record!(Note, "note");
 
 /// What can be set on a contact. A field left out stays as it is.
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -98,29 +57,29 @@ pub struct ContactInput {
     pub source: Option<String>,
     pub tags: Option<Vec<String>>,
     pub do_not_contact: Option<bool>,
+    pub fields: Option<Values>,
 }
 
-#[derive(Debug, Clone, Default, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct DealInput {
-    pub title: Option<String>,
-    pub contact_id: Option<String>,
-    pub stage: Option<String>,
-    /// As a person writes it: "50000", "1,250.50". Empty means not known.
-    pub amount: Option<String>,
-    pub currency: Option<String>,
-    pub fields: Option<BTreeMap<String, String>>,
+/// A contact as lists show it.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ContactRow {
+    #[serde(flatten)]
+    pub contact: Contact,
+    pub company: Option<String>,
+    pub open_deals: i64,
+    /// The next open task: what, and by when.
+    pub next_task: Option<String>,
+    pub next_due: Option<String>,
 }
 
-#[derive(Debug, Clone, Default, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct TaskInput {
-    pub title: String,
-    #[serde(default)]
-    pub due: String,
-    pub contact_id: Option<String>,
-    pub deal_id: Option<String>,
-}
+const LIST: Listing = Listing {
+    extra: ", (SELECT name FROM companies k WHERE k.id = r.company_id) AS company,
+ (SELECT count(*) FROM deals d JOIN stages s ON s.id = d.stage WHERE d.contact_id = r.id AND s.outcome = 'open') AS open_deals,
+ (SELECT t.title FROM tasks t WHERE t.contact_id = r.id AND t.done = 0 ORDER BY t.due = '', t.due LIMIT 1) AS next_task,
+ (SELECT t.due FROM tasks t WHERE t.contact_id = r.id AND t.done = 0 ORDER BY t.due = '', t.due LIMIT 1) AS next_due",
+    text: "contact_text",
+    sorts: &[("name", "fold(r.name)"), ("updated", "r.updated")],
+};
 
 /// An address we would dare to send to. Strict on purpose: a refused address is asked for again,
 /// a wrong one gets somebody else's mail.
@@ -144,21 +103,9 @@ fn phone(text: &str) -> Result<String> {
     Ok(t)
 }
 
-/// "1,25,000.50" as 12500050. Grouping commas may be anywhere: India and the UK group differently.
-pub(super) fn amount(text: &str) -> Result<Option<i64>> {
-    let t: String = text.trim().chars().filter(|c| *c != ',' && !c.is_whitespace()).collect();
-    if t.is_empty() {
-        return Ok(None);
-    }
-    let (whole, part) = t.split_once('.').unwrap_or((&t, ""));
-    let digits = |s: &str| s.bytes().all(|b| b.is_ascii_digit());
-    ensure!(!whole.is_empty() && whole.len() <= 13 && part.len() <= 2 && digits(whole) && digits(part), "Write the amount as a number, like 50000 or 1250.50.");
-    Ok(Some(whole.parse::<i64>()? * 100 + format!("{part:0<2}").parse::<i64>()?))
-}
-
 impl Contact {
     /// The company is resolved by the store, which knows the others.
-    pub(super) fn set(&mut self, i: &ContactInput) -> Result<()> {
+    fn set(&mut self, i: &ContactInput) -> Result<()> {
         if let Some(v) = &i.name {
             self.name = line("The name", v, 120)?;
         }
@@ -187,48 +134,95 @@ impl Contact {
     }
 }
 
-impl Deal {
-    pub(super) fn set(&mut self, i: &DealInput, b: &Business, now: &str) -> Result<()> {
-        if let Some(v) = &i.title {
-            self.title = line("The title", v, 160)?;
+/// One contact's notes, the newest first.
+pub(super) fn notes(c: &Connection, id: &str, limit: usize) -> Result<Vec<Note>> {
+    rows(c, &format!("WHERE r.contact_id = ?1 ORDER BY r.created DESC, r.id DESC LIMIT {limit}"), &[id.to_owned().into()])
+}
+
+fn fill(t: &Connection, step: &mut Step, c: &mut Contact, i: &ContactInput) -> Result<()> {
+    let had = c.email.clone();
+    c.set(i)?;
+    if !c.email.is_empty() && c.email != had {
+        if let Some(other) = rows::<Contact>(t, "WHERE r.email = ?1 AND r.email <> ''", &[c.email.clone().into()])?.into_iter().find(|o| o.id != c.id) {
+            bail!("{} already has that email address.", other.name);
         }
-        if let Some(v) = &i.stage {
-            let stage = &b.find_stage(v)?.id;
-            if *stage != self.stage {
-                self.stage = stage.clone();
-                self.stage_since = now.into();
+    }
+    fields::fill(t, "contact", &mut c.fields, &i.fields)?;
+    if let Some(name) = &i.company {
+        let name = line("The company", name, 160)?;
+        c.company_id = if name.is_empty() {
+            None
+        } else if let Some(known) = rows::<Company>(t, "WHERE fold(r.name) = ?1 LIMIT 1", &[fold(&name).into()])?.pop() {
+            Some(known.id)
+        } else {
+            let new = Company { id: new_id(), name, created: crate::audit::now() };
+            step.put(None, &new)?;
+            Some(new.id)
+        };
+    }
+    Ok(())
+}
+
+impl Crm {
+    pub fn contact(&self, id: &str) -> Result<Contact> {
+        get(self.db(), id)
+    }
+
+    pub fn contacts(&self, q: &ListQuery) -> Result<Page<ContactRow>> {
+        page::<Contact, _>(self.db(), &LIST, q)
+    }
+
+    pub fn notes(&self, contact_id: &str, limit: usize) -> Result<Vec<Note>> {
+        notes(self.db(), contact_id, limit)
+    }
+
+    pub fn add_contact(&mut self, by: By, i: &ContactInput) -> Result<Contact> {
+        self.change(by, |t, step| {
+            let now = crate::audit::now();
+            let mut c = Contact { id: new_id(), name: String::new(), email: String::new(), phone: String::new(), company_id: None, source: String::new(), tags: vec![], do_not_contact: false, fields: Values::new(), created: now.clone(), updated: now };
+            fill(t, step, &mut c, i)?;
+            step.put(None, &c)?;
+            Ok((format!("Added {}", c.name), c))
+        })
+    }
+
+    pub fn update_contact(&mut self, by: By, id: &str, i: &ContactInput) -> Result<Contact> {
+        self.change(by, |t, step| {
+            let old: Contact = get(t, id)?;
+            // Asking not to be contacted is theirs to take back, so only a person may record that.
+            ensure!(by == By::Person || !old.do_not_contact || i.do_not_contact != Some(false), "Only a person can allow contact again.");
+            let mut c = old.clone();
+            fill(t, step, &mut c, i)?;
+            // A replaced address would send the next approved mail to somebody else.
+            let swapped = |was: &str, is: &str| !was.is_empty() && was != is;
+            ensure!(by == By::Person || !(swapped(&old.email, &c.email) || swapped(&old.phone, &c.phone)), "Only a person can replace a saved email address or phone number.");
+            if c != old {
+                c.updated = crate::audit::now();
             }
-        }
-        if let Some(v) = &i.amount {
-            self.amount = amount(v)?;
-        }
-        if let Some(v) = &i.currency {
-            ensure!(CURRENCIES.contains(&v.as_str()), "Choose INR, USD or GBP.");
-            self.currency = v.clone();
-        }
-        for (k, v) in i.fields.iter().flatten() {
-            ensure!(b.fields.contains(k), "There is no field \"{}\" on a deal.", k.chars().take(60).collect::<String>());
-            let v = line(k, v, 300)?;
-            if v.is_empty() { self.fields.remove(k); } else { self.fields.insert(k.clone(), v); }
-        }
-        ensure!(!self.title.is_empty(), "Enter a title.");
-        Ok(())
+            step.put(Some(&old), &c)?;
+            Ok((format!("Changed {}", c.name), c))
+        })
+    }
+
+    pub fn add_note(&mut self, by: By, contact_id: &str, deal_id: Option<&str>, text: &str) -> Result<Note> {
+        self.change(by, |t, step| {
+            let who: Contact = get(t, contact_id)?;
+            let text = prose("The note", text, 8000)?;
+            ensure!(!text.is_empty(), "Write something in the note.");
+            let note = Note { id: new_id(), text, contact_id: who.id, deal_id: deal_id.map(str::to_owned), created: crate::audit::now() };
+            if let Some(id) = deal_id {
+                own_deal(t, id, &note.contact_id)?;
+            }
+            step.put(None, &note)?;
+            Ok((format!("Wrote a note on {}", who.name), note))
+        })
     }
 }
 
-impl Task {
-    pub(super) fn new(id: String, i: &TaskInput, now: String) -> Result<Task> {
-        let title = line("The task", &i.title, 200)?;
-        ensure!(!title.is_empty(), "Enter what to do.");
-        let due = if i.due.trim().is_empty() { String::new() } else { day(&i.due)? };
-        Ok(Task { id, title, due, done: false, contact_id: i.contact_id.clone(), deal_id: i.deal_id.clone(), created: now })
-    }
-}
-
-impl Note {
-    pub(super) fn new(id: String, contact_id: &str, deal_id: Option<&str>, text: &str, now: String) -> Result<Note> {
-        let text = prose("The note", text, 8000)?;
-        ensure!(!text.is_empty(), "Write something in the note.");
-        Ok(Note { id, text, contact_id: contact_id.into(), deal_id: deal_id.map(str::to_owned), created: now })
-    }
+/// The deal exists and is this contact's.
+pub(super) fn own_deal(c: &Connection, deal: &str, contact: &str) -> Result<()> {
+    let whose: Option<String> = rusqlite::OptionalExtension::optional(c.prepare_cached("SELECT contact_id FROM deals WHERE id = ?1")?.query_row([deal], |r| r.get(0)))?;
+    ensure!(whose.is_some(), "There is no deal with that id.");
+    ensure!(whose.as_deref() == Some(contact), "That deal belongs to another contact.");
+    Ok(())
 }

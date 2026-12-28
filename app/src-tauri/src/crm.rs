@@ -1,50 +1,63 @@
 // The CRM screens: records, history, and the drafts a person decides on.
 use super::*;
-use std::collections::BTreeMap;
-use swytchflow_core::crm::{self, Action, Business, By, Company, Contact, ContactInput, Deal, DealInput, Draft, DraftState, Event, Note, Summary, Task, TaskInput, Template};
+use swytchflow_core::crm::{self, Action, By, Column, Contact, ContactCard, ContactInput, ContactRow, Deal, DealInput, Draft, DraftRow, DraftState, Event, Field, FieldInput, FieldKind, Home, ListQuery, Note, Page, Task, TaskInput, Template};
 
 fn open() -> R<crm::Crm> {
     ctx()?.crm().map_err(e)
 }
 
-/// Everything the first screen, the lists and the board show. One read, so they agree.
+/// The most deals a board shows in one column. The count and the total are of all of them.
+const COLUMN: usize = 50;
+
 #[derive(Serialize)]
 pub(crate) struct View {
-    business: Option<Business>,
+    #[serde(flatten)]
+    home: Home,
     templates: &'static [Template],
     currencies: [&'static str; 3],
-    summary: Summary,
-    contacts: Vec<Contact>,
-    companies: Vec<Company>,
-    deals: Vec<Deal>,
-    tasks: Vec<Task>,
-    drafts: Vec<Draft>,
 }
 
 #[tauri::command]
-pub(crate) async fn crm_view() -> R<View> {
-    blocking(|| {
-        let c = open()?;
-        Ok(View {
-            business: c.business().map_err(e)?,
-            templates: crm::templates(),
-            currencies: crm::CURRENCIES,
-            summary: c.summary().map_err(e)?,
-            contacts: c.contacts().map_err(e)?,
-            companies: c.companies().map_err(e)?,
-            deals: c.deals().map_err(e)?,
-            tasks: c.tasks().map_err(e)?,
-            drafts: c.drafts().map_err(e)?,
-        })
-    })
-    .await
+pub(crate) async fn crm_home() -> R<View> {
+    blocking(|| Ok(View { home: open()?.home().map_err(e)?, templates: crm::templates(), currencies: crm::CURRENCIES })).await
+}
+
+#[tauri::command]
+pub(crate) async fn crm_contacts(query: ListQuery) -> R<Page<ContactRow>> {
+    blocking(move || open()?.contacts(&query).map_err(e)).await
+}
+
+#[tauri::command]
+pub(crate) async fn contact_card(id: String) -> R<ContactCard> {
+    blocking(move || open()?.contact_card(&id).map_err(e)).await
+}
+
+#[tauri::command]
+pub(crate) async fn crm_board(pipeline: String) -> R<Vec<Column>> {
+    blocking(move || open()?.board(&pipeline, COLUMN).map_err(e)).await
+}
+
+/// The newest drafts that no longer wait for anybody.
+#[tauri::command]
+pub(crate) async fn past_drafts() -> R<Vec<DraftRow>> {
+    blocking(|| open()?.past_drafts(30).map_err(e)).await
 }
 
 #[tauri::command]
 pub(crate) async fn set_business(name: String, template: String, currency: String) -> R<()> {
+    blocking(move || open()?.set_business(&name, &template, &currency).map_err(e)).await
+}
+
+/// Add a custom field to a kind of record, or change the one with this id.
+#[tauri::command]
+pub(crate) async fn save_field(id: Option<String>, on: String, kind: FieldKind, input: FieldInput) -> R<Field> {
     blocking(move || {
-        let business = Business::from_template(&name, &template, &currency).map_err(e)?;
-        open()?.set_business(business).map_err(e)
+        let mut c = open()?;
+        match id {
+            Some(id) => c.update_field(&id, &input),
+            None => c.add_field(&on, kind, &input),
+        }
+        .map_err(e)
     })
     .await
 }
@@ -97,34 +110,13 @@ pub(crate) async fn finish_task(id: String, done: bool) -> R<Task> {
 }
 
 #[tauri::command]
-pub(crate) async fn contact_notes(id: String) -> R<Vec<Note>> {
-    blocking(move || open()?.notes(&id).map_err(e)).await
-}
-
-#[tauri::command]
 pub(crate) async fn add_note(contact_id: String, deal_id: Option<String>, text: String) -> R<Note> {
     blocking(move || open()?.add_note(By::Person, &contact_id, deal_id.as_deref(), &text).map_err(e)).await
 }
 
-/// One line of the history: what happened, not the records themselves.
-#[derive(Serialize)]
-pub(crate) struct Change {
-    seq: i64,
-    at: String,
-    by: By,
-    what: String,
-    undone: bool,
-}
-
 #[tauri::command]
-pub(crate) async fn crm_history(limit: usize) -> R<Vec<Change>> {
-    blocking(move || Ok(changes(open()?.history(limit.min(500)).map_err(e)?))).await
-}
-
-/// An undo is always newer than what it took back, so one page of the history knows its own.
-fn changes(events: Vec<Event>) -> Vec<Change> {
-    let undone: BTreeMap<i64, i64> = events.iter().filter_map(|x| Some((x.undoes?, x.seq))).collect();
-    events.into_iter().map(|x| Change { undone: undone.contains_key(&x.seq), seq: x.seq, at: x.at, by: x.by, what: x.what }).collect()
+pub(crate) async fn crm_history(limit: usize) -> R<Vec<Event>> {
+    blocking(move || open()?.history(limit.min(500)).map_err(e)).await
 }
 
 #[tauri::command]
@@ -159,7 +151,7 @@ pub(crate) async fn settle_draft(id: String, went_out: bool) -> R<Draft> {
 pub(crate) async fn approve_draft(id: String, seen: String) -> R<Draft> {
     blocking(move || {
         let c = open()?;
-        let draft = c.drafts().map_err(e)?.into_iter().find(|d| d.id == id).ok_or("That draft is gone.")?;
+        let draft = c.draft(&id).map_err(e)?;
         if draft.state != DraftState::Waiting || draft.hash != seen {
             return Err(e("This draft changed after you opened it. Read it again."));
         }
@@ -177,17 +169,5 @@ pub(crate) fn recover() {
         Ok(0) => {}
         Ok(n) => swytchflow_core::applog::warn(format!("{n} drafts were being sent when the app stopped")),
         Err(_) => {} // `e` logged it, and the window shows it on the first screen
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_history_marks_what_was_taken_back() {
-        let event = |seq, undoes| Event { seq, at: String::new(), by: By::Agent, what: "x".into(), changes: vec![], undoes };
-        let marks: Vec<_> = changes(vec![event(3, Some(1)), event(2, None), event(1, None)]).into_iter().map(|c| (c.seq, c.undone)).collect();
-        assert_eq!(marks, [(3, false), (2, false), (1, true)]);
     }
 }

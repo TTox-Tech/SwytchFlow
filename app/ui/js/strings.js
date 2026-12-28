@@ -19,6 +19,9 @@ const en = {
   "page.cancel": "Cancel",
   "page.close": "Close",
   "page.save": "Save",
+  "page.more": "Show more",
+  "field.yes": "Yes",
+  "field.no": "No",
   "shortcuts.title": "Keyboard shortcuts",
   "shortcuts.places": "Open a page from the menu",
   "shortcuts.newChat": "New chat",
@@ -107,7 +110,6 @@ const en = {
   "contact.none": "No contacts yet",
   "contact.noneText": "Add the people you sell to or work with.",
   "contact.noMatch": "No contact matches.",
-  "contact.cut": "Showing {n} of {all}. Search to find the rest.",
   "contact.details": "Details",
   "contact.missing": "Not added",
   "contact.since": "Added",
@@ -139,6 +141,7 @@ const en = {
   "deal.removeText": "Its drafts are removed too. You can undo this on Today.",
   "deal.contactFirst": "Add a contact first. Every deal belongs to one.",
   "deal.noneHere": "None yet.",
+  "deal.more": "and {n} more",
 
   // Approvals
   "draft.rule": "Nothing goes out until you approve it here.",

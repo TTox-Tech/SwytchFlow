@@ -11,7 +11,7 @@ const CSP = JSON.parse(fs.readFileSync(path.join(__dirname, "../app/src-tauri/ta
 // Runs in the page. Only what the screens rely on; the real rules are tested in Rust.
 function backend() {
   const store = JSON.parse(sessionStorage.getItem("db") || "null") ?? { business: null, contacts: [], companies: [], deals: [], tasks: [], drafts: [], notes: [], history: [] };
-  const stage = (name, outcome) => ({ id: name.toLowerCase().replaceAll(" ", "_"), name, outcome });
+  const stage = (name, outcome) => ({ id: name.toLowerCase().replaceAll(" ", "_"), pipeline: "main", name, outcome });
   const templates = [{ id: "general", name: "Any business", deal: "Deal", stages: ["New", "Talking", "Quote sent", "Deciding"], won: "Won", lost: "Lost", fields: [] },
     { id: "agency", name: "Agency or freelancer", deal: "Project", stages: ["Enquiry", "Discovery call", "Proposal sent", "Negotiation"], won: "Signed", lost: "Lost", fields: ["Service"] }];
   let ids = 100;
@@ -22,20 +22,37 @@ function backend() {
     if (!r) store[list].push(r = { id: id(), created: now(), ...fresh });
     return Object.assign(r, input, { updated: now() });
   };
+  const needs = d => ["waiting", "sending", "unknown"].includes(d.state);
+  const company = c => store.companies.find(x => x.id === c.company_id) ?? null;
+  const named = x => ({ ...x, contact: store.contacts.find(c => c.id === x.contact_id)?.name ?? null, deal: store.deals.find(d => d.id === x.deal_id)?.title ?? null });
+  const value = deals => { const sum = {}; for (const d of deals) if (d.amount != null) sum[d.currency] = (sum[d.currency] ?? 0) + d.amount; return sum; };
   const listeners = {}, calls = window.calls = [];
   const commands = {
     doctor: () => ({ runtime: "linux", environment: false, workspace: null, configured: false, cli: "swy 2.28.5", token: false, locked: window.locked ?? false, session: null }),
     app_settings: () => ({ agent: store.agent ?? "none", mode: "agentic", stored: true }),
     save_app_settings: a => { store.agent = a.agent; },
-    crm_view: () => {
-      const open = store.deals.filter(d => !["won", "lost", "signed"].includes(d.stage)), sum = {};
-      for (const d of open) if (d.amount != null) sum[d.currency] = (sum[d.currency] ?? 0) + d.amount;
-      return structuredClone({ ...store, templates, currencies: ["INR", "USD", "GBP"], summary: { contacts: store.contacts.length, open_deals: open.length, open_value: sum, won_deals: 0, won_value: {}, open_tasks: 0, waiting_drafts: 0 } });
+    crm_home: () => {
+      const outcome = d => store.business.stages.find(s => s.id === d.stage).outcome, stages = {};
+      for (const d of store.deals) { const x = stages[d.stage] ??= [0, {}]; x[0]++; if (d.amount != null) x[1][d.currency] = (x[1][d.currency] ?? 0) + d.amount; }
+      const open = store.deals.filter(d => outcome(d) === "open");
+      return structuredClone({ business: store.business, templates, currencies: ["INR", "USD", "GBP"], tasks: store.tasks.filter(x => !x.done).map(named), waiting: store.drafts.filter(needs).map(named),
+        summary: { contacts: store.contacts.length, open_deals: open.length, open_value: value(open), won_deals: 0, won_value: {}, open_tasks: 0, waiting_drafts: 0, stages } });
     },
+    crm_contacts: ({ query }) => {
+      const rows = store.contacts.map(c => ({ ...c, company: company(c)?.name ?? "", next_task: "", next_due: "", open_deals: 0 }));
+      return { rows: rows.filter(c => JSON.stringify(c).toLowerCase().includes((query.search ?? "").toLowerCase())), next: null };
+    },
+    contact_card: a => {
+      const contact = store.contacts.find(c => c.id === a.id), of = list => store[list].filter(x => x.contact_id === a.id);
+      if (!contact) throw "That contact is gone.";
+      return structuredClone({ contact, company: company(contact), deals: of("deals"), tasks: of("tasks"), notes: of("notes"), drafts: of("drafts") });
+    },
+    crm_board: () => store.business.stages.map(s => { const here = store.deals.filter(d => d.stage === s.id); return structuredClone({ stage: s.id, count: here.length, value: value(here), deals: here.map(named) }); }),
+    past_drafts: () => store.drafts.filter(d => !needs(d)).map(named),
     set_business: a => {
       if (!a.name.trim()) throw "Enter the name of your business.";
       const x = templates.find(k => k.id === a.template);
-      store.business = { name: a.name, template: a.template, currency: a.currency, fields: x.fields, stages: [...x.stages.map(s => stage(s, "open")), stage(x.won, "won"), stage(x.lost, "lost")] };
+      store.business = { name: a.name, template: a.template, currency: a.currency, pipelines: [{ id: "main", name: "Sales" }], fields: x.fields.map(name => ({ id: `f-${name}`, on: "deal", kind: "text", name, options: [], removed: false })), stages: [...x.stages.map(s => stage(s, "open")), stage(x.won, "won"), stage(x.lost, "lost")] };
     },
     save_contact: a => {
       if (!a.input.name.trim()) throw "Enter a name.";
@@ -53,7 +70,6 @@ function backend() {
     },
     add_task: a => { did(`Added task ${a.input.title}`); return put("tasks", null, { contact_id: null, deal_id: null, ...a.input }, { done: false }); },
     finish_task: a => put("tasks", a.id, { done: a.done }),
-    contact_notes: a => store.notes.filter(x => x.contact_id === a.id),
     add_note: a => put("notes", null, { contact_id: a.contactId, text: a.text }),
     delete_contact: a => { store.contacts = store.contacts.filter(c => c.id !== a.id); },
     crm_history: a => store.history.slice(0, a.limit),
@@ -170,7 +186,7 @@ function backend() {
 
   await nav("Contacts");
   await page.getByLabel("Search contacts").fill("kaveri");
-  assert.equal(await page.locator("tbody tr").count(), 1);
+  await page.waitForFunction(() => document.querySelectorAll("tbody tr").length === 1);
   // A change from outside waits while someone types, then shows.
   await page.evaluate(() => window.fire("crm-changed"));
   assert.equal(await page.getByLabel("Search contacts").inputValue(), "kaveri");

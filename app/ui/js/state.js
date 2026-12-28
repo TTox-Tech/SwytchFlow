@@ -3,13 +3,13 @@ import { quiet } from "./ui.js";
 
 export const S = {
   doctor: null,        // is Swytchcode signed in, does the keychain open
-  crm: null,           // the last crm_view: business, contacts, companies, deals, tasks, drafts
+  crm: null,           // the last crm_home: the business, its totals, the next tasks and what waits for a person
   assistant: "none",   // hermes | openclaw | none, kept in the app's settings.json
 };
 
-/** Read the whole CRM again. Every screen draws from this one copy, so they agree. */
+/** Read what every screen shares. Each screen asks for its own list or record itself. */
 export async function load() {
-  S.crm = await quiet("crm_view");
+  S.crm = await quiet("crm_home");
   return S.crm;
 }
 
@@ -23,11 +23,8 @@ export async function setAssistant(agent) {
   await quiet("save_app_settings", { agent, mode: "agentic" });
 }
 
-export const contactOf = id => S.crm.contacts.find(c => c.id === id);
-export const dealOf = id => S.crm.deals.find(d => d.id === id);
-export const companyOf = c => S.crm.companies.find(x => x.id === c?.company_id)?.name ?? "";
 export const stageOf = d => S.crm.business.stages.find(s => s.id === d.stage);
-export const isOpen = d => (stageOf(d)?.outcome ?? "open") === "open";
+/** The custom fields of a kind of record that are in use. */
+export const fieldsOf = on => S.crm.business.fields.filter(f => f.on === on && !f.removed);
 /** What this kind of business calls a deal: Project, Booking, Order. */
 export const dealWord = () => S.crm.templates.find(x => x.id === S.crm.business?.template)?.deal ?? "Deal";
-export const needsPerson = d => ["waiting", "sending", "unknown"].includes(d.state);
