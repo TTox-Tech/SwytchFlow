@@ -8,6 +8,10 @@ const UI = path.join(__dirname, "../app/ui"), SHOTS = process.argv[2];
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".svg": "image/svg+xml" };
 const CSP = JSON.parse(fs.readFileSync(path.join(__dirname, "../app/src-tauri/tauri.conf.json"))).app.security.csp;
 
+// Colours, sizes and fonts come from the tokens at the top of the sheet, so both themes stay complete.
+const css = fs.readFileSync(path.join(UI, "style.css"), "utf8"), rules = css.slice(css.indexOf("* { box-sizing"));
+assert.deepEqual(rules.match(/#[\da-f]{3,8}\b(?=[^{}]*[;}])|font-size: [\d.]+px|font-family: (?!var|inherit)[^;]+/gi) ?? [], [], "style.css uses a colour, size or font outside the tokens");
+
 // Runs in the page. Only what the screens rely on; the real rules are tested in Rust.
 function backend() {
   const store = JSON.parse(sessionStorage.getItem("db") || "null") ?? { business: null, contacts: [], companies: [], deals: [], tasks: [], drafts: [], notes: [], activities: [], history: [] };
