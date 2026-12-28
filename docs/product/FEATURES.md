@@ -1,6 +1,6 @@
 # Features: kya hai, kya missing hai
 
-194 features dekhe. 16 bane hue hain, 12 aadhe hain, 161 missing hain aur sprint mein rakhe hain, 5 launch ke baad ke liye hain.
+220 features dekhe. 16 bane hue hain, 12 aadhe hain, 185 missing hain aur sprint mein rakhe hain, 7 launch ke baad ke liye hain.
 
 ## Contacts aur companies
 
@@ -265,6 +265,37 @@
 | Public API | Nahi | 25 |
 | Plugin kit | Nahi | 25 |
 | Plans and billing | Nahi | 29 |
+
+## Creator OS
+
+| Feature | Abhi | Sprint |
+|---|---|---|
+| Campaign with one master content | Nahi | 31 |
+| Version per platform | Nahi | 31 |
+| Platform rules check | Nahi | 31 |
+| Post preview | Nahi | 31 |
+| Text in your own voice | Nahi | 31 |
+| Duplicate text warning | Nahi | 31 |
+| Post by hand export | Nahi | 31 |
+| Video trim and crop | Nahi | 32 |
+| Vertical and square video | Nahi | 32 |
+| Captions in English and Hindi | Nahi | 32 |
+| Cover pictures | Nahi | 32 |
+| Connect YouTube | Nahi | 33 |
+| Connect Instagram | Nahi | 33 |
+| Approve per platform | Nahi | 33 |
+| Never post twice | Nahi | 33 |
+| LinkedIn profile and page | Nahi | 34 |
+| X with cost limit | Nahi | 34 |
+| Facebook Page | Nahi | 34 |
+| Threads | Nahi | 34 |
+| Content calendar | Nahi | 35 |
+| Recipes for what goes where | Nahi | 35 |
+| Post results | Nahi | 35 |
+| Lead from a post | Nahi | 35 |
+| Comment to contact | Nahi | 35 |
+| TikTok | Nahi | Launch ke baad |
+| Paid ads | Nahi | Launch ke baad |
 
 ## Yeh list kahan se aayi
 

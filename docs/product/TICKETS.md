@@ -1,6 +1,6 @@
 # Tickets: har sprint ka poora kaam
 
-30 sprints, 113 tickets, 382 sub-tasks. Each sub-task is one atomic commit, and the line you read is its commit message. "Done when" is the check that closes the ticket.
+35 sprints, 130 tickets, 451 sub-tasks. Each sub-task is one atomic commit, and the line you read is its commit message. "Done when" is the check that closes the ticket.
 
 ## Phase 1: Beta: sales team roz chala sake
 
@@ -8,7 +8,28 @@
 
 Har business apne fields, companies aur pipelines bana sake. 
 
-**SF-01.1 Custom fields**
+**SF-01.1 Fast encrypted store**
+
+Done when: An email check and a middle page of contacts use an index, and an old database moves over with nothing lost.
+
+1. `feat(store): encrypt the whole database file with SQLCipher`
+2. `feat(store): add tables, foreign keys and indexes for every record`
+3. `feat(store): move the old database after a backup`
+4. `feat(store): keep before and after values for undo`
+5. `test(store): resume a move that stops halfway`
+6. `ci(windows): build and open the encrypted store`
+
+**SF-01.2 Modules and the speed guard**
+
+Done when: A screen makes the same number of queries for 10 rows and 1,000 rows.
+
+1. `feat(core): split records, sales, work and outbox into modules`
+2. `feat(crm): load each screen with one small page query`
+3. `test(core): fail when a module imports one it may not`
+4. `test(perf): count queries per screen`
+5. `test(perf): fail on a full scan of a growing table`
+
+**SF-01.3 Custom fields**
 
 Done when: A person adds a date field to deals, and it shows, sorts, searches and undoes like a built-in one.
 
@@ -17,7 +38,7 @@ Done when: A person adds a date field to deals, and it shows, sorts, searches an
 3. `feat(crm): keep values safe when a field is renamed or removed`
 4. `test(crm): cover field types, limits and undo`
 
-**SF-01.2 Full company and contact records**
+**SF-01.4 Full company and contact records**
 
 Done when: A UK sole trader can be marked as an individual with a consent note, and drafts respect it.
 
@@ -27,7 +48,7 @@ Done when: A UK sole trader can be marked as an individual with a consent note, 
 4. `feat(crm): allow several emails and phones with one main each`
 5. `test(crm): block marketing drafts when consent is missing`
 
-**SF-01.3 Several pipelines with editable stages**
+**SF-01.5 Several pipelines with editable stages**
 
 Done when: A stage with deals in it can't be removed until the deals are moved.
 
@@ -36,7 +57,7 @@ Done when: A stage with deals in it can't be removed until the deals are moved.
 3. `feat(crm): set win chance and stale days per stage`
 4. `test(crm): move deals safely when a stage goes away`
 
-**SF-01.4 One timeline for every activity**
+**SF-01.6 One timeline for every activity**
 
 Done when: A call, a note, a sent email and a stage change appear in the right order on one record.
 
@@ -45,7 +66,7 @@ Done when: A call, a note, a sent email and a stage change appear in the right o
 3. `feat(crm): page the timeline for long histories`
 4. `test(crm): keep timeline order across time zones`
 
-**SF-01.5 Backup and safe upgrades**
+**SF-01.7 Backup and safe upgrades**
 
 Done when: A backup made before an upgrade opens on a second computer with the passphrase.
 
@@ -281,8 +302,9 @@ Done when: A messy 5,000-row CSV imports with a report, and one click takes it b
 1. `feat(import): read CSV and Excel files safely`
 2. `feat(import): match columns by name and let the person fix them`
 3. `feat(import): preview errors and duplicates before saving`
-4. `feat(import): undo a whole import`
-5. `test(import): cover Hindi text, dates, phones and formula cells`
+4. `feat(import): save rows in batches through a staging table`
+5. `feat(import): undo a whole import`
+6. `test(import): cover Hindi text, dates, phones and formula cells`
 
 **SF-07.4 Export**
 
@@ -1081,3 +1103,156 @@ Done when: Every item is green or signed off by the owner.
 2. `docs(release): write notes and the rollback plan`
 3. `ci(release): publish after the owner's yes`
 
+## Phase 7: Creator OS: ek campaign, har platform
+
+### Sprint 31: Content studio
+
+Ek content se har platform ka alag version bane. Pehle chahiye: S9.
+
+**SF-31.1 Campaign and master content**
+
+Done when: One explainer holds its video, message, link and goal in one place.
+
+1. `feat(creator): add campaigns and master content`
+2. `feat(creator): store each media file once by its hash`
+3. `feat(creator): ask about rights, music and AI use`
+4. `feat(creator): list campaigns with their status`
+
+**SF-31.2 A version for each platform**
+
+Done when: Changing the LinkedIn text leaves the Instagram text alone.
+
+1. `feat(creator): add a version per platform and format`
+2. `feat(creator): count text the way each platform does`
+3. `feat(creator): let the assistant write each version in your voice`
+4. `test(creator): warn when two versions are nearly the same`
+
+**SF-31.3 Platform rules and preview**
+
+Done when: A 4-minute video marked as a Short is stopped with a clear reason.
+
+1. `feat(rules): keep each platform's limits in one dated file`
+2. `feat(rules): check length, size, shape and text before approval`
+3. `feat(creator): preview each post as the platform shows it`
+4. `feat(creator): export text and files to post by hand`
+5. `test(rules): cover the edge of every limit`
+
+### Sprint 32: Video aur picture ke format
+
+Lambe video se Reel, Short aur square apne aap bane. Pehle chahiye: S31, FFmpeg licence ka faisla.
+
+**SF-32.1 Video tool**
+
+Done when: A stopped render continues or restarts cleanly and never touches the original.
+
+1. `docs(media): record the FFmpeg build, licence and encoder choice`
+2. `feat(media): render on the computer with progress and cancel`
+3. `feat(media): reuse a finished file when nothing changed`
+4. `test(media): survive a full disk and a broken file`
+
+**SF-32.2 Cut and crop**
+
+Done when: A person picks 45 seconds and sees it vertical before rendering.
+
+1. `feat(media): trim a clip and choose its best moments`
+2. `feat(media): crop with a movable focus point`
+3. `feat(media): fit wide video in a tall frame`
+4. `feat(media): add start and end cards in brand colours`
+
+**SF-32.3 Captions and covers**
+
+Done when: A wrong word is fixed once and is right in every version.
+
+1. `feat(media): make a transcript in English and Hindi`
+2. `feat(media): edit captions and burn or attach them`
+3. `feat(media): make a cover picture for each version`
+4. `test(media): keep captions in time after a cut`
+
+### Sprint 33: YouTube aur Instagram par asli post
+
+Aapki haan ke baad post sach mein live ho. Pehle chahiye: S32, S3, test channel aur Meta app.
+
+**SF-33.1 Connect accounts**
+
+Done when: The app names the account and what it can do before connecting.
+
+1. `feat(connect): connect a YouTube channel`
+2. `feat(connect): connect an Instagram account and its page`
+3. `feat(connect): show account health and disconnect`
+4. `docs(connect): write set-up steps for Google and Meta`
+
+**SF-33.2 Approve and post**
+
+Done when: One screen approves the exact post, account and time for each platform.
+
+1. `feat(creator): approve platforms one by one or together`
+2. `feat(youtube): upload in parts, with title, cover and time`
+3. `feat(instagram): post reels, pictures and carousels`
+4. `feat(creator): ask again after any change`
+
+**SF-33.3 Never post twice**
+
+Done when: After a crash in the middle, the app finds the live post and does not post again.
+
+1. `feat(creator): give every placement its own state`
+2. `feat(creator): look for the live post when unsure`
+3. `test(creator): cut the network at every step`
+4. `test(creator): keep other platforms going when one fails`
+
+### Sprint 34: LinkedIn, X, Facebook aur Threads
+
+Baaki sab platform bhi usi campaign se. Pehle chahiye: S33, LinkedIn app, X credit.
+
+**SF-34.1 LinkedIn**
+
+Done when: A profile post and a PDF post go live from a test account.
+
+1. `feat(linkedin): post text, pictures, video and PDF to a profile`
+2. `feat(linkedin): post to a company page once approved`
+3. `test(linkedin): cover an expired sign-in`
+
+**SF-34.2 X with cost control**
+
+Done when: The price shows before approval, and the monthly limit stops the next post.
+
+1. `feat(x): post text, pictures, video and threads`
+2. `feat(x): show the cost and keep a monthly limit`
+3. `test(x): stop near-copies of an earlier post`
+
+**SF-34.3 Facebook Page and Threads**
+
+Done when: Each gets its own version, not a copy.
+
+1. `feat(facebook): post and time posts on a page`
+2. `feat(threads): post text, pictures and video`
+3. `test(connect): run the same contract tests on every platform`
+
+### Sprint 35: Calendar, recipe aur results
+
+Mahine ka content ek nazar mein, aur kis post se lead aayi. Pehle chahiye: S34, S13, computer band ho to S17.
+
+**SF-35.1 Content calendar**
+
+Done when: Moving a post to Friday asks for approval again only if its time was approved.
+
+1. `feat(creator): show a month and week calendar`
+2. `feat(creator): move posts and spot clashes`
+3. `feat(creator): ask before posting late`
+4. `perf(creator): load a month in one query`
+
+**SF-35.2 Recipes**
+
+Done when: A new explainer fills five platforms from one saved recipe.
+
+1. `feat(creator): save which format goes to which platform`
+2. `feat(creator): start a campaign from a recipe`
+3. `feat(creator): suggest times from your own results`
+
+**SF-35.3 Results and leads**
+
+Done when: A lead shows the exact post that brought it.
+
+1. `feat(creator): collect views and reactions once a day`
+2. `feat(creator): make one tracked link per post`
+3. `feat(creator): turn a comment into a contact and task`
+4. `test(creator): show each platform's numbers apart`
