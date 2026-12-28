@@ -68,4 +68,4 @@ jobs:
         with:
           shared-key: windows
           save-if: ${{ github.event_name != 'pull_request' }}
-      - run: cargo test --locked -p swytchflow-core --lib crm::
+      - run: "cargo test --locked -p swytchflow-core --lib crm::"
