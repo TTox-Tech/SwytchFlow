@@ -1074,6 +1074,12 @@ const tables = { en };
 const lang = tables[document.documentElement.lang] ? document.documentElement.lang : "en";
 const rules = new Intl.PluralRules(lang);
 
+// WebKit can return a POSIX language name. Keep setup usable with the default USD currency.
+export function systemLocale() {
+  try { return new Intl.Locale(navigator.language); }
+  catch { return new Intl.Locale("en"); }
+}
+
 /** The sentence for `key`, with `{name}` filled from vars. A missing key shows the key itself. */
 export function t(key, vars = {}) {
   const text = tables[lang][key] ?? en[key];
