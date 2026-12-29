@@ -1697,3 +1697,35 @@ fn outside_text_cannot_turn_itself_into_an_approval() {
     assert!(drafts.iter().all(|d| d.state == DraftState::Waiting));
     assert_eq!(crm.contact(&c.id).unwrap().email, c.email);
 }
+
+#[test]
+fn abrupt_exit_in_the_provider_leaves_one_unknown_send() {
+    const CHILD: &str = "SWYTCHFLOW_TEST_EXIT_IN_SEND";
+    if let Some(phase) = std::env::var_os(CHILD) {
+        let _key = test_key();
+        let dir = std::env::var_os("SWYTCHFLOW_HOME").unwrap();
+        let mut crm = Crm::open(std::path::Path::new(&dir)).unwrap();
+        if phase == "send" {
+            crm.set_business("Mehta Studio", "agency", "INR").unwrap();
+            let c = crm.add_contact(By::Person, &asha()).unwrap();
+            let d = crm.draft_email(By::Agent, &c.id, None, "Proposal", "Hello", false).unwrap();
+            // Exit without unwinding the stack or closing the database.
+            crm.approve_and_send(&d.id, &d.hash, |_| std::process::exit(73)).unwrap();
+            unreachable!();
+        }
+        assert_eq!(crm.recover_drafts().unwrap(), 1);
+        let d = crm.drafts(1).unwrap().pop().unwrap();
+        assert_eq!(d.state, DraftState::Unknown);
+        assert!(crm.approve_and_send(&d.id, &d.hash, |_| panic!("repeated a send")).is_err());
+        assert_eq!(crm.recover_drafts().unwrap(), 0);
+        return;
+    }
+    // Both processes use the same temporary vault, independent of the parent test runner.
+    let dir = tempfile::tempdir().unwrap();
+    for (phase, code) in [("send", 73), ("recover", 0)] {
+        let status = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "crm::tests::abrupt_exit_in_the_provider_leaves_one_unknown_send"])
+            .env(CHILD, phase).env("SWYTCHFLOW_HOME", dir.path()).status().unwrap();
+        assert_eq!(status.code(), Some(code));
+    }
+}
