@@ -1633,3 +1633,30 @@ fn sample_data_fits_every_business_and_leaves_without_a_trace() {
     }
     assert_eq!(crm.contact(&mine.id).unwrap(), mine);
 }
+
+#[test]
+fn enterprise_contact_exports_preserve_the_person_and_the_opt_out() {
+    let _key = test_key();
+    let (_dir, mut crm) = open();
+    let salesforce = sheet("FirstName,LastName,Email,Account.Name,HasOptedOutOfEmail,AccountId\nAsha,Rao,asha@example.org,Mehta Studio,true,001example\n");
+    let sap = sheet("BusinessPartner,FirstName,LastName,EmailAddress,PhoneNumber,OrganizationBPName1\n000010,Neha,Sen,neha@example.org,9876543210,Sen Foods\n");
+    for (data, file, columns) in [
+        (salesforce, "contacts.csv", ["first", "last", "email", "company", "do_not_contact", ""]),
+        (sap, "partners.csv", ["", "first", "last", "email", "phone", "company"]),
+    ] {
+        let preview = crm.look_at_import(&data, None).unwrap();
+        assert_eq!(preview.how.columns, columns);
+        assert_eq!(preview.counts.new, 1);
+        assert_eq!(crm.import(&data, &preview.how, file).unwrap(), preview.counts);
+        assert_eq!(crm.look_at_import(&data, None).unwrap().counts.new, 0);
+    }
+    let find = |s: &str| crm.contacts(&ListQuery { search: s.into(), ..Default::default() }).unwrap().rows.remove(0);
+    let asha = find("asha@example.org");
+    let neha = find("neha@example.org");
+    assert_eq!(asha.company.as_deref(), Some("Mehta Studio"));
+    assert!(asha.contact.do_not_contact);
+    assert!(crm.draft_email(By::Agent, &asha.contact.id, None, "Hi", "Hello", false).is_err());
+    assert_eq!(neha.contact.name, "Neha Sen");
+    assert_eq!(neha.company.as_deref(), Some("Sen Foods"));
+    assert_eq!(neha.contact.phone, "9876543210");
+}
