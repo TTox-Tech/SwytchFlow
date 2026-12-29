@@ -3,13 +3,13 @@
 SwytchFlow is a CRM for any business. Records stay on the owner's computer, an AI assistant can
 work in them, and nothing leaves until a person approves it.
 
-**Status, 28 December 2026.** Day 1 of the beta is built on `feat/crm-desktop` (pull request 3). The
-rest is a plan: 7 phases, 35 sprints, 134 tickets. The owner approved mockup A,
-[Desk](https://claude.ai/artifact/4nakkvZWTNYsBsxM5Lezv4) (still private to the owner), on 28 December, and
-Sprint 1 is built on `feat/records-foundation` (pull request 5),
-Sprint 2 on `feat/desk-ui` (pull request 6), Sprint 4 on `feat/contacts` (pull request 7),
-Sprint 5 on `feat/deals` (pull request 8) and Sprint 6 on `feat/today` (pull request 9). None is merged.
-Sprint 3 waits for a test Gmail and the owner's computer. The approved design is in [DESIGN.md](DESIGN.md).
+**Status, 29 December 2026.** Sprints 1, 2, 4, 5, 6 and 7 are on `main`, with the installers of Sprint 9
+(SF-09.3, not signed yet). The rest is a plan: 7 phases, 35 sprints, 134 tickets. Sprint 3 waits for a test
+Gmail and the owner's computer, and Sprint 8 for Sprint 3 and payment test keys. The owner approved mockup A,
+"Desk", on 28 December: see [DESIGN.md](DESIGN.md).
+
+The older `SP01` to `SP32` plan ([PLAN.md](../PLAN.md), [SPRINTS.md](../SPRINTS.md)) is replaced by this one. Its
+offline pilot in `src/`, `ui/` and `examples/` is no longer built.
 
 | File | What it holds |
 |---|---|
