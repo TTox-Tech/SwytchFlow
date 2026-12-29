@@ -1655,3 +1655,20 @@ fn reverting_an_edit_still_needs_a_fresh_review() {
     assert!(crm.approve_and_send(&d.id, &d.hash, |_| panic!("stale review")).is_err());
     assert_eq!(crm.approve_and_send(&d.id, &back.hash, |_| Sent::Yes("ok".into())).unwrap().state, DraftState::Sent);
 }
+
+#[test]
+fn startup_does_not_recover_a_send_in_another_window() {
+    let _key = test_key();
+    let (dir, mut crm) = open();
+    let c = crm.add_contact(By::Person, &asha()).unwrap();
+    let d = crm.draft_email(By::Person, &c.id, None, "Proposal", "Hello", false).unwrap();
+    let mut other = Crm::open(dir.path()).unwrap();
+    let sent = crm.approve_and_send(&d.id, &d.hash, |_| {
+        assert!(other.recover_drafts().is_err(), "another window is sending");
+        assert_eq!(other.draft(&d.id).unwrap().state, DraftState::Sending);
+        Sent::Yes("receipt".into())
+    }).unwrap();
+    assert_eq!(sent.state, DraftState::Sent);
+    assert_eq!(other.recover_drafts().unwrap(), 0);
+    assert_eq!(other.draft(&d.id).unwrap().note, "receipt");
+}

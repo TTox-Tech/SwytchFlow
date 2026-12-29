@@ -15,6 +15,7 @@ use std::path::Path;
 
 pub struct Crm {
     pub(super) open: Open,
+    pub(super) dir: std::path::PathBuf,
 }
 
 pub trait Record: Serialize + DeserializeOwned {
@@ -382,7 +383,7 @@ fn plain(e: anyhow::Error) -> anyhow::Error {
 
 impl Crm {
     pub fn open(dir: &Path) -> Result<Crm> {
-        Ok(Crm { open: open(dir)? })
+        Ok(Crm { open: open(dir)?, dir: dir.to_owned() })
     }
 
     pub(super) fn db(&self) -> &Connection {

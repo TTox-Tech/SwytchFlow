@@ -45,6 +45,7 @@ This did not test delivery of a desktop notification or a physical phone.
 | Phone layout, 360 px and up | Works in tests | Smoke test compares the actions on each page with the computer layout | A real phone; there is no phone app or online version yet |
 | Move from the first file format | Works in tests | Store tests, also when it is cut off halfway | A file made on a real computer |
 | Approvals with a 24-hour limit | Each edit, renewal or return to review needs a fresh decision (S-7) | Store tests for stale reviews, including reverting an edit | Real provider send |
+| Recovery during a send | A second window cannot recover a live send (S-8) | Two database connections and a send callback | Live provider and second desktop process |
 | Sending an email or booking a meeting | Not connected | An approved draft answers "Gmail is not connected yet" | |
 | Assistant tools | Works in tests | Tool tests | A long session with a real model |
 | Windows | Only the database is tested there | The `windows` job in CI | The app window |

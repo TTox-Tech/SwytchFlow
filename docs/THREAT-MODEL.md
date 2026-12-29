@@ -32,6 +32,7 @@ What we protect, from whom, and which guard does it. A guard without a test is m
 | A stale window approves a later review of identical text | The review hash changes every time a draft returns to waiting | `reverting_an_edit_still_needs_a_fresh_review` |
 | An old approval request is accepted by habit | It expires after 24 hours | `a_draft_expires_after_a_day_and_only_a_person_renews_it` |
 | Marketing goes to someone who never agreed, or said no | It needs recorded consent with a source and a day. The assistant can record a no, never a yes | `marketing_waits_for_recorded_consent` |
+| Startup in another window interrupts an active send | Sending and recovery share an OS lease | `startup_does_not_recover_a_send_in_another_window` |
 | The same message goes out twice | "Sending" is saved before the call; a cut-off send becomes "unknown" | `a_send_cut_off_by_a_crash_is_never_repeated_by_itself` |
 | The model provider learns customers' addresses | Emails and phone numbers are masked in everything the assistant reads. Names, notes and deals are not masked | `addresses_in_text_are_masked_and_the_rest_stays` |
 | A key is mailed out or refused with the key in the report | Text that looks like a key stops the draft before any call | `a_changed_contact_or_a_leaked_key_stops_the_draft` |
