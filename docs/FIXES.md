@@ -4,6 +4,8 @@ Every fix, newest first. Add the entry in the same pull request as the fix.
 
 | # | Date | What broke | Cause | Fix and check | Lesson |
 |---|---|---|---|---|---|
+| S-5 | 2026-12-29 | The Windows installer did not build on GitHub | The step ran in Git Bash, whose small Perl comes first and lacks what OpenSSL's build needs | The step runs in PowerShell, like the Windows tests; the `installers` run shows it | On Windows, the shell decides which tools a build finds |
+| S-4 | 2026-12-28 | The browser test failed at times when it dragged a task in the calendar | It measured the task one frame before the calendar went back to its scroll position | It waits for the scroll first. With frames slowed by 150 ms it failed every time before, and passes now | Slow the frames down to find out whether a test is racing the page |
 | S-3 | 2026-12-28 | No check ran on a pull request | The Windows test command ended in a colon, and YAML read it as a key | Quoted it; the run lists every job | Look at the first run of a changed workflow. No checks is not the same as green |
 | S-2 | 2026-12-28 | A draft could be approved weeks after it was written | Nothing limited how long it waited | It expires after 24 hours and a person can renew it; `a_draft_expires_after_a_day_and_only_a_person_renews_it` | An approval is about a moment as well as a text |
 | S-1 | 2026-12-28 | Lists slowed down with every contact | Each record was encrypted by itself, so every screen opened all of them | One encrypted database with indexes; `a_screen_asks_the_same_number_of_questions_for_any_amount_of_data` | Count the questions a screen asks, not only how long it takes on a small file |

@@ -10,6 +10,7 @@ use rusqlite::types::{Value as Sql, ValueRef};
 use rusqlite::{params_from_iter, Connection, ErrorCode, OptionalExtension, Row, Transaction, TransactionBehavior};
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use serde_json::{json, Map, Value};
+use std::collections::{hash_map::Entry, HashMap};
 use std::path::Path;
 
 pub struct Crm {
@@ -126,6 +127,11 @@ fn known(kind: &str) -> Result<&'static Table> {
 
 fn one(c: &Connection, t: &Table, id: &str) -> Result<Option<Value>> {
     Ok(values(c, t, "", "WHERE r.id = ?1", &[id.to_owned().into()])?.pop())
+}
+
+/// Every record of one kind as it is saved, for a copy in an open format.
+pub(super) fn every(c: &Connection, t: &Table) -> Result<Vec<Value>> {
+    values(c, t, "", "ORDER BY r.id", &[])
 }
 
 /// A record as it is saved, for checking a copy.
@@ -258,6 +264,8 @@ fn joined(c: &Connection, t: &Table, extra: &str, rest: &str, args: &[Sql]) -> R
 #[derive(Default)]
 pub struct Step {
     changes: Vec<Change>,
+    /// Where each record is in `changes`: an import touches thousands.
+    at: HashMap<(String, String), usize>,
 }
 
 impl Step {
@@ -268,10 +276,17 @@ impl Step {
     }
 
     fn note(&mut self, kind: &str, id: &str, before: Option<Value>, after: Option<Value>) {
-        match self.changes.iter_mut().find(|c| c.kind == kind && c.id == id) {
-            Some(c) => c.after = after,
-            None => self.changes.push(Change { kind: kind.into(), id: id.into(), before, after }),
+        match self.at.entry((kind.into(), id.into())) {
+            Entry::Occupied(at) => self.changes[*at.get()].after = after,
+            Entry::Vacant(new) => {
+                new.insert(self.changes.len());
+                self.changes.push(Change { kind: kind.into(), id: id.into(), before, after });
+            }
         }
+    }
+
+    fn noted(&self, kind: &str, id: &str) -> Option<&Change> {
+        self.at.get(&(kind.to_owned(), id.to_owned())).map(|at| &self.changes[*at])
     }
 
     /// Make every record that points at `from` point at `to`.
@@ -302,7 +317,7 @@ impl Step {
     }
 
     fn gone(&self, kind: &str, id: &str) -> bool {
-        self.changes.iter().any(|c| c.kind == kind && c.id == id && c.after.is_none())
+        self.noted(kind, id).is_some_and(|c| c.after.is_none())
     }
 
     /// Remove a record. What belongs to it goes with it, and what only mentions it stays.
@@ -320,7 +335,7 @@ impl Step {
                         self.remove(t, child.kind, &theirs)?;
                         continue;
                     }
-                    let mut cut = self.changes.iter().find(|c| c.kind == child.kind && c.id == theirs).and_then(|c| c.after.clone()).unwrap_or_else(|| v.clone());
+                    let mut cut = self.noted(child.kind, &theirs).and_then(|c| c.after.clone()).unwrap_or_else(|| v.clone());
                     cut[*col] = Value::Null;
                     self.note(child.kind, &theirs, Some(v), Some(cut));
                 }

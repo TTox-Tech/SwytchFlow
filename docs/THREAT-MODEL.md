@@ -18,6 +18,7 @@ What we protect, from whom, and which guard does it. A guard without a test is m
 | App to Swytchcode | One approved action | Swytchcode gets only what that action needs |
 | Window to app (Tauri commands) | What a person typed | Checked in Rust, not only in the window |
 | Backup file chosen by a person | Records | No. Checked before use |
+| List file chosen by a person (.csv, .xlsx) | Records | No. Limits on size, and every value is checked like typed input |
 | Data folder on disk | The database, logs, backups | No. Someone may copy or change it |
 
 ## Threats and guards
@@ -38,6 +39,8 @@ What we protect, from whom, and which guard does it. A guard without a test is m
 | Somebody finds a backup file | It is encrypted with a passphrase of at least 12 characters, stretched by SQLCipher | `a_backup_opens_on_another_computer_with_its_passphrase` |
 | A backup is damaged, or made to run code in the app | Pages, links and the exact list of tables and triggers are checked before anything is replaced | `a_bad_backup_changes_nothing_and_a_good_one_keeps_what_was_there` |
 | An old backup sends old messages again | Its waiting drafts become "unknown", so a person looks first | `a_backup_opens_on_another_computer_with_its_passphrase` |
+| A small file unpacks to a huge one and fills the memory | Limits on size, unpacked size, rows and columns | `a_small_file_that_unpacks_to_a_huge_one_is_refused` |
+| An exported cell runs as a formula in Excel | Text that starts like a formula is written as text | `a_text_that_looks_like_a_formula_is_not_run` |
 | A name contains markup | Text is set as text, and the page's content policy allows no inline script | Browser smoke test |
 | Somebody reads a reminder on a locked screen | It only says that something is due, unless the person turned titles on | `a_reminder_on_the_desktop_says_nothing_private_unless_asked` |
 | A dependency has a known hole | Three scans on every pull request, and nightly | `security.yml` |

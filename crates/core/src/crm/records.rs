@@ -238,7 +238,7 @@ fn main_first(main: &mut String, more: &mut Vec<String>, typed: Option<String>, 
     Ok(())
 }
 
-fn phone(text: &str) -> Result<String> {
+pub(super) fn phone(text: &str) -> Result<String> {
     let t = line("The phone number", text, 32)?;
     let digits = t.bytes().filter(u8::is_ascii_digit).count();
     ensure!(t.is_empty() || ((6..=15).contains(&digits) && t.bytes().all(|b| b.is_ascii_digit() || b" +-().".contains(&b))), "That phone number does not look right.");
@@ -246,8 +246,13 @@ fn phone(text: &str) -> Result<String> {
 }
 
 impl Contact {
+    pub(super) fn new() -> Contact {
+        let now = crate::audit::now();
+        Contact { id: new_id(), name: String::new(), email: String::new(), more_emails: vec![], phone: String::new(), more_phones: vec![], company_id: None, role: String::new(), legal: Legal::Unknown, source: String::new(), tags: vec![], do_not_contact: false, consent: Consent::default(), fields: Values::new(), created: now.clone(), updated: now }
+    }
+
     /// The company is resolved by the store, which knows the others.
-    fn set(&mut self, i: &ContactInput) -> Result<()> {
+    pub(super) fn set(&mut self, i: &ContactInput) -> Result<()> {
         if let Some(v) = &i.name {
             self.name = line("The name", v, 120)?;
         }
@@ -292,7 +297,7 @@ pub(super) fn notes(c: &Connection, id: &str, limit: usize) -> Result<Vec<Note>>
     rows(c, &format!("WHERE r.contact_id = ?1 ORDER BY r.created DESC, r.id DESC LIMIT {limit}"), &[id.to_owned().into()])
 }
 
-fn new_company() -> Company {
+pub(super) fn new_company() -> Company {
     Company { id: new_id(), name: String::new(), domain: String::new(), address: String::new(), phone: String::new(), country: String::new(), tax_id: String::new(), created: crate::audit::now() }
 }
 
@@ -312,12 +317,17 @@ pub(super) fn company_named(t: &Connection, step: &mut Step, name: &str) -> Resu
 
 impl Company {
     fn set(&mut self, t: &Connection, i: &CompanyInput) -> Result<()> {
+        self.details(i)?;
+        let same = rows::<Company>(t, "WHERE fold(r.name) = ?1", &[fold(&self.name).into()])?;
+        ensure!(!same.iter().any(|o| o.id != self.id), "There is already a company called {}.", self.name);
+        Ok(())
+    }
+
+    pub(super) fn details(&mut self, i: &CompanyInput) -> Result<()> {
         if let Some(v) = &i.name {
             self.name = line("The company", v, 160)?;
         }
         ensure!(!self.name.is_empty(), "Enter a name.");
-        let same = rows::<Company>(t, "WHERE fold(r.name) = ?1", &[fold(&self.name).into()])?;
-        ensure!(!same.iter().any(|o| o.id != self.id), "There is already a company called {}.", self.name);
         if let Some(v) = &i.domain {
             self.domain = domain(v)?;
         }
@@ -366,8 +376,7 @@ impl Crm {
 
     pub fn add_contact(&mut self, by: By, i: &ContactInput) -> Result<Contact> {
         self.change(by, |t, step| {
-            let now = crate::audit::now();
-            let mut c = Contact { id: new_id(), name: String::new(), email: String::new(), more_emails: vec![], phone: String::new(), more_phones: vec![], company_id: None, role: String::new(), legal: Legal::Unknown, source: String::new(), tags: vec![], do_not_contact: false, consent: Consent::default(), fields: Values::new(), created: now.clone(), updated: now };
+            let mut c = Contact::new();
             fill(t, step, &mut c, i)?;
             ensure!(by == By::Person || c.consent.state != ConsentState::Given, "Only a person can record that somebody agreed to marketing.");
             step.put(None, &c)?;

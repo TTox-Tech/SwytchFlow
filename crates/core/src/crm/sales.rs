@@ -155,7 +155,13 @@ pub(super) fn amount(text: &str) -> Result<Option<i64>> {
 }
 
 impl Deal {
-    fn set(&mut self, i: &DealInput, b: &Business, now: &str) -> Result<()> {
+    /// For this contact, in the first stage and the business's own currency.
+    pub(super) fn new(b: &Business, contact_id: String, now: &str) -> Result<Deal> {
+        let now = now.to_owned();
+        Ok(Deal { id: new_id(), title: String::new(), contact_id, stage: b.first_stage()?.id.clone(), amount: None, currency: b.currency.clone(), fields: Values::new(), created: now.clone(), updated: now.clone(), stage_since: now, closes: String::new(), lost_reason: String::new() })
+    }
+
+    pub(super) fn set(&mut self, i: &DealInput, b: &Business, now: &str) -> Result<()> {
         if let Some(v) = &i.title {
             self.title = line("The title", v, 160)?;
         }
@@ -328,7 +334,7 @@ impl Crm {
             let b = need_business(t)?;
             let who: Contact = get(t, i.contact_id.as_deref().context("Choose the contact this is for.")?)?;
             let now = crate::audit::now();
-            let mut d = Deal { id: new_id(), title: String::new(), contact_id: who.id, stage: b.first_stage()?.id.clone(), amount: None, currency: b.currency.clone(), fields: Values::new(), created: now.clone(), updated: now.clone(), stage_since: now.clone(), closes: String::new(), lost_reason: String::new() };
+            let mut d = Deal::new(&b, who.id, &now)?;
             d.set(i, &b, &now)?;
             fields::fill(t, "deal", &mut d.fields, &i.fields)?;
             step.put(None, &d)?;

@@ -1,8 +1,8 @@
 // Today: what needs you, what is due, what is going cold, and what changed (by you or by the
 // assistant), with Undo.
 import { el, icon, button, confirm, head, moneys, quiet, say, today, when } from "../ui.js";
-import { S, stageOf } from "../state.js";
-import { go, refresh } from "../app.js";
+import { S, keep, kept, stageOf } from "../state.js";
+import { done, go, refresh } from "../app.js";
 import { askFor } from "../frame.js";
 import { taskEdit, taskForm, taskList } from "../tasks.js";
 import { addContact } from "./contacts.js";
@@ -63,6 +63,20 @@ function pipeline() {
 /** Only the assistant with the CRM's tools can read the day. */
 const brief = () => el("section", {}, el("h2", {}, t("brief.title")), el("p", { className: "quiet small" }, t("brief.text")), button(t("brief.write"), () => askFor(t("brief.ask")), { ico: "assistant" }));
 
+/** What is left to set up. A step is done when the thing itself is there. Gone for good once all are, or when it is put away. */
+function steps() {
+  const s = S.crm.summary, d = S.doctor ?? {}, mine = s.samples ? 6 : 0;
+  const all = [["people", s.contacts > mine, () => go("import")], ["deal", s.open_deals + s.won_deals > mine, () => go("deals")], ["agent", S.assistant !== "none", () => go("settings", { tab: "agent" })],
+    ["swytchcode", !!(d.session || d.token || d.environment), () => go("signin")], ["backup", kept("backedUp") === "yes", () => go("settings", { tab: "data" })]];
+  const ready = all.filter(x => x[1]).length;
+  if (kept("steps") === "away" || ready === all.length) return "";
+  return el("section", { className: "steplist" }, el("div", { className: "sectionhead" }, el("h2", {}, t("steps.title")), el("small", {}, t("steps.of", { n: ready, all: all.length })), button(t("steps.hide"), () => { keep("steps", "away"); refresh(); }, { flat: true })),
+    el("ul", { className: "rows" }, ...all.map(([key, ok, run]) => el("li", { className: ok ? "ready" : "" }, icon(ok ? "check" : "right", 18), el("div", { className: "grow" }, ok ? el("span", {}, t(`steps.${key}`), el("span", { className: "sr" }, ` (${t("steps.done")})`)) : el("button", { type: "button", className: "link rowname", onclick: run }, t(`steps.${key}`)), ok ? null : el("small", {}, t(`steps.${key}Text`)))))));
+}
+
+const clearSamples = () => confirm({ title: t("sample.clear"), text: t("sample.clearText"), yes: t("sample.clear"), run: async () => { await quiet("clear_samples"); await done(); } });
+const sample = () => el("p", { className: "samplenote" }, icon("play", 18), el("span", { className: "grow" }, t("sample.here")), button(t("sample.clear"), clearSamples));
+
 const STUCK = { filter: { any: false, rules: [{ field: "outcome", op: "is", value: "open" }, { field: "stuck", op: "is", value: "yes" }] }, limit: 5 };
 export default {
   async render(main) {
@@ -70,12 +84,13 @@ export default {
     const [history, still] = await Promise.all([quiet("crm_history", { limit: more ? 100 : 6 }).catch(() => []), s.open_deals ? quiet("crm_deals", { query: STUCK }).then(p => p.rows).catch(() => []) : []]);
     const date = new Date().toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" });
     main.append(head(t("today.title"), date, button(t("contact.add"), () => addContact(), { dark: true, ico: "add" })));
+    if (s.samples) main.append(sample());
     main.append(el("div", { className: "desk" },
       el("div", { className: "stack" }, waiting.length ? queue(waiting) : "",
-        !s.contacts ? el("section", { className: "start" }, icon("lead", 32), el("h2", {}, t("today.start")), el("p", { className: "quiet" }, t("today.startText"))) : "",
+        !s.contacts ? el("section", { className: "start" }, icon("lead", 32), el("h2", {}, t("today.start")), el("p", { className: "quiet" }, t("today.startText")), button(t("import.title"), () => go("import"), { ico: "upload" })) : "",
         el("section", { className: "work" }, el("div", { className: "sectionhead" }, el("h2", {}, t("today.tasks")), button(t("today.calendar"), () => go("calendar"), { flat: true })), taskForm(), ...work(S.crm.tasks)),
         still.length ? cold(still) : ""),
-      el("div", { className: "stack side" }, S.assistant === "hermes" && s.contacts ? brief() : "", s.contacts ? pipeline() : "",
+      el("div", { className: "stack side" }, steps(), S.assistant === "hermes" && s.contacts ? brief() : "", s.contacts ? pipeline() : "",
         el("section", {}, el("h2", {}, t("history.title")), changes(history),
           history.length >= 6 && !more ? button(t("history.more"), () => { more = true; refresh(); }, { flat: true }) : null))));
   },

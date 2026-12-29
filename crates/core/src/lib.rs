@@ -22,6 +22,7 @@ pub mod redact;
 #[cfg(unix)]
 pub mod sandbox;
 pub mod settings;
+pub mod sheet;
 pub mod swy;
 pub mod tls;
 pub mod trace;

@@ -1,7 +1,7 @@
 // The CRM screens: records, history, and the drafts a person decides on.
 use super::*;
 use std::collections::BTreeMap;
-use swytchflow_core::crm::{self, Action, Activity, ActivityInput, Agenda, Alike, Bulk, By, Column, Company, CompanyCard, CompanyInput, CompanyRow, Contact, ContactCard, ContactInput, ContactRow, Deal, DealCard, DealInput, DealRow, Draft, DraftRow, DraftState, Event, Field, FieldInput, FieldKind, Finished, Forecast, Hit, Home, ListQuery, Moment, Note, Notice, Page, Part, Pipeline, StageInput, Task, TaskChange, TaskInput, Template, View as SavedView, ViewInput};
+use swytchflow_core::crm::{self, Action, Activity, ActivityInput, Agenda, Alike, Bulk, By, Column, Company, CompanyCard, CompanyInput, CompanyRow, Contact, ContactCard, ContactInput, ContactRow, Deal, DealCard, DealInput, DealRow, Draft, DraftRow, DraftState, Event, Field, FieldInput, FieldKind, Finished, Forecast, Hit, Home, How, ImportCounts, ImportLook, ListQuery, Moment, Note, Notice, Page, Part, Pipeline, StageInput, Task, TaskChange, TaskInput, Template, View as SavedView, ViewInput};
 
 fn open() -> R<crm::Crm> {
     ctx()?.crm().map_err(e)
@@ -340,13 +340,96 @@ pub(crate) async fn approve_draft(id: String, seen: String) -> R<Draft> {
     .await
 }
 
+/// A new file in the Downloads folder: "SwytchFlow contacts 2026-12-28T19-05-11.csv".
+fn download(app: &tauri::AppHandle, what: &str, kind: &str) -> R<std::path::PathBuf> {
+    let dir = app.path().download_dir().or_else(|_| app.path().home_dir()).map_err(e)?;
+    let at = swytchflow_core::audit::now().replace(':', "-");
+    Ok(dir.join(format!("SwytchFlow {what} {}.{kind}", at.trim_end_matches('Z'))))
+}
+
+fn save(app: &tauri::AppHandle, what: &str, kind: &str, data: &[u8]) -> R<String> {
+    let file = download(app, what, kind)?;
+    swytchflow_core::files::write(&file, data).map_err(e)?;
+    Ok(file.display().to_string())
+}
+
+/// What a person chose about the file they are importing.
+#[derive(serde::Deserialize)]
+struct Chosen {
+    name: String,
+    sheet: Option<String>,
+    how: Option<How>,
+}
+
+/// The body is the choices as one line of JSON, a line break, and the file.
+fn import_body(request: &tauri::ipc::Request<'_>) -> R<Vec<u8>> {
+    let tauri::ipc::InvokeBody::Raw(body) = request.body() else { return Err(e("Choose a file.")) };
+    Ok(body.clone())
+}
+
+fn chosen(body: &[u8]) -> R<(Chosen, swytchflow_core::sheet::Sheet)> {
+    let (words, file) = split(body).ok_or_else(|| e("Choose a file."))?;
+    let c: Chosen = serde_json::from_str(words).map_err(e)?;
+    let sheet = swytchflow_core::sheet::read(file, c.sheet.as_deref()).map_err(e)?;
+    Ok((c, sheet))
+}
+
+#[tauri::command]
+pub(crate) async fn look_at_import(request: tauri::ipc::Request<'_>) -> R<ImportLook> {
+    let body = import_body(&request)?;
+    blocking(move || {
+        let (c, sheet) = chosen(&body)?;
+        open()?.look_at_import(&sheet, c.how).map_err(e)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn import_records(request: tauri::ipc::Request<'_>) -> R<ImportCounts> {
+    let body = import_body(&request)?;
+    blocking(move || {
+        let (c, sheet) = chosen(&body)?;
+        let how = c.how.ok_or_else(|| e("Look at the file first."))?;
+        open()?.import(&sheet, &how, &c.name).map_err(e)
+    })
+    .await
+}
+
+/// Save what was left out of an import, as a list to work through.
+#[tauri::command]
+pub(crate) async fn save_report(app: tauri::AppHandle, rows: Vec<Vec<String>>) -> R<String> {
+    blocking(move || save(&app, "import report", "csv", swytchflow_core::sheet::write(rows).as_bytes())).await
+}
+
+#[tauri::command]
+pub(crate) async fn export_list(app: tauri::AppHandle, on: String, query: ListQuery) -> R<String> {
+    blocking(move || {
+        let list = open()?.export(&on, &query).map_err(e)?;
+        save(&app, match on.as_str() { "contact" => "contacts", "company" => "companies", _ => "deals" }, "csv", list.as_bytes())
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn export_all(app: tauri::AppHandle) -> R<String> {
+    blocking(move || save(&app, "export", "zip", &open()?.export_all().map_err(e)?)).await
+}
+
+#[tauri::command]
+pub(crate) async fn add_samples() -> R<()> {
+    blocking(|| open()?.add_samples().map_err(e)).await
+}
+
+#[tauri::command]
+pub(crate) async fn clear_samples() -> R<()> {
+    blocking(|| open()?.clear_samples().map_err(e)).await
+}
+
 /// Save a backup in the Downloads folder and say where it is.
 #[tauri::command]
 pub(crate) async fn back_up(app: tauri::AppHandle, passphrase: String) -> R<String> {
     blocking(move || {
-        let dir = app.path().download_dir().or_else(|_| app.path().home_dir()).map_err(e)?;
-        let at = swytchflow_core::audit::now().replace(':', "-");
-        let file = dir.join(format!("SwytchFlow backup {}.swytchflow", at.trim_end_matches('Z')));
+        let file = download(&app, "backup", "swytchflow")?;
         open()?.back_up(&file, &passphrase).map_err(e)?;
         Ok(file.display().to_string())
     })

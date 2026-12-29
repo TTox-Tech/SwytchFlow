@@ -55,7 +55,7 @@ function backend() {
       const open = store.deals.filter(d => outcome(d) === "open");
       return structuredClone({ business: store.business, templates, currencies: ["INR", "USD", "GBP"], tasks: store.tasks.filter(x => !x.done).map(named), waiting: store.drafts.filter(needs).map(named),
         notices: store.tasks.filter(x => !x.done && x.due && x.due <= new Date().toLocaleDateString("sv")).map(x => ({ kind: "task", id: x.id, at: x.due + (x.time ? `T${x.time}` : ""), told: now(), seen: !!store.seen, title: x.title, contact: named(x).contact })),
-        summary: { contacts: store.contacts.length, companies: store.companies.length, open_deals: open.length, open_value: value(open), won_deals: 0, won_value: {}, open_tasks: 0, waiting_drafts: 0, stages } });
+        summary: { samples: !!store.samples, contacts: store.contacts.length, companies: store.companies.length, open_deals: open.length, open_value: value(open), won_deals: 0, won_value: {}, open_tasks: 0, waiting_drafts: 0, stages } });
     },
     crm_contacts: ({ query }) => {
       const rows = store.contacts.map(c => ({ ...c, company: company(c)?.name ?? "", next_task: "", next_due: "", open_deals: 0 }));
@@ -115,6 +115,21 @@ function backend() {
         ...of("drafts", x => ({ at: x.updated, kind: "draft", id: x.id, title: x.action.subject ?? x.action.title, detail: x.state }))].sort((x, y) => y.at.localeCompare(x.at)) };
     },
     back_up: a => { if (a.passphrase.length < 12) throw "Use a passphrase of at least 12 characters."; return "/home/demo/Downloads/SwytchFlow backup.swytchflow"; },
+    add_samples: () => { store.samples = true; put("contacts", null, { name: "Meera Nair", email: "meera.nair@example.com", phone: "", tags: ["Sample"], fields: {}, role: "", source: "" }, { more_emails: [], more_phones: [], legal: "", consent: {} }); did("Added sample data"); },
+    clear_samples: () => { store.samples = false; store.contacts = store.contacts.filter(c => !c.tags.includes("Sample")); did("Cleared the sample data"); },
+    look_at_import: a => {
+      const [words, ...lines] = new TextDecoder().decode(a).split("\n"), chosen = JSON.parse(words), head = lines[0].split(","), rows = lines.slice(1).filter(Boolean).map(l => l.split(","));
+      window.chosen = chosen;
+      if (!rows.length) throw "There is nothing in that file.";
+      const how = chosen.how ?? { columns: head.map(h => ({ Name: "name", Mobile: "phone", Company: "company", "Close date": "closes" })[h] ?? ""), month_first: false, fill: true, tag: "" };
+      const problem = how.columns.filter(c => c === "name").length > 1 ? "Two columns go to the same place. Leave one of them out." : "";
+      return { sheets: ["Leads", "Old"], sheet: chosen.sheet ?? "Leads", head, sample: head.map((_, i) => rows.map(r => r[i]).filter(Boolean).slice(0, 3)), dates: true, how, rows: rows.length, new: problem ? 0 : rows.length - 1, filled: 1, same: 0, companies: 2, deals: 1, skipped: 0, issues: 1,
+        issues_named: [{ row: 3, column: "Mobile", value: "9.19877E+11", why: "That phone number does not look right." }], problem };
+    },
+    import_records: a => { const [words] = new TextDecoder().decode(a).split("\n"); window.chosen = JSON.parse(words); did("Imported 3 rows from leads.csv"); return {}; },
+    save_report: () => "/home/demo/Downloads/SwytchFlow import report.csv",
+    export_list: () => "/home/demo/Downloads/SwytchFlow contacts.csv",
+    export_all: () => "/home/demo/Downloads/SwytchFlow export.zip",
     restore_backup: a => { window.restored = new TextDecoder().decode(a); },
     save_stages: a => { store.business.stages = a.stages.map(s => ({ ...s, id: s.id ?? id(), pipeline: a.pipeline })); for (const d of store.deals) d.stage = a.moves[d.stage] ?? d.stage; },
     save_pipeline: a => { const p = { id: id(), name: a.name }; store.business.stages.push(...store.business.stages.map(s => ({ ...s, id: id(), pipeline: p.id }))); store.business.pipelines.push(p); },
@@ -212,9 +227,23 @@ function backend() {
   await see("Enter the name of your business.");
   await page.getByLabel("Business name").fill("Northlight Studio");
   await page.getByLabel("Type of business").selectOption("agency");
+  assert.equal(await page.getByLabel("Currency").inputValue(), "USD", "the money of the country this computer is set to");
+  await page.getByLabel("Currency").selectOption("INR");
   await shot("1-business");
   await click("Open SwytchFlow");
+  // The first choice. Sample people come and go without a trace.
+  await see("How do you want to start?");
+  await shot("1-begin");
+  await click("Look around first", false);
+  await see("These are made-up people to try things with.");
+  await see("Get set up");
+  await shot("1-sample");
+  await click("Clear sample data");
+  await dialog.getByRole("button", { name: "Clear sample data" }).click();
   await see("Add your first contact");
+  await see("0 of 5 done");
+  await click("Hide");
+  await page.waitForFunction(() => !document.querySelector(".steplist"));
 
   for (const [name, company, email] of [["Asha Rao", "Kaveri Foods", "asha@example.com"], ["Tom Reed", "Reed & Co", "tom@example.org"], ["<b>Priya</b> Shah", "", ""]]) {
     await nav("Contacts");
@@ -550,6 +579,8 @@ function backend() {
   await dialog.getByRole("button", { name: "Save draft" }).click();
   await ev("Site visit").waitFor();
   assert.match((await last("draft_meeting")).starts, new RegExp(`^${noon}T14:00:00[+-]`));
+  // The new grid goes back to where the page was scrolled one frame later; measure after that.
+  await page.waitForFunction(() => document.querySelector(".cal").scrollTop > 0);
   const box = await ev("Call Asha about the shop").boundingBox();
   await page.mouse.move(box.x + 20, box.y + 4);
   await page.mouse.down();
@@ -644,6 +675,41 @@ function backend() {
   await see("Moved Monthly retainer", page.locator("#live"));
   await page.getByLabel("Pipeline", { exact: true }).selectOption({ label: "Renewals" });
   await deal("Monthly retainer", col("Lead")).waitFor();
+  // A list comes in: every choice asks again, and nothing is saved before the button.
+  await nav("Contacts");
+  await click("Import");
+  await see("Drop your file here");
+  await shot("8-import");
+  const list = { name: "leads.csv", mimeType: "text/csv", buffer: Buffer.from("Name,Mobile,Company,Close date,Shoe size\nआशा राव,98765 43210,Rao Foods,03/04/2027,38\nBen Lee,9.19877E+11,Lee Ltd,,\nCara,020 7946 0000,,,41\n") };
+  const picker = page.locator("#main input[type=file]");
+  await picker.setInputFiles({ ...list, name: "empty.csv", buffer: Buffer.from("Name\n") });
+  await see("There is nothing in that file.");
+  await picker.setInputFiles(list);
+  await see("What will happen");
+  await see("1 column with something in it is left out. Check the grey one.");
+  await shot("8-import-review");
+  await page.getByLabel("Where Shoe size goes").selectOption("name");
+  await see("Two columns go to the same place.");
+  assert.ok(await page.getByRole("button", { name: "Import 3 rows" }).isDisabled());
+  await page.getByLabel("Where Shoe size goes").focus();
+  await page.getByLabel("Where Shoe size goes").selectOption("new");
+  await see("Every column that has something in it is used.");
+  assert.equal(await page.evaluate(() => document.activeElement.getAttribute("aria-label")), "Where Shoe size goes", "the keyboard stays on the column");
+  await page.getByLabel("Dates like 03/04/2026").selectOption("month");
+  await page.waitForFunction(() => window.chosen.how?.month_first);
+  await click("Save this list");
+  await see("SwytchFlow import report.csv", page.locator("#live"));
+  await page.getByLabel("Tag for everybody in the file").fill("Fair");
+  await click("Import 3 rows");
+  await see("Imported 3 rows from leads.csv", page.locator("#live"));
+  assert.deepEqual(await page.evaluate(() => window.chosen), { name: "leads.csv", sheet: "Leads", how: { columns: ["name", "phone", "company", "closes", "new"], month_first: true, fill: true, tag: "Fair" } });
+  await click("Views");
+  await menu.getByRole("button", { name: "Export this list for Excel" }).click();
+  await shot("8-export");
+  await dialog.getByRole("button", { name: "Save the file" }).click();
+  await see("SwytchFlow contacts.csv", dialog);
+  await dialog.getByRole("button", { name: "Close" }).last().click();
+  assert.equal((await last("export_list")).on, "contact");
   await nav("Apps");
   await see("Swytchcode passes it on");
   await see("Razorpay");
@@ -716,6 +782,11 @@ function backend() {
     assert.deepEqual(onComputer[i].filter(a => !here.has(a) && !elsewhere?.test(a)), [], `${place} is missing something on a phone`);
     await shot(`9-phone-${place.toLowerCase()}${i < places.length ? "" : `-${i}`}`);
   }
+  await bar.getByRole("button", { name: "Contacts" }).click();
+  await click("Import");
+  await page.locator("#main input[type=file]").setInputFiles(list);
+  await see("What will happen");
+  await shot("9-phone-import");
   await bar.getByRole("button", { name: "More" }).click();
   await shot("9-phone-more");
   await dialog.getByRole("button", { name: "Change the bottom bar" }).click();

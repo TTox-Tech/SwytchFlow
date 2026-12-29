@@ -23,6 +23,8 @@ pub struct Summary {
     pub won_deals: i64,
     pub won_value: BTreeMap<String, i64>,
     pub open_tasks: i64,
+    /// The sample data is still there.
+    pub samples: bool,
     pub waiting_drafts: usize,
     /// Per stage: how many deals, and their value.
     pub stages: BTreeMap<String, (i64, BTreeMap<String, i64>)>,
@@ -86,8 +88,8 @@ pub struct Hit {
 const CARD: usize = 50;
 
 fn summary(c: &rusqlite::Connection, b: &Option<Business>, waiting: usize) -> Result<Summary> {
-    let (contacts, companies, open_tasks) = c.prepare_cached("SELECT (SELECT count(*) FROM contacts), (SELECT count(*) FROM companies), (SELECT count(*) FROM tasks WHERE done = 0)")?.query_row([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
-    let mut s = Summary { contacts, companies, open_tasks, waiting_drafts: waiting, ..Default::default() };
+    let (contacts, companies, open_tasks, samples) = c.prepare_cached("SELECT (SELECT count(*) FROM contacts), (SELECT count(*) FROM companies), (SELECT count(*) FROM tasks WHERE done = 0), EXISTS (SELECT 1 FROM contacts WHERE id >= 'sample-' AND id < 'sample.')")?.query_row([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?;
+    let mut s = Summary { contacts, companies, open_tasks, samples, waiting_drafts: waiting, ..Default::default() };
     for (stage, n, value) in sales::totals(c)? {
         let (count, sum) = match b.as_ref().map_or(Outcome::Open, |b| b.outcome(&stage)) {
             Outcome::Open => (&mut s.open_deals, &mut s.open_value),

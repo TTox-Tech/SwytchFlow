@@ -12,13 +12,14 @@ import approvals from "./screens/approvals.js";
 import assistant, { newChat } from "./screens/assistant.js";
 import apps from "./screens/apps.js";
 import settings from "./screens/settings.js";
+import bring, { begin } from "./screens/import.js";
 import { PLACES, assistant as panel, build, close, counts, docked, find, moved } from "./frame.js";
 import { autoStartHermes, chatOn } from "./gateway.js";
 import { t, applyStrings } from "./strings.js";
 
-const SCREENS = { locked, business, signin, today, calendar, contacts, companies, deals, approvals, assistant, apps, settings };
+const SCREENS = { locked, business, signin, today, calendar, contacts, companies, deals, approvals, assistant, apps, settings, begin, import: bring };
 // Pages that come before the app: no menu, no shortcuts.
-const GATES = ["locked", "business", "signin"];
+const GATES = ["locked", "business", "signin", "begin"];
 let current = null, shown = {};
 export const place = () => current;
 
