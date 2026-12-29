@@ -1,16 +1,17 @@
 // Settings: a list of sections on the left, plain rows on the right. A row says what is set and has
 // the buttons that change it.
-import { el, button, chip, quiet, busy, head, line, lines, confirm, form, say, activity, connectionProblem } from "../ui.js";
-import { S, fieldsOf, setAssistant } from "../state.js";
+import { el, button, chip, toggle, quiet, busy, head, line, lines, confirm, form, say, activity, connectionProblem, packed } from "../ui.js";
+import { S, fieldsOf, keep, setAssistant } from "../state.js";
 import { AGENTS, askAgentKey, askGeminiKey, canStart, codeBox, installAgent, modelName, restartHermes, signInChatGPT, startHermes, stopHermes } from "../gateway.js";
 import { chooseWorkspace } from "../workspace.js";
 import { businessFields } from "./setup.js";
 import { setupProblem } from "./signin.js";
 import { go, refresh, showShortcuts } from "../app.js";
 import { readUsage, usageOf, usageNote } from "../usage.js";
+import { exportFile } from "./import.js";
 import { t } from "../strings.js";
 
-const SECTIONS = ["business", "agent", "swytchcode", "data", "device"];
+const SECTIONS = ["business", "reminders", "agent", "swytchcode", "data", "device"];
 let section = "business", sub = null;  // sub: a page under a section
 
 const again = () => go("settings", { focus: false });
@@ -38,7 +39,7 @@ export default {
   },
 };
 
-const PAGES = { business, agent, swytchcode, data, device };
+const PAGES = { business, reminders, agent, swytchcode, data, device };
 
 function business() {
   const b = S.crm.business, kind = S.crm.templates.find(x => x.id === b.template);
@@ -62,7 +63,7 @@ const namePipeline = p => form({ title: t(p ? "pipe.rename" : "pipe.add"), yes: 
   save: async v => { await quiet("save_pipeline", { id: p?.id ?? null, name: v.name }); await refresh(); } });
 
 /** Every step of a pipeline in one list. Nothing changes until Save, and then all of it at once. */
-function editSteps(p) {
+export function editSteps(p) {
   const old = S.crm.business.stages.filter(s => s.pipeline === p.id), steps = old.map(s => ({ ...s })), moves = {};
   const box = el("div", { className: "steps" });
   const num = (s, key, max) => el("input", { type: "number", min: 0, max, value: s[key] ?? "", placeholder: t(`pipe.${key}`), ariaLabel: t(`pipe.${key}Of`, { name: s.name }), oninput: ev => { s[key] = ev.target.value === "" ? null : Number(ev.target.value); } });
@@ -85,6 +86,26 @@ function editSteps(p) {
     await quiet("save_stages", { pipeline: p.id, moves: chosen, stages: steps.map(({ id, name, outcome, chance, stale_days }) => ({ id, name, outcome, chance, stale_days })) });
     await refresh();
   } });
+}
+
+/** What to be reminded of, when, and how much of it may show on the screen of this computer. */
+async function reminders(out) {
+  let r = (await quiet("app_settings")).reminders;
+  const save = async change => {
+    out.textContent = "";
+    try { r = (await quiet("save_reminders", { reminders: { ...r, ...change } })).reminders; } catch (e) { out.textContent = String(e); throw e; }
+  };
+  const on = (key, label) => toggle(t(label), r[key], v => save({ [key]: v }));
+  const time = (key, label) => { const i = el("input", { type: "time", ariaLabel: t(label), value: r[key], onchange: () => save({ [key]: i.value }).catch(() => { i.value = r[key]; }) }); return i; };
+  const before = el("select", { ariaLabel: t("remind.before"), onchange: () => save({ before: Number(before.value) }).catch(() => { before.value = r.before; }) }, ...[0, 5, 10, 15, 30, 60].map(m => el("option", { value: m, selected: m === r.before }, m ? t("remind.minutes", { n: m }) : t("remind.exact"))));
+  const what = (key, name) => el("label", { className: "row" }, on(key, name), el("span", {}, t(name)));
+  return lines(
+    line(t("remind.desktop"), on("desktop", "remind.desktop"), t("remind.desktopNote"), act(out, t("remind.test"), () => quiet("test_reminder"))),
+    line(t("remind.details"), on("details", "remind.details"), t("remind.detailsNote")),
+    line(t("remind.about"), el("div", { className: "toggles" }, what("tasks", "remind.tasks"), what("meetings", "remind.meetings"), what("approvals", "remind.approvals"))),
+    line(t("remind.before"), before, t("remind.beforeNote")),
+    line(t("remind.morning"), time("morning", "remind.morning"), t("remind.morningNote")),
+    line(t("remind.quiet"), el("div", { className: "row" }, on("quiet", "remind.quiet"), time("quiet_from", "remind.from"), t("remind.until"), time("quiet_to", "remind.to")), t("remind.quietNote")));
 }
 
 /** The custom fields of one kind of record: rename, remove, put back, add. */
@@ -195,6 +216,8 @@ async function data() {
     line(t("data.secrets"), t("data.secretsText"), t("data.secretsNote")),
     line(t("data.outside"), t("data.outsideText"), t("data.outsideNote")),
     line(t("data.history"), t("data.historyText")),
+    line(t("import.title"), t("import.line"), null, button(t("import.choose"), () => go("import"))),
+    line(t("export.title"), t("export.line"), t("export.lineNote"), button(t("export.all"), () => exportFile("export_all", {}, t("export.all")))),
     line(t("backup.title"), t("backup.text"), t("backup.note"), button(t("backup.make"), makeBackup), button(t("backup.restore"), restoreBackup, { flat: true })));
 }
 
@@ -206,6 +229,7 @@ function makeBackup() {
     if (one.value !== two.value) throw t("backup.differ");
     const path = await quiet("back_up", { passphrase: one.value });
     one.value = two.value = "";
+    keep("backedUp", "yes");
     // This dialog closes first.
     setTimeout(() => confirm({ title: t("backup.done"), text: el("code", {}, path), note: t("backup.doneNote"), yes: t("page.close"), no: null, run: () => {} }));
   } });
@@ -216,10 +240,7 @@ function restoreBackup() {
   const file = el("input", { type: "file", accept: ".swytchflow" }), [field, pass] = secret("backup.pass");
   confirm({ title: t("backup.restore"), text: [t("backup.restoreText"), el("label", { className: "field" }, el("span", {}, t("backup.file")), file), field], note: t("backup.restoreNote"), yes: t("backup.restoreYes"), run: async () => {
     if (!file.files[0]) throw t("backup.noFile");
-    const words = new TextEncoder().encode(`${pass.value}\n`), data = new Uint8Array(await file.files[0].arrayBuffer()), body = new Uint8Array(words.length + data.length);
-    body.set(words);
-    body.set(data, words.length);
-    await quiet("restore_backup", body);
+    await quiet("restore_backup", await packed(pass.value, file.files[0]));
     pass.value = "";
     await refresh();
     say(t("backup.restored"));
@@ -254,6 +275,7 @@ async function device() {
     line(t("device.theme"), look),
     line(t("device.version"), t("device.versionText", { v: info?.version ?? "" }), el("span", {}, d.runtime ?? "", el("br"), el("code", {}, d.cli || t("device.noCli")), updates ? el("br") : "", found), updates ? button(t("update.check"), ev => busy(ev.currentTarget, () => checkUpdates(found))) : ""),
     line(t("device.motion"), t("device.motionText")),
+    line(t("steps.title"), t("steps.line"), null, button(t("steps.show"), () => { keep("steps", ""); go("today"); })),
     line(t("device.keyboard"), t("shortcuts.title"), null, button(t("device.view"), showShortcuts)),
     line(t("device.diagnostics"), t("device.diagnosticsText"), t("device.diagnosticsNote"), button(t("device.view"), () => open("device", "log"))));
 }

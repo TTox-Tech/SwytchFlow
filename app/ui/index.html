@@ -11,12 +11,15 @@
 <body>
   <a class="skip" href="#main" data-t="shell.skip"></a>
   <div id="app" class="gate">
-    <aside>
-      <div class="wordmark" role="img" aria-label="SwytchFlow"></div>
+    <aside id="menu">
+      <div class="menutop"><div class="wordmark" role="img" aria-label="SwytchFlow"></div></div>
       <nav data-t-label="shell.menu" id="nav"></nav>
       <p id="whose"></p>
     </aside>
+    <header id="top"></header>
     <main id="main" tabindex="-1"></main>
+    <aside id="dock" hidden></aside>
+    <nav id="bar" data-t-label="shell.menu"></nav>
   </div>
 
   <dialog id="dialog" aria-labelledby="dialog-title"></dialog>

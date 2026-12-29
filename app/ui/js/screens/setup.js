@@ -1,7 +1,7 @@
 // What comes before the app: a keychain that does not open, and the first question, "what is your business?"
 import { el, button, busy, quiet } from "../ui.js";
 import { S } from "../state.js";
-import { start } from "../app.js";
+import { go, start } from "../app.js";
 import { t } from "../strings.js";
 
 /** A page of its own in the middle of the window. */
@@ -22,7 +22,9 @@ export function businessFields() {
   const now = S.crm.business;
   const name = el("input", { type: "text", value: now?.name ?? "", maxLength: 120, autocomplete: "organization" });
   const kind = el("select", {}, ...S.crm.templates.map(x => el("option", { value: x.id, selected: x.id === now?.template }, x.name)));
-  const currency = el("select", {}, ...S.crm.currencies.map(c => el("option", { value: c, selected: c === now?.currency }, t(`currency.${c}`))));
+  // At the first start, the money of the country this computer is set to.
+  const usual = now?.currency ?? { IN: "INR", GB: "GBP" }[new Intl.Locale(navigator.language).region] ?? "USD";
+  const currency = el("select", {}, ...S.crm.currencies.map(c => el("option", { value: c, selected: c === usual }, t(`currency.${c}`))));
   const stages = el("small", {});
   const paint = () => { const x = S.crm.templates.find(k => k.id === kind.value); stages.textContent = t("business.stages", { stages: [...x.stages, x.won].join(" → ") }); };
   kind.onchange = paint;
@@ -41,7 +43,7 @@ export const business = {
     const f = businessFields(), out = el("p", { role: "status", className: "small bad" });
     const open = button(t("business.open"), ev => busy(ev.currentTarget, async () => {
       out.textContent = "";
-      try { await f.save(); await start(); } catch (e) { out.textContent = String(e); }
+      try { await f.save(); await start(); await go("begin"); } catch (e) { out.textContent = String(e); }
     }), { primary: true });
     f.name.onkeydown = ev => { if (ev.key === "Enter") open.click(); };
     main.append(page(t("business.title"), t("business.text"), ...f.view, open, out, el("p", { className: "quiet small" }, t("business.local"))));

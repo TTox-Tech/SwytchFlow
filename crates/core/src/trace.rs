@@ -127,6 +127,7 @@ pub fn title(tool: &str) -> Option<&'static str> {
         "add_deal" => "Add a deal",
         "update_deal" => "Change a deal",
         "add_task" => "Add a task",
+        "change_task" => "Change a task",
         "finish_task" => "Finish a task",
         "add_note" => "Write a note",
         "draft_email" => "Write an email draft",

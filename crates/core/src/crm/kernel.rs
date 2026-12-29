@@ -44,9 +44,17 @@ pub fn day(text: &str) -> Result<String> {
     let good = ok.then(|| Some((part(0, 4)?, part(5, 7)?, part(8, 10)?))).flatten().is_some_and(|(y, m, d)| {
         let leap = y.is_multiple_of(4) && (!y.is_multiple_of(100) || y.is_multiple_of(400));
         let last = match m { 1 | 3 | 5 | 7 | 8 | 10 | 12 => 31, 4 | 6 | 9 | 11 => 30, 2 if leap => 29, 2 => 28, _ => 0 };
-        (2000..=2100).contains(&y) && (1..=last).contains(&d)
+        (1900..=2100).contains(&y) && (1..=last).contains(&d)
     });
     ensure!(good, "Write the date as YYYY-MM-DD.");
+    Ok(t.to_owned())
+}
+
+/// A time of day, `HH:MM`.
+pub fn clock(text: &str) -> Result<String> {
+    let t = text.trim();
+    let part = |r: std::ops::Range<usize>| t.get(r).filter(|p| p.bytes().all(|b| b.is_ascii_digit())).and_then(|p| p.parse::<u32>().ok());
+    ensure!(t.len() == 5 && t.as_bytes()[2] == b':' && part(0..2).is_some_and(|h| h < 24) && part(3..5).is_some_and(|m| m < 60), "Write the time as HH:MM.");
     Ok(t.to_owned())
 }
 
@@ -72,12 +80,53 @@ pub fn fold(text: &str) -> String {
 /// The most rows one list answers with.
 pub const MAX_PAGE: usize = 200;
 
+/// How a rule compares. Not every one fits every kind of value; `filter` knows which.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Op {
+    Has,
+    HasNot,
+    Is,
+    IsNot,
+    Empty,
+    Filled,
+    More,
+    Less,
+    Before,
+    After,
+    /// More than so many days ago.
+    Older,
+    /// In the last so many days, today included.
+    Within,
+    /// In the next so many days, today included.
+    Ahead,
+}
+
+/// One rule of a filter: a column or the id of a custom field, how to compare, and with what.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Rule {
+    pub field: String,
+    pub op: Op,
+    #[serde(default)]
+    pub value: String,
+}
+
+/// Records that fit every rule, or with `any` at least one.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Filter {
+    pub any: bool,
+    pub rules: Vec<Rule>,
+}
+
 /// Which part of a list to show.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct ListQuery {
     /// Only records that contain every word of this.
     pub search: String,
+    pub filter: Filter,
     /// A built-in order such as `name`, or the id of a custom field. Empty is the usual order.
     pub sort: String,
     pub descending: bool,

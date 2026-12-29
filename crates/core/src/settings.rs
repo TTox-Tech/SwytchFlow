@@ -4,6 +4,7 @@
 //! One small file, `<data>/settings.json` (0600). Secrets never go here; they stay in the keychain.
 //! An unreadable or unknown value falls back to the default instead of failing.
 
+use crate::crm::Reminders;
 use anyhow::{bail, Result};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -31,6 +32,8 @@ pub struct Settings {
     /// False until something was saved, so the window can bring over its old local values once.
     #[serde(default)]
     pub stored: bool,
+    #[serde(default)]
+    pub reminders: Reminders,
 }
 
 fn none() -> String {
@@ -39,7 +42,7 @@ fn none() -> String {
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { agent: none(), mode: Mode::Agentic, stored: false }
+        Settings { agent: none(), mode: Mode::Agentic, stored: false, reminders: Reminders::default() }
     }
 }
 
@@ -53,7 +56,15 @@ impl Settings {
         let raw: serde_json::Value = serde_json::from_slice(&bytes).unwrap_or_default();
         let agent = raw["agent"].as_str().filter(|a| AGENTS.contains(a)).unwrap_or("none").to_owned();
         let mode = serde_json::from_value(raw["mode"].clone()).unwrap_or_default();
-        Settings { agent, mode, stored: true }
+        let reminders = serde_json::from_value::<Reminders>(raw["reminders"].clone()).ok().filter(|r| r.check().is_ok()).unwrap_or_default();
+        Settings { agent, mode, stored: true, reminders }
+    }
+
+    pub fn set_reminders(data: &Path, reminders: Reminders) -> Result<Settings> {
+        reminders.check()?;
+        let s = Settings { reminders, stored: true, ..Settings::load(data) };
+        s.save(data)?;
+        Ok(s)
     }
 
     /// Change what is given, keep the rest. Unknown values are refused, not guessed.

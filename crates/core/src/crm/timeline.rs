@@ -7,6 +7,7 @@ use super::records::{own_deal, Contact};
 use super::store::{get, record, Crm};
 use crate::files::new_id;
 use anyhow::{ensure, Context, Result};
+use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -44,6 +45,11 @@ pub struct ActivityInput {
     /// With its offset, `2026-12-30T15:00:00+05:30`.
     pub at: String,
     pub minutes: Option<i64>,
+}
+
+/// A moment with its offset, as it is saved.
+fn utc(c: &Connection, at: &str) -> Result<String> {
+    c.query_row("SELECT strftime('%Y-%m-%dT%H:%M:%SZ', ?1)", [moment(at)?], |r| r.get::<_, Option<String>>(0))?.context("That time does not exist.")
 }
 
 /// One entry of the timeline.
@@ -98,10 +104,19 @@ impl Crm {
             let title = line("The title", &i.title, 200)?;
             ensure!(!title.is_empty(), "Write what it was about.");
             ensure!(i.minutes.is_none_or(|m| (1..=1440).contains(&m)), "Write the length in minutes, at most one day.");
-            let at: Option<String> = t.query_row("SELECT strftime('%Y-%m-%dT%H:%M:%SZ', ?1)", [moment(&i.at)?], |r| r.get(0))?;
-            let a = Activity { id: new_id(), kind: i.kind, title, text: prose("The text", &i.text, 8000)?, at: at.context("That time does not exist.")?, minutes: i.minutes, contact_id: who.id, deal_id: i.deal_id.clone(), created: crate::audit::now() };
+            let a = Activity { id: new_id(), kind: i.kind, title, text: prose("The text", &i.text, 8000)?, at: utc(t, &i.at)?, minutes: i.minutes, contact_id: who.id, deal_id: i.deal_id.clone(), created: crate::audit::now() };
             step.put(None, &a)?;
             Ok((format!("Logged a {} with {}", if a.kind == ActivityKind::Call { "call" } else { "meeting" }, who.name), a))
+        })
+    }
+
+    /// A call or meeting is at another time than was written down.
+    pub fn move_activity(&mut self, by: By, id: &str, at: &str) -> Result<Activity> {
+        self.change(by, |t, step| {
+            let old: Activity = get(t, id)?;
+            let a = Activity { at: utc(t, at)?, ..old.clone() };
+            step.put(Some(&old), &a)?;
+            Ok((format!("Moved {}", a.title), a))
         })
     }
 

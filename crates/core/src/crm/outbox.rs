@@ -163,6 +163,11 @@ pub(super) fn of_contact(c: &Connection, id: &str, limit: usize) -> Result<Vec<D
     Ok(rows::<Draft>(c, &format!("WHERE r.contact_id = ?1 ORDER BY r.updated DESC LIMIT {limit}"), &[id.to_owned().into()])?.into_iter().map(Draft::aged).collect())
 }
 
+/// The newest drafts about one deal.
+pub(super) fn of_deal(c: &Connection, id: &str, limit: usize) -> Result<Vec<Draft>> {
+    Ok(rows::<Draft>(c, &format!("WHERE r.deal_id = ?1 ORDER BY r.updated DESC LIMIT {limit}"), &[id.to_owned().into()])?.into_iter().map(Draft::aged).collect())
+}
+
 /// Drafts that wait for a person: to approve them, or to look whether they went out.
 pub(super) fn needs_person(c: &Connection) -> Result<Vec<DraftRow>> {
     rows_with::<Draft, _>(c, EXTRA, "WHERE r.state IN ('waiting', 'unknown') AND (r.state = 'unknown' OR r.updated >= ?1) ORDER BY r.created DESC, r.id DESC", &[cutoff().into()])

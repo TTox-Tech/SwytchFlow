@@ -17,7 +17,7 @@ pub type Values = BTreeMap<String, String>;
 /// The kinds of record that can have custom fields.
 const ON: [&str; 2] = ["contact", "deal"];
 /// Per kind of record, not counting removed ones.
-const MAX: usize = 60;
+pub(super) const MAX: usize = 60;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -82,7 +82,7 @@ impl Field {
 
     /// The value in its written form. `had` is what is saved now: an option that was taken off the
     /// list since may stay where it is.
-    fn check(&self, text: &str, had: Option<&String>) -> Result<String> {
+    pub(super) fn check(&self, text: &str, had: Option<&String>) -> Result<String> {
         let v = line(&self.name, text, 1000)?;
         if v.is_empty() || had == Some(&v) {
             return Ok(v);

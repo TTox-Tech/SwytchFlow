@@ -2,6 +2,7 @@
 
 use super::fields::Field;
 use super::file::{open, Open};
+use super::filter::{self, needs_fields};
 use super::kernel::{By, ListQuery, Page, MAX_PAGE};
 use super::schema::{rank, table, Col, Gone, Table, TABLES};
 use anyhow::{bail, ensure, Context, Result};
@@ -9,6 +10,7 @@ use rusqlite::types::{Value as Sql, ValueRef};
 use rusqlite::{params_from_iter, Connection, ErrorCode, OptionalExtension, Row, Transaction, TransactionBehavior};
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use serde_json::{json, Map, Value};
+use std::collections::{hash_map::Entry, HashMap};
 use std::path::Path;
 
 pub struct Crm {
@@ -127,6 +129,11 @@ fn one(c: &Connection, t: &Table, id: &str) -> Result<Option<Value>> {
     Ok(values(c, t, "", "WHERE r.id = ?1", &[id.to_owned().into()])?.pop())
 }
 
+/// Every record of one kind as it is saved, for a copy in an open format.
+pub(super) fn every(c: &Connection, t: &Table) -> Result<Vec<Value>> {
+    values(c, t, "", "ORDER BY r.id", &[])
+}
+
 /// A record as it is saved, for checking a copy.
 pub(super) fn raw(c: &Connection, kind: &str, id: &str) -> Result<Option<Value>> {
     one(c, known(kind)?, id)
@@ -180,6 +187,8 @@ pub struct Listing {
     pub text: &'static str,
     /// Name and expression of each order, the usual one first. Each has an index with the id.
     pub sorts: &'static [(&'static str, &'static str)],
+    /// What it can be filtered by, besides its custom fields.
+    pub columns: &'static [filter::Column],
 }
 
 /// One page of a list. It starts after the last row of the page before, by that row's sort key and
@@ -194,6 +203,7 @@ pub fn page<T: Record, R: DeserializeOwned>(c: &Connection, l: &Listing, q: &Lis
     ensure!(built_in.is_some() || find::<Field>(c, sort)?.is_some(), "This list can't be sorted like that.");
     let mut after: Option<(bool, Value, String)> = q.after.as_deref().map(serde_json::from_str).transpose().context("That page is gone. Open the list again.")?;
     let search = if q.search.trim().is_empty() { None } else { Some(words(&q.search).unwrap_or_else(|| "\"\"".into())) };
+    let fields = if needs_fields(&q.filter, l.columns) { super::fields::all(c)?.into_iter().filter(|f| f.on == T::KIND).collect() } else { vec![] };
     let mut found: Vec<Value> = vec![];
     // Without a custom field there is only the second round, sorted by the built-in order.
     for by_field in [true, false] {
@@ -214,6 +224,9 @@ pub fn page<T: Record, R: DeserializeOwned>(c: &Connection, l: &Listing, q: &Lis
         if let Some(s) = &search {
             args.push(s.clone().into());
             rest += &format!(" AND r.n IN (SELECT rowid FROM {} WHERE text MATCH ?{})", l.text, args.len());
+        }
+        if let Some(only) = filter::sql(&q.filter, l.columns, &fields, &mut args)? {
+            rest += &format!(" AND {only}");
         }
         let id = if by_field { "v.record" } else { "r.id" };
         if let Some((_, key, last)) = after.take_if(|a| a.0 == by_field) {
@@ -251,6 +264,8 @@ fn joined(c: &Connection, t: &Table, extra: &str, rest: &str, args: &[Sql]) -> R
 #[derive(Default)]
 pub struct Step {
     changes: Vec<Change>,
+    /// Where each record is in `changes`: an import touches thousands.
+    at: HashMap<(String, String), usize>,
 }
 
 impl Step {
@@ -261,10 +276,17 @@ impl Step {
     }
 
     fn note(&mut self, kind: &str, id: &str, before: Option<Value>, after: Option<Value>) {
-        match self.changes.iter_mut().find(|c| c.kind == kind && c.id == id) {
-            Some(c) => c.after = after,
-            None => self.changes.push(Change { kind: kind.into(), id: id.into(), before, after }),
+        match self.at.entry((kind.into(), id.into())) {
+            Entry::Occupied(at) => self.changes[*at.get()].after = after,
+            Entry::Vacant(new) => {
+                new.insert(self.changes.len());
+                self.changes.push(Change { kind: kind.into(), id: id.into(), before, after });
+            }
         }
+    }
+
+    fn noted(&self, kind: &str, id: &str) -> Option<&Change> {
+        self.at.get(&(kind.to_owned(), id.to_owned())).map(|at| &self.changes[*at])
     }
 
     /// Make every record that points at `from` point at `to`.
@@ -278,8 +300,24 @@ impl Step {
         Ok(())
     }
 
+    /// Everything that points at `from` points at `to`, and `from` is removed.
+    pub fn absorb<T: Record>(&mut self, t: &Connection, from: &T, to: &T) -> Result<()> {
+        for child in TABLES {
+            for (col, _, _) in child.refs.iter().filter(|(_, kind, _)| *kind == T::KIND) {
+                self.repoint(t, child.kind, col, from.id(), to.id())?;
+            }
+        }
+        self.drop(from)
+    }
+
+    /// Remove one record that nothing points at.
+    pub fn drop<T: Record>(&mut self, r: &T) -> Result<()> {
+        self.note(T::KIND, r.id(), Some(serde_json::to_value(r)?), None);
+        Ok(())
+    }
+
     fn gone(&self, kind: &str, id: &str) -> bool {
-        self.changes.iter().any(|c| c.kind == kind && c.id == id && c.after.is_none())
+        self.noted(kind, id).is_some_and(|c| c.after.is_none())
     }
 
     /// Remove a record. What belongs to it goes with it, and what only mentions it stays.
@@ -297,7 +335,7 @@ impl Step {
                         self.remove(t, child.kind, &theirs)?;
                         continue;
                     }
-                    let mut cut = self.changes.iter().find(|c| c.kind == child.kind && c.id == theirs).and_then(|c| c.after.clone()).unwrap_or_else(|| v.clone());
+                    let mut cut = self.noted(child.kind, &theirs).and_then(|c| c.after.clone()).unwrap_or_else(|| v.clone());
                     cut[*col] = Value::Null;
                     self.note(child.kind, &theirs, Some(v), Some(cut));
                 }

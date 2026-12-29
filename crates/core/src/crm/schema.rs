@@ -42,16 +42,18 @@ pub const TABLES: &[Table] = &[
     Table {
         kind: "contact",
         name: "contacts",
-        cols: &[("id", Text), ("name", Text), ("email", Text), ("more_emails", List), ("phone", Text), ("more_phones", List), ("company_id", Maybe), ("legal", Text), ("source", Text), ("tags", List), ("do_not_contact", Flag), ("consent", Map), ("fields", Map), ("created", Text), ("updated", Text)],
+        cols: &[("id", Text), ("name", Text), ("email", Text), ("more_emails", List), ("phone", Text), ("more_phones", List), ("company_id", Maybe), ("role", Text), ("legal", Text), ("source", Text), ("tags", List), ("do_not_contact", Flag), ("consent", Map), ("fields", Map), ("created", Text), ("updated", Text)],
         refs: &[("company_id", "company", Gone::Clear)],
     },
     Table {
         kind: "deal",
         name: "deals",
-        cols: &[("id", Text), ("title", Text), ("contact_id", Text), ("stage", Text), ("amount", Int), ("currency", Text), ("fields", Map), ("created", Text), ("updated", Text), ("stage_since", Text)],
+        cols: &[("id", Text), ("title", Text), ("contact_id", Text), ("stage", Text), ("amount", Int), ("currency", Text), ("fields", Map), ("created", Text), ("updated", Text), ("stage_since", Text), ("closes", Text), ("lost_reason", Text)],
         refs: &[("contact_id", "contact", Gone::Take)],
     },
-    Table { kind: "task", name: "tasks", cols: &[("id", Text), ("title", Text), ("due", Text), ("done", Flag), ("contact_id", Maybe), ("deal_id", Maybe), ("created", Text)], refs: &[("contact_id", "contact", Gone::Take), ("deal_id", "deal", Gone::Clear)] },
+    Table { kind: "deal_person", name: "deal_people", cols: &[("id", Text), ("deal_id", Text), ("contact_id", Text), ("role", Text)], refs: &[("deal_id", "deal", Gone::Take), ("contact_id", "contact", Gone::Take)] },
+    Table { kind: "view", name: "views", cols: &[("id", Text), ("on", Text), ("name", Text), ("look", Json), ("pinned", Flag), ("created", Text)], refs: &[] },
+    Table { kind: "task", name: "tasks", cols: &[("id", Text), ("title", Text), ("due", Text), ("time", Text), ("kind", Text), ("important", Flag), ("note", Text), ("repeats", Text), ("first", Text), ("done", Flag), ("contact_id", Maybe), ("deal_id", Maybe), ("created", Text)], refs: &[("contact_id", "contact", Gone::Take), ("deal_id", "deal", Gone::Clear)] },
     Table { kind: "note", name: "notes", cols: &[("id", Text), ("text", Text), ("contact_id", Text), ("deal_id", Maybe), ("created", Text)], refs: &[("contact_id", "contact", Gone::Take), ("deal_id", "deal", Gone::Clear)] },
     Table {
         kind: "activity",
@@ -80,4 +82,4 @@ pub const FIRST: i64 = 2;
 
 /// Each step takes the tables one version further. Once a step is released it never changes:
 /// a new version is a new step.
-pub const STEPS: &[&str] = &[include_str!("schema_2.sql")];
+pub const STEPS: &[&str] = &[include_str!("schema_2.sql"), include_str!("schema_3.sql"), include_str!("schema_4.sql"), include_str!("schema_5.sql")];

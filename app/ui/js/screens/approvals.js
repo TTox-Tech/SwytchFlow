@@ -1,6 +1,6 @@
 // Approvals: every message and meeting waits here until a person has read it. What is shown is what
 // goes out: Approve sends back the hash of the draft on this card, and the app refuses any other.
-import { el, icon, button, busy, chip, confirm, form, head, quiet, say, when } from "../ui.js";
+import { blank, el, icon, button, busy, chip, confirm, form, head, quiet, say, when } from "../ui.js";
 import { S } from "../state.js";
 import { go, refresh } from "../app.js";
 import { t, plural } from "../strings.js";
@@ -8,6 +8,7 @@ import { t, plural } from "../strings.js";
 const STATE = { waiting: "pending", expired: "quiet", sending: "pending", sent: "ok", failed: "bad", unknown: "bad", rejected: "quiet" };
 const kindIcon = d => d.action.kind === "email" ? "email" : "meeting";
 let picked = null;  // the draft that is open on the right
+let opened = false;  // where there is no room for both, is the draft or the list showing?
 const title = d => d.action.kind === "email" ? d.action.subject : d.action.title;
 
 /** The time of a meeting, in its own time zone and not this computer's. */
@@ -56,7 +57,7 @@ function reader(d) {
     d.state === "waiting" ? el("p", { className: "small quiet promise" }, icon("lock", 16), t(email ? "draft.promise" : "draft.promiseMeeting", { to: email ? a.to : a.with })) : null,
     d.state === "waiting" ? el("div", { className: "actions" },
       act(t(email ? "draft.approve" : "draft.approveMeeting"), async () => { await quiet("approve_draft", { id: d.id, seen: d.hash }); say(t("draft.went")); await refresh(); }, { primary: true }),
-      button(t("draft.edit"), () => edit(d)), act(t("draft.reject"), async () => { await quiet("reject_draft", { id: d.id }); picked = null; await refresh(); }, { flat: true }))
+      button(t("draft.edit"), () => edit(d)), act(t("draft.reject"), async () => { await quiet("reject_draft", { id: d.id }); picked = null; opened = false; await refresh(); }, { flat: true }))
       : d.state === "expired" ? el("div", { className: "actions" }, act(t("draft.renew"), async () => { await quiet("renew_draft", { id: d.id }); await refresh(); }, { primary: true }),
         act(t("draft.reject"), async () => { await quiet("reject_draft", { id: d.id }); await refresh(); }, { flat: true }))
       : d.state === "unknown" ? el("div", { className: "actions" }, act(t("draft.itWent"), settle(true)),
@@ -66,25 +67,29 @@ function reader(d) {
 export default {
   async render(main, opts = {}) {
     const waiting = S.crm.waiting, past = await quiet("past_drafts");
-    if (opts.id) { picked = opts.id; delete opts.id; }  // a link opens its draft once; after that the person chooses
+    const review = el("div", { className: "review" });
+    if (opts.id) { picked = opts.id; opened = true; delete opts.id; }  // a link opens its draft once; after that the person chooses
     main.append(head(t("nav.approvals"), t("draft.rule")));
     if (!waiting.length && !past.length) {
-      main.append(el("div", { className: "start" }, icon("approvals", 32), el("h2", {}, t("draft.none")), el("p", { className: "quiet" }, t("draft.noneText"))));
+      main.append(blank("approvals", t("draft.none"), t("draft.noneText")));
       return;
     }
     const list = el("div", { className: "queue" }), view = el("div", { className: "opened" });
-    const item = d => el("li", {}, el("button", { type: "button", className: "queued", ariaCurrent: d.id === picked ? "true" : null, onclick: () => { picked = d.id; paint(); list.querySelector("[aria-current]")?.focus(); } },
+    const item = d => el("li", {}, el("button", { type: "button", className: "queued", ariaCurrent: d.id === picked ? "true" : null, onclick: () => { picked = d.id; review.classList.add("one"); paint(); list.querySelector("[aria-current]")?.focus(); } },
       icon(kindIcon(d), 20), el("span", { className: "grow" }, el("strong", {}, title(d)), el("small", {}, [d.contact, when(d.updated)].filter(Boolean).join(", "))),
       d.state === "waiting" ? el("small", {}, t(`by.${d.by}`)) : chip(STATE[d.state], t(`draft.${d.state}`))));
+    if (opened) review.classList.add("one");
     const paint = () => {
+      opened = review.classList.contains("one");
       const all = [...waiting, ...past];
       if (!all.some(d => d.id === picked)) picked = waiting[0]?.id ?? null;
       const open = all.find(d => d.id === picked);
       list.replaceChildren(el("h2", {}, t("draft.waiting")), waiting.length ? el("ul", {}, ...waiting.map(item)) : el("p", { className: "quiet small" }, t("draft.none")),
         ...(past.length ? [el("h2", {}, t("draft.past")), el("ul", {}, ...past.map(item))] : []));
-      view.replaceChildren(open ? reader(open) : el("div", { className: "start" }, icon("approvals", 32), el("h2", {}, t("draft.none")), el("p", { className: "quiet" }, t("draft.noneText"))));
+      view.replaceChildren(button(t("draft.back"), () => { opened = false; review.classList.remove("one"); }, { flat: true, ico: "back" }), open ? reader(open) : blank("approvals", t("draft.none"), t("draft.noneText")));
     };
     paint();
-    main.append(el("div", { className: "review" }, list, view));
+    review.append(list, view);
+    main.append(review);
   },
 };

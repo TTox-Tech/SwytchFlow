@@ -6,7 +6,7 @@ Copyright TTox.Tech, licensed under the Apache License, Version 2.0. The migrati
 removed and a CRM was put in its place.
 
 Fonts in app/ui/fonts are used under the SIL Open Font License 1.1; each licence is beside its font.
-Proza Libre was cut down to the scripts the app shows. The icons in app/ui/js/icons.js are our own.
+Anek is served by Google Fonts in parts; we ship the Latin and Devanagari parts. The icons in app/ui/js/icons.js are our own.
 
 The database is SQLCipher (https://www.zetetic.net/sqlcipher), built with OpenSSL (Apache License 2.0)
 and SQLite (public domain). SQLCipher's licence:

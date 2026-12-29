@@ -1,6 +1,7 @@
 //! People, the companies they work for, and notes about them.
 
 use super::fields::{self, Values};
+use super::filter::{Column, Kind};
 use super::kernel::{day, fold, line, prose, By, ListQuery, Page};
 use super::store::{get, page, record, rows, Crm, Listing, Step};
 use crate::files::new_id;
@@ -48,6 +49,8 @@ pub struct Contact {
     pub phone: String,
     pub more_phones: Vec<String>,
     pub company_id: Option<String>,
+    /// What they do at the company.
+    pub role: String,
     pub legal: Legal,
     /// Where they came from: a form, a referral, a call.
     pub source: String,
@@ -100,6 +103,7 @@ pub struct ContactInput {
     pub more_phones: Option<Vec<String>>,
     /// The company's name. A new name makes a company, an empty one removes the link.
     pub company: Option<String>,
+    pub role: Option<String>,
     pub legal: Option<Legal>,
     pub source: Option<String>,
     pub tags: Option<Vec<String>>,
@@ -129,16 +133,61 @@ pub struct ContactRow {
     /// The next open task: what, and by when.
     pub next_task: Option<String>,
     pub next_due: Option<String>,
+    /// The last call, meeting, note or sent message, or else when they were added.
+    pub last_touch: String,
+}
+
+/// A company as lists show it.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CompanyRow {
+    #[serde(flatten)]
+    pub company: Company,
+    pub people: i64,
+    pub open_deals: i64,
 }
 
 const LIST: Listing = Listing {
     extra: ", (SELECT name FROM companies k WHERE k.id = r.company_id) AS company,
  (SELECT count(*) FROM deals d JOIN stages s ON s.id = d.stage WHERE d.contact_id = r.id AND s.outcome = 'open') AS open_deals,
  (SELECT t.title FROM tasks t WHERE t.contact_id = r.id AND t.done = 0 ORDER BY t.due = '', t.due LIMIT 1) AS next_task,
- (SELECT t.due FROM tasks t WHERE t.contact_id = r.id AND t.done = 0 ORDER BY t.due = '', t.due LIMIT 1) AS next_due",
+ (SELECT t.due FROM tasks t WHERE t.contact_id = r.id AND t.done = 0 ORDER BY t.due = '', t.due LIMIT 1) AS next_due,
+ max(r.created, coalesce((SELECT max(a.at) FROM activities a WHERE a.contact_id = r.id), ''), coalesce((SELECT max(o.created) FROM notes o WHERE o.contact_id = r.id), ''),
+  coalesce((SELECT max(m.updated) FROM drafts m WHERE m.contact_id = r.id AND m.state = 'sent'), '')) AS last_touch",
     text: "contact_text",
     sorts: &[("name", "fold(r.name)"), ("updated", "r.updated")],
+    columns: CONTACT,
 };
+
+/// Names without a table are the extra columns above.
+const CONTACT: &[Column] = &[
+    ("name", Kind::Text, "r.name"), ("email", Kind::Text, "r.email"), ("phone", Kind::Text, "r.phone"), ("role", Kind::Text, "r.role"), ("company", Kind::Text, "company"),
+    ("place", Kind::Text, "(SELECT k.address || ' ' || k.country FROM companies k WHERE k.id = r.company_id)"),
+    ("source", Kind::Text, "r.source"), ("tags", Kind::Tags, "r.tags"), ("legal", Kind::Text, "r.legal"), ("consent", Kind::Text, "json_extract(r.consent, '$.state')"),
+    ("do_not_contact", Kind::Text, "CASE r.do_not_contact WHEN 1 THEN 'yes' ELSE 'no' END"), ("open_deals", Kind::Number, "open_deals"), ("next_task", Kind::Text, "next_task"),
+    ("next_due", Kind::Day, "next_due"), ("last_touch", Kind::Day, "last_touch"), ("created", Kind::Day, "r.created"), ("updated", Kind::Day, "r.updated"),
+];
+
+const COMPANIES: Listing = Listing {
+    extra: ", (SELECT count(*) FROM contacts c WHERE c.company_id = r.id) AS people,
+ (SELECT count(*) FROM contacts c CROSS JOIN deals d ON d.contact_id = c.id JOIN stages s ON s.id = d.stage WHERE c.company_id = r.id AND s.outcome = 'open') AS open_deals",
+    text: "company_text",
+    sorts: &[("name", "fold(r.name)")],
+    columns: COMPANY,
+};
+
+const COMPANY: &[Column] = &[
+    ("name", Kind::Text, "r.name"), ("domain", Kind::Text, "r.domain"), ("phone", Kind::Text, "r.phone"), ("address", Kind::Text, "r.address"), ("country", Kind::Text, "r.country"),
+    ("tax_id", Kind::Text, "r.tax_id"), ("people", Kind::Number, "people"), ("open_deals", Kind::Number, "open_deals"), ("created", Kind::Day, "r.created"),
+];
+
+/// What a list of this kind can be filtered by.
+pub(super) fn columns(on: &str) -> Option<&'static [Column]> {
+    match on {
+        "contact" => Some(CONTACT),
+        "company" => Some(COMPANY),
+        _ => None,
+    }
+}
 
 /// An address we would dare to send to. Strict on purpose: a refused address is asked for again,
 /// a wrong one gets somebody else's mail.
@@ -189,7 +238,7 @@ fn main_first(main: &mut String, more: &mut Vec<String>, typed: Option<String>, 
     Ok(())
 }
 
-fn phone(text: &str) -> Result<String> {
+pub(super) fn phone(text: &str) -> Result<String> {
     let t = line("The phone number", text, 32)?;
     let digits = t.bytes().filter(u8::is_ascii_digit).count();
     ensure!(t.is_empty() || ((6..=15).contains(&digits) && t.bytes().all(|b| b.is_ascii_digit() || b" +-().".contains(&b))), "That phone number does not look right.");
@@ -197,8 +246,13 @@ fn phone(text: &str) -> Result<String> {
 }
 
 impl Contact {
+    pub(super) fn new() -> Contact {
+        let now = crate::audit::now();
+        Contact { id: new_id(), name: String::new(), email: String::new(), more_emails: vec![], phone: String::new(), more_phones: vec![], company_id: None, role: String::new(), legal: Legal::Unknown, source: String::new(), tags: vec![], do_not_contact: false, consent: Consent::default(), fields: Values::new(), created: now.clone(), updated: now }
+    }
+
     /// The company is resolved by the store, which knows the others.
-    fn set(&mut self, i: &ContactInput) -> Result<()> {
+    pub(super) fn set(&mut self, i: &ContactInput) -> Result<()> {
         if let Some(v) = &i.name {
             self.name = line("The name", v, 120)?;
         }
@@ -213,6 +267,9 @@ impl Contact {
         }
         if let Some(v) = &i.source {
             self.source = line("The source", v, 80)?;
+        }
+        if let Some(v) = &i.role {
+            self.role = line("The role", v, 80)?;
         }
         if let Some(v) = &i.tags {
             ensure!(v.len() <= 20, "At most 20 tags.");
@@ -230,9 +287,65 @@ impl Contact {
     }
 }
 
+/// The people at one company, by name.
+pub(super) fn of_company(c: &Connection, id: &str, limit: usize) -> Result<Vec<Contact>> {
+    rows(c, &format!("WHERE r.company_id = ?1 ORDER BY fold(r.name), +r.id LIMIT {limit}"), &[id.to_owned().into()])
+}
+
 /// One contact's notes, the newest first.
 pub(super) fn notes(c: &Connection, id: &str, limit: usize) -> Result<Vec<Note>> {
     rows(c, &format!("WHERE r.contact_id = ?1 ORDER BY r.created DESC, r.id DESC LIMIT {limit}"), &[id.to_owned().into()])
+}
+
+pub(super) fn new_company() -> Company {
+    Company { id: new_id(), name: String::new(), domain: String::new(), address: String::new(), phone: String::new(), country: String::new(), tax_id: String::new(), created: crate::audit::now() }
+}
+
+/// The id of the company with this name. A new name makes one, an empty one means none.
+pub(super) fn company_named(t: &Connection, step: &mut Step, name: &str) -> Result<Option<String>> {
+    let name = line("The company", name, 160)?;
+    if name.is_empty() {
+        return Ok(None);
+    }
+    if let Some(known) = rows::<Company>(t, "WHERE fold(r.name) = ?1 LIMIT 1", &[fold(&name).into()])?.pop() {
+        return Ok(Some(known.id));
+    }
+    let new = Company { name, ..new_company() };
+    step.put(None, &new)?;
+    Ok(Some(new.id))
+}
+
+impl Company {
+    fn set(&mut self, t: &Connection, i: &CompanyInput) -> Result<()> {
+        self.details(i)?;
+        let same = rows::<Company>(t, "WHERE fold(r.name) = ?1", &[fold(&self.name).into()])?;
+        ensure!(!same.iter().any(|o| o.id != self.id), "There is already a company called {}.", self.name);
+        Ok(())
+    }
+
+    pub(super) fn details(&mut self, i: &CompanyInput) -> Result<()> {
+        if let Some(v) = &i.name {
+            self.name = line("The company", v, 160)?;
+        }
+        ensure!(!self.name.is_empty(), "Enter a name.");
+        if let Some(v) = &i.domain {
+            self.domain = domain(v)?;
+        }
+        if let Some(v) = &i.address {
+            self.address = prose("The address", v, 500)?;
+        }
+        if let Some(v) = &i.phone {
+            self.phone = phone(v)?;
+        }
+        if let Some(v) = &i.country {
+            self.country = line("The country", v, 2)?.to_uppercase();
+            ensure!(self.country.is_empty() || (self.country.len() == 2 && self.country.bytes().all(|b| b.is_ascii_uppercase())), "Write the country as two letters, like IN, GB or US.");
+        }
+        if let Some(v) = &i.tax_id {
+            self.tax_id = line("The tax number", v, 40)?;
+        }
+        Ok(())
+    }
 }
 
 fn fill(t: &Connection, step: &mut Step, c: &mut Contact, i: &ContactInput) -> Result<()> {
@@ -243,16 +356,7 @@ fn fill(t: &Connection, step: &mut Step, c: &mut Contact, i: &ContactInput) -> R
     }
     fields::fill(t, "contact", &mut c.fields, &i.fields)?;
     if let Some(name) = &i.company {
-        let name = line("The company", name, 160)?;
-        c.company_id = if name.is_empty() {
-            None
-        } else if let Some(known) = rows::<Company>(t, "WHERE fold(r.name) = ?1 LIMIT 1", &[fold(&name).into()])?.pop() {
-            Some(known.id)
-        } else {
-            let new = Company { id: new_id(), name, domain: String::new(), address: String::new(), phone: String::new(), country: String::new(), tax_id: String::new(), created: crate::audit::now() };
-            step.put(None, &new)?;
-            Some(new.id)
-        };
+        c.company_id = company_named(t, step, name)?;
     }
     Ok(())
 }
@@ -272,8 +376,7 @@ impl Crm {
 
     pub fn add_contact(&mut self, by: By, i: &ContactInput) -> Result<Contact> {
         self.change(by, |t, step| {
-            let now = crate::audit::now();
-            let mut c = Contact { id: new_id(), name: String::new(), email: String::new(), more_emails: vec![], phone: String::new(), more_phones: vec![], company_id: None, legal: Legal::Unknown, source: String::new(), tags: vec![], do_not_contact: false, consent: Consent::default(), fields: Values::new(), created: now.clone(), updated: now };
+            let mut c = Contact::new();
             fill(t, step, &mut c, i)?;
             ensure!(by == By::Person || c.consent.state != ConsentState::Given, "Only a person can record that somebody agreed to marketing.");
             step.put(None, &c)?;
@@ -306,35 +409,36 @@ impl Crm {
         get(self.db(), id)
     }
 
-    /// Companies are made by naming one on a contact; the rest is filled in here.
+    pub fn companies(&self, q: &ListQuery) -> Result<Page<CompanyRow>> {
+        page::<Company, _>(self.db(), &COMPANIES, q)
+    }
+
+    /// Naming a new company on a contact makes one too.
+    pub fn add_company(&mut self, i: &CompanyInput) -> Result<Company> {
+        self.change(By::Person, |t, step| {
+            let mut c = new_company();
+            c.set(t, i)?;
+            step.put(None, &c)?;
+            Ok((format!("Added {}", c.name), c))
+        })
+    }
+
     pub fn update_company(&mut self, id: &str, i: &CompanyInput) -> Result<Company> {
         self.change(By::Person, |t, step| {
             let old: Company = get(t, id)?;
             let mut c = old.clone();
-            if let Some(v) = &i.name {
-                c.name = line("The company", v, 160)?;
-                ensure!(!c.name.is_empty(), "Enter a name.");
-                let same = rows::<Company>(t, "WHERE fold(r.name) = ?1", &[fold(&c.name).into()])?;
-                ensure!(!same.iter().any(|o| o.id != c.id), "There is already a company called {}.", c.name);
-            }
-            if let Some(v) = &i.domain {
-                c.domain = domain(v)?;
-            }
-            if let Some(v) = &i.address {
-                c.address = prose("The address", v, 500)?;
-            }
-            if let Some(v) = &i.phone {
-                c.phone = phone(v)?;
-            }
-            if let Some(v) = &i.country {
-                c.country = line("The country", v, 2)?.to_uppercase();
-                ensure!(c.country.is_empty() || (c.country.len() == 2 && c.country.bytes().all(|b| b.is_ascii_uppercase())), "Write the country as two letters, like IN, GB or US.");
-            }
-            if let Some(v) = &i.tax_id {
-                c.tax_id = line("The tax number", v, 40)?;
-            }
+            c.set(t, i)?;
             step.put(Some(&old), &c)?;
             Ok((format!("Changed {}", c.name), c))
+        })
+    }
+
+    /// Remove a company. Its people stay, without a company.
+    pub fn delete_company(&mut self, id: &str) -> Result<()> {
+        self.change(By::Person, |t, step| {
+            let c: Company = get(t, id)?;
+            step.remove(t, "company", id)?;
+            Ok((format!("Removed {}", c.name), ()))
         })
     }
 

@@ -1,7 +1,7 @@
 // The CRM screens: records, history, and the drafts a person decides on.
 use super::*;
 use std::collections::BTreeMap;
-use swytchflow_core::crm::{self, Action, Activity, ActivityInput, By, Column, Company, CompanyInput, Contact, ContactCard, ContactInput, ContactRow, Deal, DealInput, Draft, DraftRow, DraftState, Event, Field, FieldInput, FieldKind, Home, ListQuery, Moment, Note, Page, Pipeline, StageInput, Task, TaskInput, Template};
+use swytchflow_core::crm::{self, Action, Activity, ActivityInput, Agenda, Alike, Bulk, By, Column, Company, CompanyCard, CompanyInput, CompanyRow, Contact, ContactCard, ContactInput, ContactRow, Deal, DealCard, DealInput, DealRow, Draft, DraftRow, DraftState, Event, Field, FieldInput, FieldKind, Finished, Forecast, Hit, Home, How, ImportCounts, ImportLook, ListQuery, Moment, Note, Notice, Page, Part, Pipeline, StageInput, Task, TaskChange, TaskInput, Template, View as SavedView, ViewInput};
 
 fn open() -> R<crm::Crm> {
     ctx()?.crm().map_err(e)
@@ -14,18 +14,30 @@ const COLUMN: usize = 50;
 pub(crate) struct View {
     #[serde(flatten)]
     home: Home,
+    notices: Vec<Notice>,
     templates: &'static [Template],
     currencies: [&'static str; 3],
 }
 
 #[tauri::command]
 pub(crate) async fn crm_home() -> R<View> {
-    blocking(|| Ok(View { home: open()?.home().map_err(e)?, templates: crm::templates(), currencies: crm::CURRENCIES })).await
+    blocking(|| {
+        let c = open()?;
+        let view = View { home: c.home().map_err(e)?, notices: c.notices().map_err(e)?, templates: crm::templates(), currencies: crm::CURRENCIES };
+        live::remind_from_now_on();
+        Ok(view)
+    })
+    .await
 }
 
 #[tauri::command]
 pub(crate) async fn crm_contacts(query: ListQuery) -> R<Page<ContactRow>> {
     blocking(move || open()?.contacts(&query).map_err(e)).await
+}
+
+#[tauri::command]
+pub(crate) async fn crm_deals(query: ListQuery) -> R<Page<DealRow>> {
+    blocking(move || open()?.deals(&query).map_err(e)).await
 }
 
 #[tauri::command]
@@ -105,9 +117,99 @@ pub(crate) async fn delete_contact(id: String) -> R<()> {
     blocking(move || open()?.delete_contact(&id).map_err(e)).await
 }
 
+/// Change many contacts in one step. Returns how many there were.
 #[tauri::command]
-pub(crate) async fn save_company(id: String, input: CompanyInput) -> R<Company> {
-    blocking(move || open()?.update_company(&id, &input).map_err(e)).await
+pub(crate) async fn update_contacts(ids: Vec<String>, input: Bulk) -> R<usize> {
+    blocking(move || open()?.update_contacts(&ids, &input).map_err(e)).await
+}
+
+#[tauri::command]
+pub(crate) async fn duplicates() -> R<Vec<Alike>> {
+    blocking(|| open()?.duplicates().map_err(e)).await
+}
+
+#[tauri::command]
+pub(crate) async fn merge_contacts(keep: String, gone: String, take: Vec<String>) -> R<Contact> {
+    blocking(move || open()?.merge_contacts(&keep, &gone, &take).map_err(e)).await
+}
+
+#[tauri::command]
+pub(crate) async fn crm_companies(query: ListQuery) -> R<Page<CompanyRow>> {
+    blocking(move || open()?.companies(&query).map_err(e)).await
+}
+
+#[tauri::command]
+pub(crate) async fn company_card(id: String) -> R<CompanyCard> {
+    blocking(move || open()?.company_card(&id).map_err(e)).await
+}
+
+/// Add a company, or change the one with this id.
+#[tauri::command]
+pub(crate) async fn save_company(id: Option<String>, input: CompanyInput) -> R<Company> {
+    blocking(move || {
+        let mut c = open()?;
+        match id {
+            Some(id) => c.update_company(&id, &input),
+            None => c.add_company(&input),
+        }
+        .map_err(e)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn delete_company(id: String) -> R<()> {
+    blocking(move || open()?.delete_company(&id).map_err(e)).await
+}
+
+#[tauri::command]
+pub(crate) async fn crm_views(on: String) -> R<Vec<SavedView>> {
+    blocking(move || open()?.views(&on).map_err(e)).await
+}
+
+/// Save a new view of a kind of record, or change the one with this id.
+#[tauri::command]
+pub(crate) async fn save_view(id: Option<String>, on: String, input: ViewInput) -> R<SavedView> {
+    blocking(move || {
+        let mut c = open()?;
+        match id {
+            Some(id) => c.update_view(&id, input),
+            None => c.add_view(&on, input),
+        }
+        .map_err(e)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn delete_view(id: String) -> R<()> {
+    blocking(move || open()?.remove_view(&id).map_err(e)).await
+}
+
+/// A few records of every kind that contain what was typed.
+#[tauri::command]
+pub(crate) async fn crm_search(words: String) -> R<Vec<Hit>> {
+    blocking(move || open()?.search(&words, 5).map_err(e)).await
+}
+
+#[tauri::command]
+pub(crate) async fn deal_card(id: String) -> R<DealCard> {
+    blocking(move || open()?.deal_card(&id).map_err(e)).await
+}
+
+#[tauri::command]
+pub(crate) async fn crm_forecast(pipeline: String) -> R<Forecast> {
+    blocking(move || open()?.forecast(&pipeline).map_err(e)).await
+}
+
+#[tauri::command]
+pub(crate) async fn link_person(deal: String, contact: String, role: String) -> R<Part> {
+    blocking(move || open()?.link_person(&deal, &contact, &role).map_err(e)).await
+}
+
+#[tauri::command]
+pub(crate) async fn unlink_person(id: String) -> R<()> {
+    blocking(move || open()?.unlink_person(&id).map_err(e)).await
 }
 
 #[tauri::command]
@@ -134,7 +236,12 @@ pub(crate) async fn add_task(input: TaskInput) -> R<Task> {
 }
 
 #[tauri::command]
-pub(crate) async fn finish_task(id: String, done: bool) -> R<Task> {
+pub(crate) async fn change_task(id: String, change: TaskChange) -> R<Task> {
+    blocking(move || open()?.change_task(By::Person, &id, &change).map_err(e)).await
+}
+
+#[tauri::command]
+pub(crate) async fn finish_task(id: String, done: bool) -> R<Finished> {
     blocking(move || open()?.finish_task(By::Person, &id, done).map_err(e)).await
 }
 
@@ -149,8 +256,29 @@ pub(crate) async fn add_activity(input: ActivityInput) -> R<Activity> {
 }
 
 #[tauri::command]
+pub(crate) async fn move_activity(id: String, at: String) -> R<Activity> {
+    blocking(move || open()?.move_activity(By::Person, &id, &at).map_err(e)).await
+}
+
+#[tauri::command]
+pub(crate) async fn crm_agenda(from: String, to: String) -> R<Agenda> {
+    blocking(move || open()?.agenda(&from, &to).map_err(e)).await
+}
+
+/// The person opened the list of reminders.
+#[tauri::command]
+pub(crate) async fn see_notices() -> R<()> {
+    blocking(|| open()?.see_notices().map_err(e)).await
+}
+
+#[tauri::command]
 pub(crate) async fn contact_timeline(id: String, after: Option<String>) -> R<Page<Moment>> {
     blocking(move || open()?.contact_timeline(&id, after.as_deref(), 30).map_err(e)).await
+}
+
+#[tauri::command]
+pub(crate) async fn deal_timeline(id: String, after: Option<String>) -> R<Page<Moment>> {
+    blocking(move || open()?.deal_timeline(&id, after.as_deref(), 30).map_err(e)).await
 }
 
 #[tauri::command]
@@ -166,6 +294,11 @@ pub(crate) async fn undo_change(seq: i64) -> R<String> {
 #[tauri::command]
 pub(crate) async fn draft_email(contact_id: String, deal_id: Option<String>, subject: String, body: String, marketing: bool) -> R<Draft> {
     blocking(move || open()?.draft_email(By::Person, &contact_id, deal_id.as_deref(), &subject, &body, marketing).map_err(e)).await
+}
+
+#[tauri::command]
+pub(crate) async fn draft_meeting(contact_id: String, deal_id: Option<String>, title: String, starts: String, minutes: u32) -> R<Draft> {
+    blocking(move || open()?.draft_meeting(By::Person, &contact_id, deal_id.as_deref(), &title, &starts, minutes).map_err(e)).await
 }
 
 #[tauri::command]
@@ -207,13 +340,96 @@ pub(crate) async fn approve_draft(id: String, seen: String) -> R<Draft> {
     .await
 }
 
+/// A new file in the Downloads folder: "SwytchFlow contacts 2026-12-28T19-05-11.csv".
+fn download(app: &tauri::AppHandle, what: &str, kind: &str) -> R<std::path::PathBuf> {
+    let dir = app.path().download_dir().or_else(|_| app.path().home_dir()).map_err(e)?;
+    let at = swytchflow_core::audit::now().replace(':', "-");
+    Ok(dir.join(format!("SwytchFlow {what} {}.{kind}", at.trim_end_matches('Z'))))
+}
+
+fn save(app: &tauri::AppHandle, what: &str, kind: &str, data: &[u8]) -> R<String> {
+    let file = download(app, what, kind)?;
+    swytchflow_core::files::write(&file, data).map_err(e)?;
+    Ok(file.display().to_string())
+}
+
+/// What a person chose about the file they are importing.
+#[derive(serde::Deserialize)]
+struct Chosen {
+    name: String,
+    sheet: Option<String>,
+    how: Option<How>,
+}
+
+/// The body is the choices as one line of JSON, a line break, and the file.
+fn import_body(request: &tauri::ipc::Request<'_>) -> R<Vec<u8>> {
+    let tauri::ipc::InvokeBody::Raw(body) = request.body() else { return Err(e("Choose a file.")) };
+    Ok(body.clone())
+}
+
+fn chosen(body: &[u8]) -> R<(Chosen, swytchflow_core::sheet::Sheet)> {
+    let (words, file) = split(body).ok_or_else(|| e("Choose a file."))?;
+    let c: Chosen = serde_json::from_str(words).map_err(e)?;
+    let sheet = swytchflow_core::sheet::read(file, c.sheet.as_deref()).map_err(e)?;
+    Ok((c, sheet))
+}
+
+#[tauri::command]
+pub(crate) async fn look_at_import(request: tauri::ipc::Request<'_>) -> R<ImportLook> {
+    let body = import_body(&request)?;
+    blocking(move || {
+        let (c, sheet) = chosen(&body)?;
+        open()?.look_at_import(&sheet, c.how).map_err(e)
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn import_records(request: tauri::ipc::Request<'_>) -> R<ImportCounts> {
+    let body = import_body(&request)?;
+    blocking(move || {
+        let (c, sheet) = chosen(&body)?;
+        let how = c.how.ok_or_else(|| e("Look at the file first."))?;
+        open()?.import(&sheet, &how, &c.name).map_err(e)
+    })
+    .await
+}
+
+/// Save what was left out of an import, as a list to work through.
+#[tauri::command]
+pub(crate) async fn save_report(app: tauri::AppHandle, rows: Vec<Vec<String>>) -> R<String> {
+    blocking(move || save(&app, "import report", "csv", swytchflow_core::sheet::write(rows).as_bytes())).await
+}
+
+#[tauri::command]
+pub(crate) async fn export_list(app: tauri::AppHandle, on: String, query: ListQuery) -> R<String> {
+    blocking(move || {
+        let list = open()?.export(&on, &query).map_err(e)?;
+        save(&app, match on.as_str() { "contact" => "contacts", "company" => "companies", _ => "deals" }, "csv", list.as_bytes())
+    })
+    .await
+}
+
+#[tauri::command]
+pub(crate) async fn export_all(app: tauri::AppHandle) -> R<String> {
+    blocking(move || save(&app, "export", "zip", &open()?.export_all().map_err(e)?)).await
+}
+
+#[tauri::command]
+pub(crate) async fn add_samples() -> R<()> {
+    blocking(|| open()?.add_samples().map_err(e)).await
+}
+
+#[tauri::command]
+pub(crate) async fn clear_samples() -> R<()> {
+    blocking(|| open()?.clear_samples().map_err(e)).await
+}
+
 /// Save a backup in the Downloads folder and say where it is.
 #[tauri::command]
 pub(crate) async fn back_up(app: tauri::AppHandle, passphrase: String) -> R<String> {
     blocking(move || {
-        let dir = app.path().download_dir().or_else(|_| app.path().home_dir()).map_err(e)?;
-        let at = swytchflow_core::audit::now().replace(':', "-");
-        let file = dir.join(format!("SwytchFlow backup {}.swytchflow", at.trim_end_matches('Z')));
+        let file = download(&app, "backup", "swytchflow")?;
         open()?.back_up(&file, &passphrase).map_err(e)?;
         Ok(file.display().to_string())
     })

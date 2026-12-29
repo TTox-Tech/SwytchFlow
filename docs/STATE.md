@@ -5,12 +5,27 @@ What works today, how we know, and what nobody has checked. Update it when that 
 | Capability | State | Evidence | Not checked |
 |---|---|---|---|
 | Contacts, deals, tasks, notes, custom fields | Works | Store tests, browser smoke test | |
-| Several pipelines, own steps, win chance, stuck deals | Works | Store tests, browser smoke test | |
+| Companies: list, page, their people and deals | Works | Store tests, browser smoke test | |
+| Filters by any field, saved views, chosen columns | Works | Store tests for each kind of rule, browser smoke test | |
+| Changing many contacts, finding and merging duplicates | Works | Store tests compare every row before a merge and after its undo | Up to 1,000 ticked contacts at once; "all that match" can't be ticked yet. Merging companies |
+| Lists at 10,000 contacts and 10,000 deals | Slowest list 62 ms in an unoptimised build | Store test with a time limit | A real computer |
+| Deal board, list and one page per deal, on several pipelines | Works | Store tests; the smoke test moves deals by mouse, keyboard and touch | Dragging in the real window; a real phone |
+| Forecast by month | Works | Store tests for rounding, very large amounts and each currency | A step has no win chance until somebody sets one, and its deals are then left out of "Likely" |
 | Consent, several addresses, company details | Works | Store tests, browser smoke test | |
-| Calls, meetings and one timeline per contact | Works | Store tests across time zones, browser smoke test | A deal has no page of its own yet, so its timeline is not on screen |
+| Calls, meetings and a timeline per contact and per deal | Works | Store tests across time zones, browser smoke test | |
+| Tasks with a time, a kind and a repeat; Today page | Works | Store tests, browser smoke test | |
+| Calendar by day, week and month | Works | Store test with 10,000 tasks (27 ms); the smoke test moves a task by mouse | Moving by finger: a tap opens the editor instead. An invitation can't be dragged |
+| Reminders in the app and on the desktop | The list in the app works | Store tests, browser smoke test | A real desktop reminder on Linux or Windows. Nothing is shown while the app is closed |
+| Morning brief | Works in tests | The smoke test checks what is asked of the assistant | The answer of a real model. It is written on a click, not by itself |
 | History and undo | Works | Store tests | |
 | Encrypted database | Works on Linux | Store tests; 3,000 contacts opened in milliseconds in a container | A real computer |
 | Backup to one file, restore, copy before an upgrade | Works in tests | Store tests with another key, eight kinds of bad file and a broken upgrade | Restoring in the real window; a file from a real second computer |
+| Import from .csv and .xlsx, with a check before anything is saved | Works in tests | Store tests with both kinds of file, bad files and a second import of the same list; 5,000 rows in 2.7 s in an unoptimised build | Files saved by a real Excel, HubSpot, Zoho or Google Contacts. The old .xls is refused. Undo is refused once an imported record was changed |
+| Export of a list, or of everything, for other programs | Works in tests | Store tests read the files back | Opening them in a real Excel |
+| First choice, sample data and the set-up list | Works | Store tests, browser smoke test | Connecting Gmail or Calendar from the list: neither is connected yet |
+| Frame: menu, one search, resizable assistant panel | Works in tests | Browser smoke test, in both themes | Dragging in the real window |
+| Installers: .deb, .rpm, AppImage and a Windows setup file | The .deb installs, opens and is removed, and the records stay | `installers.yml` does this on every change to them, on Ubuntu and on Windows | The .rpm and the AppImage are built but not opened. Nothing is signed, so Windows warns. No parts list (SBOM) yet. Updating from inside the app is off |
+| Phone layout, 360 px and up | Works in tests | Smoke test compares the actions on each page with the computer layout | A real phone; there is no phone app or online version yet |
 | Move from the first file format | Works in tests | Store tests, also when it is cut off halfway | A file made on a real computer |
 | Approvals with a 24-hour limit | Works | Store tests | |
 | Sending an email or booking a meeting | Not connected | An approved draft answers "Gmail is not connected yet" | |

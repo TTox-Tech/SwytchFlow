@@ -26,6 +26,10 @@ ureq = { version = "3", features = ["json"] }
 # HTTPS for ureq on aws-lc-rs (post-quantum hybrid key exchange); see src/tls.rs.
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
 rusqlite = { version = "0.44", features = ["bundled-sqlcipher-vendored-openssl", "functions"] }
+# Reads .xlsx only through `sheet`, which checks the size of what is packed in it first.
+calamine = "0.41"
+encoding_rs = "0.8"
+zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 # Second layer of the agent sandbox, and the only one inside a container; see src/jail.rs.
