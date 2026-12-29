@@ -1729,3 +1729,18 @@ fn abrupt_exit_in_the_provider_leaves_one_unknown_send() {
         assert_eq!(status.code(), Some(code));
     }
 }
+
+#[test]
+fn a_contact_block_stops_both_actions_before_the_connector() {
+    let _key = test_key();
+    let (_dir, mut crm) = open();
+    let c = crm.add_contact(By::Person, &asha()).unwrap();
+    let email = crm.draft_email(By::Agent, &c.id, None, "Hi", "Hello", false).unwrap();
+    let meeting = crm.draft_meeting(By::Agent, &c.id, None, "Call", "2027-01-04T10:00:00+05:30", 30).unwrap();
+    crm.update_contact(By::Person, &c.id, &ContactInput { do_not_contact: Some(true), ..Default::default() }).unwrap();
+    for d in [email, meeting] {
+        let err = crm.approve_and_send(&d.id, &d.hash, |_| panic!("blocked call reached the connector")).unwrap_err();
+        assert!(err.to_string().contains("not to be contacted"));
+        assert_eq!(crm.draft(&d.id).unwrap().state, DraftState::Waiting);
+    }
+}
