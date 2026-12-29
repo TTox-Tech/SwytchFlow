@@ -1,0 +1,9 @@
+{
+  "version": "2.28.5",
+  "sha512": {
+    "linux-x64": "F7HLoh8FDPHK5O20Dbdqe6vKwk1NwRmtyxIxOUmESviaI9+sjsl2LMsO+RSYsyP5Chwe30G7wf1XVNYLpH50Zw==",
+    "linux-arm64": "mUPUer2O2iz6zFSS2QFIk56R3C+G57Ahhg1pWxyt8pDX0nmCTiARHgspqTWY+kb4xcfzBnfQmpSKHH8C1EFeKg==",
+    "win32-x64": "v6okuKC+HudrsS0/5OFb6OhmgdoYS4U7I6rOI30vQqU2S0D3k50Z+P+O/sIKDXLZeC/3/IUr544ODL0TVHnuYA==",
+    "win32-arm64": "gDOEP7qUTf4VsWnUDHb1+gt9/gm/sDs4nmF14J0ZcZzbcJ5rytay//KwgnvdDwYIowEMcalY/WnQmidN6T5S2w=="
+  }
+}

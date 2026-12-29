@@ -1,6 +1,8 @@
 //! The only door to other services. Every call goes through the Swytchcode CLI (`swy`),
 //! so its allowlist, policies, approvals and audit log apply to all of it.
 
+mod install;
+
 use anyhow::{anyhow, Context, Result};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
@@ -175,8 +177,13 @@ impl Swy {
                 }
             }
         }
+        if let Ok(path) = install::location() {
+            if path.is_file() {
+                return Ok(path);
+            }
+        }
         if let Some(paths) = std::env::var_os("PATH") {
-            for dir in std::env::split_paths(&paths) {
+            for dir in std::env::split_paths(&paths).filter(|p| p.is_absolute()) {
                 for name in [exe, if cfg!(windows) { "swytchcode.exe" } else { "swytchcode" }] {
                     let p = dir.join(name);
                     if p.is_file() {
@@ -185,7 +192,7 @@ impl Swy {
                 }
             }
         }
-        Err(anyhow!("Swytchcode CLI not found. Install it (npm i -g swytchcode) or set SWYTCHFLOW_SWY"))
+        Err(anyhow!("Swytchcode CLI not found. Open Settings and choose Swytchcode to install it."))
     }
 
     fn command(&self) -> Command {
