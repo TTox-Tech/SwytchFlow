@@ -46,7 +46,7 @@ Without a system keychain, start it with `SWYTCHFLOW_PASSPHRASE` set.
 | Path | What it is |
 |---|---|
 | `crates/core/src/crm` | Records, history, undo, and the outbox that sends an approved draft at most once |
-| `crates/core/src/mcp.rs` | The 15 tools the assistant has. None of them sends, approves or removes |
+| `crates/core/src/mcp.rs` | The 16 tools the assistant has. None of them sends, approves or removes |
 | `app/src-tauri` | The desktop app's commands |
 | `app/ui` | The window: plain HTML, CSS and JavaScript, no build step |
 | `policies` | The rules installed in Swytchcode. This version allows no call |
