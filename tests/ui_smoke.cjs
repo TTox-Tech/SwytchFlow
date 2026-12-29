@@ -723,9 +723,16 @@ function backend() {
   await nav("Apps");
   await see("Swytchcode passes it on");
   await see("Razorpay");
+  await see("Salesforce");
+  await see("SAP S/4HANA");
   await shot("8-apps");
-  await nav("Settings");
-  await page.locator(".setnav").getByRole("button", { name: "Swytchcode" }).click();
+  for (const name of ["Salesforce", "SAP S/4HANA"]) {
+    await click("Import contacts from " + name);
+    await see("HasOptedOutOfEmail");
+    await see("OrganizationBPName1");
+    await nav("Apps");
+  }
+  await click("Set up Swytchcode");
   const accountTab = page.locator(".setnav").getByRole("button", { name: "Swytchcode" });
   await click("Use existing Swytchcode");
   await see("Found swy 2.28.5", page.locator("#main"));
