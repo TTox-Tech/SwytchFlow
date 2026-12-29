@@ -23,7 +23,7 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["deb", "appimage", "nsis", "msi"],
+    "targets": ["deb", "rpm", "appimage", "nsis"],
     "category": "Business",
     "shortDescription": "A private CRM with an AI assistant that asks first",
     "longDescription": "SwytchFlow keeps contacts, deals and tasks encrypted on your own computer. An AI assistant can work in it and write drafts, and nothing is sent until you approve it.",
@@ -31,6 +31,7 @@
     "copyright": "TTox.Tech",
     "license": "Apache-2.0",
     "externalBin": ["binaries/swy"],
+    "linux": { "deb": { "recommends": ["bubblewrap"] }, "rpm": { "recommends": ["bubblewrap"] } },
     "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.png", "icons/icon.ico"]
   }
 }
