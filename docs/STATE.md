@@ -8,7 +8,10 @@ The AppImage from `53fcf1b` could not mount through FUSE here. In extract-and-ru
 on an isolated CachyOS X11 display it opened a blank window with language `C`.
 With US English set for that process, the same binary opened business setup.
 The source fix handles an invalid language in the calendar and setup. Browser tests
-cover C, India, UK and US currency defaults. A rebuilt AppImage still needs a check with C.
+cover C, India, UK and US currency defaults. On the same display, the local desktop
+build of `e65dc27` opened [setup](screenshots/s6/fixed.png) with language C. Tab and
+Enter completed setup and the [calendar](screenshots/s6/calendar.png) opened with
+sample records. A rebuilt AppImage still needs a check with C.
 
 In a temporary home with sample data, we created a business, contact and deal, dragged
 the deal from New to Talking, set a task for an hour later, imported two CSV contacts
