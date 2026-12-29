@@ -76,3 +76,10 @@ protects its own retries, not a second call from us. Our outbox must stop the se
 
 Real Swytchcode method names, the Google permissions its Gmail connection asks for, WhatsApp prices
 per country, and Stripe and Razorpay test keys through Swytchcode.
+
+## First desktop setup
+
+Settings checks the installed helper and account. The owner chooses browser login.
+A missing tool can be downloaded from npm after a click. Release builds and the
+repair command share scripts/swy-pins.json. The system browser holds the sign-in.
+Swytchcode sign-in alone gives no access to Gmail, Salesforce or SAP.

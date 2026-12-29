@@ -152,12 +152,14 @@ async function swytchcode(out) {
     again();
   } });
   return lines(
+    line(t("settings.swytchcode"), d.cli || t("setup.cliTitle"), d.runtime,
+      !d.cli ? button(t("setup.cliTitle"), () => go("signin")) : null),
     line(t("settings.account"), d.token || d.environment ? t("settings.withKey") : d.session ?? t("settings.signedOut"),
       // swy uses a key before the browser sign-in, so the line names what is really in use.
       !d.session ? null : d.token ? t("settings.keyWins", { who: d.session }) : d.environment ? null : t("settings.withBrowser"),
       d.session && d.token ? button(t("settings.chooseSignIn"), () => go("signin"))
         : d.session ? button(t("setup.out"), signOut)
-        : d.environment ? null : button(t("setup.browser"), () => go("signin", { browser: d.token }))),
+        : d.environment || !d.cli ? null : button(t("setup.existing"), () => go("signin"))),
     line(t("setup.key"), t(d.token ? "settings.saved" : d.environment ? "settings.keyEnv" : "settings.keyNone"), t("settings.keyNote"),
       button(t(d.token ? "settings.replace" : "settings.add"), addKey), d.token ? button(t("settings.forget"), forgetKey) : null),
     line(t("settings.workspace"), d.workspace || t("settings.workspaceDefault"), t("settings.workspaceHint"), button(t("settings.change"), ev => busy(ev.currentTarget, async () => {

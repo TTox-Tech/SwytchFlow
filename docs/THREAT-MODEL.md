@@ -2,6 +2,12 @@
 
 What we protect, from whom, and which guard does it. A guard without a test is marked.
 
+## Setup on a desktop
+
+| Risk | Guard | Evidence |
+|---|---|---|
+| A download supplies a different program | Fixed package, HTTPS, no redirects, release SHA-512 before extraction, bounded regular file and atomic replacement | Installer tests and an opt-in release comparison |
+
 ## What we protect
 
 1. Customers' names, addresses, notes and deals.

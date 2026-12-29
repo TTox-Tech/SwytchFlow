@@ -117,7 +117,7 @@ fn main() {
             crm::update_contacts, crm::duplicates, crm::merge_contacts, crm::save_contact, crm::delete_contact, crm::save_deal, crm::delete_deal, crm::add_task, crm::change_task, crm::finish_task, crm::move_activity, crm::crm_agenda, crm::see_notices, crm::draft_meeting,
             crm::add_note, crm::add_activity, crm::contact_timeline, crm::crm_history, crm::undo_change, crm::draft_email, crm::edit_draft, crm::renew_draft, crm::reject_draft, crm::settle_draft, crm::approve_draft, crm::back_up, crm::restore_backup,
             crm::look_at_import, crm::import_records, crm::save_report, crm::export_list, crm::export_all, crm::add_samples, crm::clear_samples,
-            account::has_token, account::clear_token, account::swytchcode_login, account::swytchcode_session, account::swytchcode_logout, account::keep_sign_in,
+            account::install_swytchcode, account::has_token, account::clear_token, account::swytchcode_login, account::swytchcode_session, account::swytchcode_logout, account::keep_sign_in,
             account::setup, account::workspaces, account::check_workspace, account::change_workspace, account::replace_policy_pack,
             assistant::agent_port_open, assistant::agent_key_status, assistant::save_agent_key, assistant::forget_agent_key, assistant::test_agent,
             assistant_setup::start_hermes, assistant_setup::hermes_status, assistant_setup::stop_hermes, assistant_setup::hermes_sign_in, assistant_setup::save_gemini_key,

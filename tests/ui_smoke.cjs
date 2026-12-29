@@ -38,7 +38,7 @@ function backend() {
   const value = deals => { const sum = {}; for (const d of deals) if (d.amount != null) sum[d.currency] = (sum[d.currency] ?? 0) + d.amount; return sum; };
   const listeners = {}, calls = window.calls = [];
   const commands = {
-    doctor: () => ({ runtime: "linux", environment: false, workspace: null, configured: false, cli: "swy 2.28.5", token: false, locked: window.locked ?? false, session: null }),
+    doctor: () => ({ runtime: "linux", environment: false, workspace: null, configured: false, cli: window.noTool ? null : "swy 2.28.5", token: false, locked: window.locked ?? false, session: null }),
     app_settings: () => ({ agent: store.agent ?? "none", mode: "agentic", stored: true, reminders: store.reminders ?? { desktop: true, details: false, before: 10, morning: "09:00", quiet: false, quiet_from: "21:00", quiet_to: "08:00", tasks: true, meetings: true, approvals: true } }),
     save_app_settings: a => { store.agent = a.agent; },
     save_reminders: a => { store.reminders = a.reminders; return commands.app_settings(); },
@@ -155,6 +155,9 @@ function backend() {
     reject_draft: a => put("drafts", a.id, { state: "rejected" }),
     settle_draft: a => put("drafts", a.id, { state: a.wentOut ? "sent" : "waiting" }),
     approve_draft: a => { if (store.drafts.find(d => d.id === a.id).hash !== a.seen) throw "This draft changed after you opened it. Read it again."; throw "Gmail is not connected yet."; },
+    install_swytchcode: () => { if (window.offlineInstall) throw "offline"; window.noTool = false; },
+    swytchcode_login: () => ({ manual: null }),
+    swytchcode_session: () => null,
     settings_info: () => ({ data_dir: "/home/demo/.local/share/swytchflow", version: "0.1.0" }),
     swytchcode_usage: () => ({ month: "2026-12", used: 0, limit: null, here: 0, plan: null, reached: false }),
     updates_offered: () => false, readiness: () => ({ agent: store.agent === "hermes" ? "running" : "off" }),
@@ -184,6 +187,7 @@ function backend() {
 
 (async () => {
   const server = http.createServer((req, res) => {
+    if (req.url === "/favicon.ico") { res.writeHead(204); return res.end(); }
     const file = path.join(UI, req.url === "/" ? "index.html" : decodeURIComponent(req.url.split("?")[0]));
     if (!file.startsWith(UI) || !fs.existsSync(file)) { res.writeHead(404); return res.end(); }
     res.writeHead(200, { "Content-Type": TYPES[path.extname(file)] ?? "application/octet-stream", "Content-Security-Policy": CSP });
@@ -716,7 +720,23 @@ function backend() {
   await shot("8-apps");
   await nav("Settings");
   await page.locator(".setnav").getByRole("button", { name: "Swytchcode" }).click();
+  const accountTab = page.locator(".setnav").getByRole("button", { name: "Swytchcode" });
+  await click("Use existing Swytchcode");
+  await see("Found swy 2.28.5", page.locator("#main"));
+  assert.equal(await last("install_swytchcode"), undefined);
   await click("Sign in with browser");
+  await see("Finish signing in");
+  await click("Cancel");
+  await see("Sign in to Swytchcode");
+  await page.evaluate(() => { window.noTool = true; window.offlineInstall = true; });
+  await click("Cancel");
+  await accountTab.click();
+  await click("Set up Swytchcode");
+  await shot("8-missing-tool");
+  await click("Install Swytchcode");
+  await see("Setup failed.");
+  await page.evaluate(() => { window.offlineInstall = false; });
+  await click("Install Swytchcode");
   await see("Sign in to Swytchcode");
   await click("Cancel");
   await page.keyboard.press("Alt+6");
