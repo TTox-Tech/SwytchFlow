@@ -72,7 +72,19 @@ protects its own retries, not a second call from us. Our outbox must stop the se
 | UK | [Companies can be emailed](https://ico.org.uk/for-organisations/direct-marketing-and-privacy-and-electronic-communications/business-to-business-marketing/) without consent. Sole traders need consent or the soft opt-in | Company or individual field, and a consent note |
 | India | [Main data protection duties](https://www.brb-legal.com/insights/dpdp-rules-2025-what-applies-when.html) start on 13 May 2027 | Permanent erase and export before then |
 
+## Gmail method discovery on 29 December 2026
+
+The public registry listed `gmail.user.send.create1` for a new message and
+`gmail.user.send.create` for a saved draft. Only the former fits local drafts.
+The CLI needs registry sign-in to fetch the method definition. Keep the policy
+closed until the route, actual permissions and sender are verified.
+
+The new-message parser checks for a 2xx status and a single message ID before
+discarding the envelope. It treats ambiguous success as unknown. Use a single
+attempt and never retry an uncertain send. The live envelope is still unverified.
+See [Google's send endpoint](https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.messages/send).
+
 ## Not checked yet
 
-Real Swytchcode method names, the Google permissions its Gmail connection asks for, WhatsApp prices
+The installed method definitions, the Google permissions its Gmail connection asks for, WhatsApp prices
 per country, and Stripe and Razorpay test keys through Swytchcode.
