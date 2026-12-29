@@ -271,7 +271,10 @@ fn a_send_cut_off_by_a_crash_is_never_repeated_by_itself() {
     assert!(crm.approve_and_send(&d.id, &d.hash, never).is_err());
     assert_eq!(crm.summary().unwrap().waiting_drafts, 1, "it needs a person");
     // They looked: it did not go out. Now it can be approved again.
-    assert_eq!(crm.settle_draft(&d.id, false).unwrap().state, DraftState::Waiting);
+    let fresh = crm.settle_draft(&d.id, false).unwrap();
+    assert_eq!(fresh.state, DraftState::Waiting);
+    assert!(crm.approve_and_send(&d.id, &d.hash, |_| panic!("stale review")).is_err());
+    let d = fresh;
     assert_eq!(crm.approve_and_send(&d.id, &d.hash, |_| Sent::Unsure("timed out".into())).unwrap().state, DraftState::Unknown);
     assert_eq!(crm.settle_draft(&d.id, true).unwrap().state, DraftState::Sent);
     assert!(crm.settle_draft(&d.id, false).is_err(), "a sent mail can't be sent again");
@@ -295,7 +298,10 @@ fn a_draft_expires_after_a_day_and_only_a_person_renews_it() {
     assert_eq!((crm.draft(&d.id).unwrap().state, crm.contact_card(&c.id).unwrap().drafts[0].state), (DraftState::Expired, DraftState::Expired));
     assert!(crm.approve_and_send(&d.id, &d.hash, |_| panic!("this must not be sent")).is_err());
     assert!(crm.edit_draft(&d.id, &d.hash, &d.action).is_err());
-    assert_eq!(crm.renew_draft(&d.id).unwrap().state, DraftState::Waiting);
+    let fresh = crm.renew_draft(&d.id).unwrap();
+    assert_eq!(fresh.state, DraftState::Waiting);
+    assert!(crm.approve_and_send(&d.id, &d.hash, |_| panic!("stale review")).is_err());
+    let d = fresh;
     assert_eq!(crm.approve_and_send(&d.id, &d.hash, |_| Sent::Yes("m".into())).unwrap().state, DraftState::Sent);
     ago(&crm, 48 * 3600);
     assert_eq!(crm.draft(&d.id).unwrap().state, DraftState::Sent, "only waiting drafts expire");
@@ -1632,4 +1638,20 @@ fn sample_data_fits_every_business_and_leaves_without_a_trace() {
         assert!(!s.samples && s.contacts == 1 && s.companies == 1 && s.open_tasks == 0 && s.open_deals + s.won_deals == 0);
     }
     assert_eq!(crm.contact(&mine.id).unwrap(), mine);
+}
+
+#[test]
+fn reverting_an_edit_still_needs_a_fresh_review() {
+    let _key = test_key();
+    let (dir, mut crm) = open();
+    let c = crm.add_contact(By::Person, &asha()).unwrap();
+    let d = crm.draft_email(By::Agent, &c.id, None, "Proposal", "Original", false).unwrap();
+    let mut other = Crm::open(dir.path()).unwrap();
+    let mut changed = d.action.clone();
+    if let Action::Email { body, .. } = &mut changed { *body = "Edited".into(); }
+    let edit = other.edit_draft(&d.id, &d.hash, &changed).unwrap();
+    let back = other.edit_draft(&d.id, &edit.hash, &d.action).unwrap();
+    assert_eq!(d.action, back.action);
+    assert!(crm.approve_and_send(&d.id, &d.hash, |_| panic!("stale review")).is_err());
+    assert_eq!(crm.approve_and_send(&d.id, &back.hash, |_| Sent::Yes("ok".into())).unwrap().state, DraftState::Sent);
 }

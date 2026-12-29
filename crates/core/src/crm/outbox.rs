@@ -106,7 +106,9 @@ pub enum Sent {
 
 fn hash(id: &str, contact_id: &str, action: &Action) -> Result<String> {
     let mut h = Sha256::new();
-    h.update(b"swytchflow draft v1\0");
+    // Two reviews of identical text must not accept each other's clicks.
+    h.update(b"swytchflow draft v2\0");
+    h.update(new_id().as_bytes());
     h.update(serde_json::to_vec(&(id, contact_id, action))?);
     Ok(h.finalize().iter().map(|b| format!("{b:02x}")).collect())
 }
@@ -181,6 +183,9 @@ pub(super) fn settled(c: &Connection, limit: usize) -> Result<Vec<DraftRow>> {
 }
 
 fn keep(t: &Connection, d: &mut Draft) -> Result<()> {
+    if d.state == DraftState::Waiting {
+        d.hash = hash(&d.id, &d.contact_id, &d.action)?;
+    }
     d.updated = crate::audit::now();
     save(t, &*d)
 }
@@ -209,7 +214,7 @@ impl Crm {
             ensure!(needs_person(t)?.len() < MAX_WAITING, "Too many drafts are waiting. Decide on those first.");
             let action = check(&who, &make(&who))?;
             let (id, now) = (new_id(), crate::audit::now());
-            let mut d = Draft { hash: hash(&id, &who.id, &action)?, id, contact_id: who.id, deal_id: deal_id.map(str::to_owned), action, by, state: DraftState::Waiting, note: String::new(), created: now.clone(), updated: now };
+            let mut d = Draft { hash: String::new(), id, contact_id: who.id, deal_id: deal_id.map(str::to_owned), action, by, state: DraftState::Waiting, note: String::new(), created: now.clone(), updated: now };
             keep(t, &mut d)?;
             Ok(d)
         })
@@ -237,7 +242,6 @@ impl Crm {
                 Action::Meeting { with, .. } => with.clone_from(&who.email),
             }
             d.action = check(&who, &action)?;
-            d.hash = hash(&d.id, &d.contact_id, &d.action)?;
             keep(t, &mut d)?;
             Ok(d)
         })

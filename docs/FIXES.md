@@ -4,6 +4,7 @@ Every fix, newest first. Add the entry in the same pull request as the fix.
 
 | # | Date | What broke | Cause | Fix and check | Lesson |
 |---|---|---|---|---|---|
+| S-7 | 2026-12-29 | An old window could approve a later review of identical text | The review hash only used the draft ID, contact ID and content | Give every waiting review a fresh value. Tests for reverted edits, expiry and recovery failed first | The same words can need a different decision |
 | S-6 | 2026-12-29 | Blank window before business setup on Linux | WebKit reported `C`, which `Intl.Locale` rejects while loading the calendar | Calendar and setup share an English fallback. The browser test failed before the fix and now checks C, India, UK and US defaults | Test desktop language values before first render |
 | S-5 | 2026-12-29 | The Windows installer did not build on GitHub | The step ran in Git Bash, whose small Perl comes first and lacks what OpenSSL's build needs | The step runs in PowerShell, like the Windows tests; the `installers` run shows it | On Windows, the shell decides which tools a build finds |
 | S-4 | 2026-12-28 | The browser test failed at times when it dragged a task in the calendar | It measured the task one frame before the calendar went back to its scroll position | It waits for the scroll first. With frames slowed by 150 ms it failed every time before, and passes now | Slow the frames down to find out whether a test is racing the page |

@@ -44,7 +44,7 @@ This did not test delivery of a desktop notification or a physical phone.
 | Installers: .deb, .rpm, AppImage and a Windows setup file | The .deb installs, opens and is removed, and the records stay | `installers.yml` does this on every change to them, on Ubuntu and on Windows | The .rpm and a normal FUSE launch of the AppImage remain unchecked. Nothing is signed, so Windows warns. No parts list (SBOM) yet. Updating from inside the app is off |
 | Phone layout, 360 px and up | Works in tests | Smoke test compares the actions on each page with the computer layout | A real phone; there is no phone app or online version yet |
 | Move from the first file format | Works in tests | Store tests, also when it is cut off halfway | A file made on a real computer |
-| Approvals with a 24-hour limit | Works | Store tests | |
+| Approvals with a 24-hour limit | Each edit, renewal or return to review needs a fresh decision (S-7) | Store tests for stale reviews, including reverting an edit | Real provider send |
 | Sending an email or booking a meeting | Not connected | An approved draft answers "Gmail is not connected yet" | |
 | Assistant tools | Works in tests | Tool tests | A long session with a real model |
 | Windows | Only the database is tested there | The `windows` job in CI | The app window |
