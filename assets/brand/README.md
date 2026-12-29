@@ -1,13 +1,3 @@
-# Brand asset inventory
-
-[SwytchFlow](../../README.md) · [Handbook directory](../../docs/INDEX.md) · [Delivery plan and build status](../../docs/PLAN.md) · [Current state](../../docs/STATE.md)
-
-The desktop embeds an SVG mark and two fonts. See the [font files and licenses](../../ui/fonts) and [synthetic screenshots](../../docs/screenshots). Maintain one record per future asset with owner, source, license, modification rights, source master, export sizes, accessible description and replacement history. Exclude private customer materials. Keep release-ready assets separate from exploratory drafts.
-
-Use [Provisional visual language](BRAND.md) for presentation, [Intro and language guidance](copy/README-intro.md) for wording and [Visual review checklist](review/PR-checklist.md) for review. A product video requires synthetic records, captions, transcript and a static alternative.
-
-## Referenced from
-[SwytchDrive reference coverage](../../docs/COVERAGE.md) · [Provisional visual language](BRAND.md) · [Visual review checklist](review/PR-checklist.md)
 # SwytchFlow  /  Brand pack 1.1
 
 Open preview.html offline after downloading the full repository. Read Brand-guide.pdf next. The approved source is Icons/master.svg. Keep its shapes, spacing and .51 inner scale intact. The wordmark is outlined. Use capital S and F in one word.
@@ -38,3 +28,14 @@ Contrast reference — [WCAG 2.2 contrast minimum](https://www.w3.org/WAI/WCAG22
 ## Release status
 
 This pack illustrates the intended desktop product. The CLI pilot uses synthetic data and plaintext storage. The launch images, approval flows and copy are design materials for the target product. Verify shipped functionality, especially encryption, before publishing product claims. The preview never sends messages.
+
+## Handbook notes
+
+[SwytchFlow](../../README.md) · [Handbook directory](../../docs/INDEX.md) · [Delivery plan and build status](../../docs/PLAN.md) · [Current state](../../docs/STATE.md)
+
+The desktop embeds an SVG mark and two fonts. See the [font files and licenses](../../ui/fonts) and [synthetic screenshots](../../docs/screenshots). Maintain one record per future asset with owner, source, license, modification rights, source master, export sizes, accessible description and replacement history. Exclude private customer materials. Keep release-ready assets separate from exploratory drafts.
+
+Use [Brand guidelines](BRAND.md) for presentation, [Intro and language guidance](copy/README-intro.md) for wording and [Visual review checklist](review/PR-checklist.md) for review. A product video requires synthetic records, captions, transcript and a static alternative.
+
+## Referenced from
+[SwytchDrive reference coverage](../../docs/COVERAGE.md) · [Brand guidelines](BRAND.md) · [Visual review checklist](review/PR-checklist.md)

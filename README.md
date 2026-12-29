@@ -9,9 +9,8 @@
 
 **A desktop CRM in development for Linux and Windows**
 
-[Start here](docs/START.md) · [Current state](docs/STATE.md) · [Build order](docs/PLAN.md) · [Pilot walkthrough](docs/PILOT.md) · [Contributing](CONTRIBUTING.md)
+[Current state](docs/STATE.md) · [Product plan](docs/product/README.md) · [Install](docs/INSTALL.md) · [Contributing](CONTRIBUTING.md)
 
-Offline Rust CLI pilot. Synthetic data only. Use a private directory outside the checkout and a dedicated SQLite file. One trusted OS user owns the entire file. Data is plaintext and arguments may appear in shell history. No remote services or credentials.
 AI prepares the follow-up. You decide what gets sent.
 
 </div>
@@ -47,7 +46,7 @@ Without a system keychain, start it with `SWYTCHFLOW_PASSPHRASE` set.
 | Path | What it is |
 |---|---|
 | `crates/core/src/crm` | Records, history, undo, and the outbox that sends an approved draft at most once |
-| `crates/core/src/mcp.rs` | The 15 tools the assistant has. None of them sends, approves or removes |
+| `crates/core/src/mcp.rs` | The 16 tools the assistant has. None of them sends, approves or removes |
 | `app/src-tauri` | The desktop app's commands |
 | `app/ui` | The window: plain HTML, CSS and JavaScript, no build step |
 | `policies` | The rules installed in Swytchcode. This version allows no call |

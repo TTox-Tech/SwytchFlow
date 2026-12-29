@@ -1,0 +1,1 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" fill="#F29424"><path id="arm" fill-rule="evenodd" d="M1 8A7 7 0 0 1 9 1.07L1.07 9A7 7 0 0 1 1 8Z"/><use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#arm" transform="rotate(180 8 8)"/><rect x="6" y="0" width="4" height="16" rx="2" transform="rotate(45 8 8)"/></svg>
