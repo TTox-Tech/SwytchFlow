@@ -162,7 +162,8 @@ function backend() {
     swytchcode_usage: () => ({ month: "2026-12", used: 0, limit: null, here: 0, plan: null, reached: false }),
     updates_offered: () => false, readiness: () => ({ agent: store.agent === "hermes" ? "running" : "off" }),
     hermes_status: () => ({ installed: true, running: true, gemini: false, signed_in: "hermes", sandbox: { state: "sandboxed" } }),
-    agent_key_status: () => true, assistant_cli: () => [true, ""], agent_port_open: () => true,
+    assistant_programs: () => ["hermes", "zeroclaw", "codex"],
+    agent_key_status: () => true, assistant_cli: () => [true, true], agent_port_open: () => true,
     chat_list: () => [], chat_open: () => null, chat_note: () => "c1",
     agent_chat: a => {
       const who = store.contacts[0];
@@ -509,6 +510,11 @@ function backend() {
   await click("Assistant");
   await page.locator("#main").getByRole("button", { name: "Assistant" }).click();
   await page.getByLabel("Assistant", { exact: true }).locator("select").or(page.locator("select[aria-label=Assistant]")).first().selectOption("hermes");
+  await see("Use existing Hermes?", dialog);
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await page.locator("select[aria-label=Assistant]").first().selectOption("hermes");
+  await dialog.getByRole("button", { name: "Use existing installation" }).click();
+  await see("ZeroClaw, Codex");
   await see("Runs without access to your files or keys");
   await shot("4-settings");
   await nav("Assistant");

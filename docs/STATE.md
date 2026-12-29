@@ -29,7 +29,7 @@ What works today, how we know, and what nobody has checked. Update it when that 
 | Move from the first file format | Works in tests | Store tests, also when it is cut off halfway | A file made on a real computer |
 | Approvals with a 24-hour limit | Works | Store tests | |
 | Sending an email or booking a meeting | Not connected | An approved draft answers "Gmail is not connected yet" | |
-| Desktop setup | Existing Swytchcode or a verified private download | Linux x64 archive matched the sidecar byte for byte. Browser checks with a test backend | Real OAuth, Windows and ARM |
+| Desktop setup | Existing Swytchcode or a verified private download. Hermes and OpenClaw reuse prompt. Other tools listed only | Linux x64 archive matched the sidecar byte for byte. Browser checks with a test backend | Real OAuth, Windows, ARM and live agent calls |
 | Assistant tools | Works in tests | Tool tests | A long session with a real model |
 | Windows | Only the database is tested there | The `windows` job in CI | The app window |
 | Nightly security scans | Written | They run on pull requests | Nightly runs start once the workflow is on `main` |

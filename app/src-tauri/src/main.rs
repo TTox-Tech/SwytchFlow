@@ -121,7 +121,7 @@ fn main() {
             account::setup, account::workspaces, account::check_workspace, account::change_workspace, account::replace_policy_pack,
             assistant::agent_port_open, assistant::agent_key_status, assistant::save_agent_key, assistant::forget_agent_key, assistant::test_agent,
             assistant_setup::start_hermes, assistant_setup::hermes_status, assistant_setup::stop_hermes, assistant_setup::hermes_sign_in, assistant_setup::save_gemini_key,
-            assistant_setup::gemini_key_status, assistant_setup::forget_gemini_key, assistant_setup::assistant_cli, assistant_setup::assistant_install,
+            assistant_setup::gemini_key_status, assistant_setup::forget_gemini_key, assistant_setup::assistant_programs, assistant_setup::assistant_cli, assistant_setup::assistant_install,
             chat::agent_chat, chat::chat_list, chat::chat_open, chat::chat_note, chat::chat_delete, chat::chat_rename, chat::chat_stop,
             live::app_settings, live::save_app_settings, live::save_reminders, live::test_reminder, live::readiness,
             records::doctor, records::settings_info, records::swytchcode_usage, records::export_diagnostics,

@@ -170,21 +170,41 @@ async function swytchcode(out) {
 }
 
 const statusOf = async which => {
-  if (which === "hermes") return quiet("hermes_status").catch(() => null);
+  if (which === "hermes") {
+    const status = await quiet("hermes_status").catch(() => null);
+    if (status) status.canInstall = await quiet("assistant_cli", { which }).then(c => c[1]).catch(() => false);
+    return status;
+  }
   const [cli, running] = await Promise.all([quiet("assistant_cli", { which }).catch(() => [false]), quiet("agent_port_open", { which }).catch(() => false)]);
-  return { installed: cli[0], running };
+  return { installed: cli[0], canInstall: cli[1], running };
 };
 const runs = (h, name) => !h ? chip("quiet", t("agent.unknown", { name })) : !h.installed ? chip("quiet", t("agent.notInstalled")) : h.running ? chip("ok", t("agent.running")) : chip("quiet", t("agent.stopped"));
 
 /** The assistant's own program: choose it, start it, its model, its key and its limits. */
 async function agent(out) {
   const which = S.assistant, name = AGENTS[which];
+  const programs = await quiet("assistant_programs").catch(() => null);
+  const detected = programs && new Set(programs);
+  const others = { zeroclaw: "ZeroClaw", nemoclaw: "NemoClaw", codex: "Codex", claude: "Claude Code",
+    opencode: "OpenCode", gemini: "Gemini CLI", goose: "Goose", aider: "Aider", copilot: "GitHub Copilot",
+    "cursor-agent": "Cursor Agent", qwen: "Qwen Code", "kiro-cli": "Kiro CLI", ollama: "Ollama" };
+  const programsOnDisk = line(t("agent.tools"), detected
+    ? Object.entries(others).filter(([id]) => detected.has(id)).map(([, label]) => label).join(", ") || t("agent.noneFound")
+    : t("agent.scanFailed"), t("agent.toolsNote"), button(t("setup.cliAgain"), again));
   const pick = el("select", { ariaLabel: t("setup.agent"), onchange: async () => {
-    try { await setAssistant(pick.value); } catch (e) { out.textContent = String(e); return; }
+    const next = pick.value;
+    pick.value = which;
+    const select = async () => { await setAssistant(next); again(); };
+    if (next !== "none" && !detected) { out.textContent = t("agent.scanFailed"); return; }
+    if (next !== "none" && detected.has(next)) {
+      return confirm({ title: t("agent.reuse", { name: AGENTS[next] }), text: t(next === "hermes" ? "agent.hermesNote" : "agent.openclawNote"),
+        note: t("agent.permission"), yes: t("agent.accept"), run: select });
+    }
+    try { await setAssistant(next); } catch (e) { out.textContent = String(e); return; }
     again();
   } }, ...["none", ...Object.keys(AGENTS)].map(v => el("option", { value: v, selected: v === which }, AGENTS[v] ?? t("agent.none"))));
   const chosen = line(t("setup.agent"), pick, t(which === "hermes" ? "agent.hermesNote" : which === "openclaw" ? "agent.openclawNote" : "agent.noneNote"));
-  if (!name) return lines(chosen);
+  if (!name) return lines(chosen, programsOnDisk);
   const own = which === "hermes";
   const [h, key] = await Promise.all([statusOf(which), quiet("agent_key_status", { which }).catch(() => null)]);
   const redo = (label, run, opts) => act(out, label, async () => { await run(); again(); }, opts);
@@ -194,7 +214,9 @@ async function agent(out) {
   const install = () => { say(t("agent.installing")); return installAgent(which); };
   const box = h?.sandbox;
   return lines(chosen,
-    line(t("agent.program"), runs(h, name), own ? null : t("agent.ownProgram"), !h || h.installed ? null : redo(t("agent.install", { name }), install),
+    programsOnDisk,
+    line(t("agent.program"), runs(h, name), h && !h.installed && detected?.has(which) ? t("agent.otherPath") : own ? null : t("agent.ownProgram"),
+      !h || h.installed || detected?.has(which) || !h.canInstall ? null : redo(t("agent.install", { name }), install),
       own && h?.running ? redo(t("agent.stop"), stopHermes) : null, own && h?.installed && !h.running ? redo(t("agent.start"), startHermes, { disabled: !canStart(h) }) : null),
     own ? line(t("agent.model"), modelName(h), t("agent.modelNote")) : null,
     own ? line(t("agent.chatgpt"), el("div", { className: "field" }, t(h?.signed_in === "hermes" ? "agent.chatgptOwn" : h?.signed_in ? "agent.chatgptOn" : "agent.chatgptOff"), codeBox()), t("agent.chatgptNote"),

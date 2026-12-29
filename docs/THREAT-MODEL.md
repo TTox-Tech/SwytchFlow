@@ -7,6 +7,7 @@ What we protect, from whom, and which guard does it. A guard without a test is m
 | Risk | Guard | Evidence |
 |---|---|---|
 | A download supplies a different program | Fixed package, HTTPS, no redirects, release SHA-512 before extraction, bounded regular file and atomic replacement | Installer tests and an opt-in release comparison |
+| An assistant name starts a program during discovery | Only check fixed names in absolute folders. Require a choice before switching to a detected assistant | Discovery and window tests |
 
 ## What we protect
 

@@ -627,6 +627,14 @@ const en = {
   "settings.workspaceNote": "After a change, connect your apps again.",
 
   // Assistant
+  "agent.otherPath": "Found a copy outside the managed folder. Check its location before starting it.",
+  "agent.tools": "Other tools on this computer",
+  "agent.noneFound": "No other tools found",
+  "agent.scanFailed": "Could not check this computer",
+  "agent.toolsNote": "These names come from local files. They cannot connect to your records here yet.",
+  "agent.reuse": "Use existing {name}?",
+  "agent.permission": "Selecting this assistant lets it handle your requests. You can switch it off here.",
+  "agent.accept": "Use existing installation",
   "agent.none": "No assistant",
   "agent.noneNote": "SwytchFlow works without one.",
   "agent.hermesNote": "Works in your CRM and writes drafts for you.",
