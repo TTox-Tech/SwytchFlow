@@ -1,3 +1,13 @@
 /target
 *.db*
 *.sqlite*
+node_modules/
+*.sdv
+*.sdv.tmp
+/output/
+/fuzz/target
+/fuzz/corpus
+/fuzz/artifacts
+/fuzz/coverage
+/mutants.out*
+__pycache__/

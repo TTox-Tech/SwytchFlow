@@ -1,23 +1,26 @@
-# Recovery and error catalogue
+# Error codes
 
-> SwytchFlow · Design reference, edition 10. For implemented scope and later decisions see [current state](./STATE.md). [Guide](./START.md) · [Plan](./PLAN.md)
+The app adds one of these codes and its fix to an error message.
 
-Codes are proposed stable references. UI messages state the effect and next action. Error logs include a redacted correlation ID, stage and retry classification. Never show raw provider payloads.
-
-- E01 Missing context · “Choose which client this belongs to.” Preserve the draft. Do not select a shared contact automatically.
-- E02 Changed version · “The amount changed. Review the new quote.” Show a field diff. Discard the older authorization.
-- E03 Permission lost · “This account can no longer send. Review access.” Keep queued work suspended.
-- E04 Outcome unknown · “The provider may have received this. Check status before trying again.” Hold reservations. Open reconciliation.
-- E05 Budget reached · “Paid steps paused. Review remaining allowance.” Offer local export. Do not silently switch providers.
-- E06 Invalid amount · “Confirm the currency and amount.” Present original text and all candidates. Keep totals unissued.
-- E07 Storage full · “Export paused. Choose a location with enough space.” Retain last verified output.
-- E08 Rights expired · “Renew permission or choose another asset.” Explain the affected destination.
-- E09 Conflicting edits · “Both copies changed. Compare versions.” Require explicit resolution of each sensitive field.
-- E10 Unsupported action · “This connection cannot perform that action. Prepare a manual handoff.” Never create a fictitious receipt.
-- E11 Recovery locked · “Check outstanding activity before resuming.” Keep restored state read-only until [Reliability, incidents and business exit](RECOVERY.md) passes.
-- E12 Call transfer failed · “A person could not join. Would you like a callback?” Ask permission and offer text.
-
-Permanent errors require a changed input. Retry only safe temporary failures under the original operation identity. [Interface contracts](API.md) owns result shape.
-
-## Referenced from
-[Documentation ownership and change control](DOCS.md) · [SwytchDrive reference coverage](COVERAGE.md) · [Paper rehearsal for a paid project](WALKTHROUGH.md) · [Interface contracts](API.md) · [User flows](UX-FLOWS.md) · [Intro and language guidance](../assets/brand/copy/README-intro.md) · [API conventions and transport bindings](api/README.md)
+| Code | What happened | What to do |
+|---|---|---|
+| E-101 | Swytchcode CLI missing | Reinstall SwytchFlow (it bundles swy), or set SWYTCHFLOW_SWY to the swy binary. |
+| E-102 | App connection not set up | Set up the sign-in for this app in Swytchcode, then connect it again. |
+| E-103 | Swytchcode plan limit reached | Wait for the limit to reset or upgrade the Swytchcode plan, then try again. |
+| E-104 | Not signed in | Sign in again in Settings, under Swytchcode. |
+| E-105 | Blocked by a policy | A rule in the policy pack refused this call. Nothing was sent. |
+| E-107 | Access refused by the app | The connected account may not do this. Check its permissions, or connect it again. |
+| E-108 | Too many requests | The connected app is slowing requests. Wait a minute, then try again. |
+| E-111 | Took too long | Check the network, then try again. |
+| E-112 | Saved API key refused | Forget the key in Settings, under Swytchcode, to use your browser sign-in, or replace it with a working key. |
+| E-113 | No workspace chosen | Choose your workspace in Settings, under Swytchcode. |
+| E-114 | Swytchcode out of reach | Check the internet connection of this computer, then try again. |
+| E-115 | Connection not started | Swytchcode's own answer is in the app log: Settings, This computer. |
+| E-201 | CRM data can't be opened | The key in this computer's keychain does not fit the data. Restore the keychain or a backup. Don't delete the data folder. |
+| E-208 | Busy with another task | Another change is running in the app. Wait for it, then try again. |
+| E-209 | Policy pack changed | In Settings, under Swytchcode, use this version's pack. The old one is backed up. |
+| E-210 | Audit log can't be written | Sending is paused to keep the record whole. Check free disk space and the data folder's permissions. |
+| E-301 | Draft changed | Open it under Approvals and read it again before you approve. |
+| E-302 | App not connected | The draft stays where it is. Connect the app first, then approve it. |
+| E-401 | Agent not set up | In Settings, under Assistant, open Setup: sign in or add its key, then Start. |
+| E-402 | Agent didn't answer | The model was slow or hit its usage limit. Try again later, or add a Gemini key in Settings, under Assistant. |

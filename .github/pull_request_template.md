@@ -1,12 +1,11 @@
-# Draft review template
+<!-- Follow the checklist in CONTRIBUTING.md. Keep secrets and personal data out. -->
 
-[SwytchFlow](../README.md) · [Handbook directory](../docs/INDEX.md) · [Delivery plan and build status](../docs/PLAN.md) · [Current state](../docs/STATE.md)
+## Changes and evidence
 
-## What changed
-Provide the scenario, decision and defect IDs, affected owner document, user impact, excluded scope, chosen default and the smallest independently reviewable units.
+<!-- One row per independent change. State why if a check or doc update does not apply. -->
+| Reason | Commit | Check and result | Docs |
+|---|---|---|---|
 
-## Evidence
-Identify the revision and base, environment, fixture versions, exact tests and counts. Attach keyboard and visual evidence for changed screens. Confirm policy, redaction, billing, accessibility and recovery paths. Link unresolved items in [Open questions and release blockers](../docs/GAPS.md).
+## Skipped, unchecked and at risk
 
-## Remaining checks
-List what is simulated, what requires live verification, the dependency order, rollback boundaries and maintainer-only handoff. Link [Change and review process](../CONTRIBUTING.md). No default checkbox is evidence.
+<!-- What was left out on purpose, what nobody tested yet, and what could go wrong. -->

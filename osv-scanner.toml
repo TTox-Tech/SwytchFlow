@@ -1,0 +1,23 @@
+# OSV findings we accept, each with a reason and a date to look again.
+# Rule: only crates that are NOT compiled into any build. The osv job in security.yml proves that for
+# each one on every run. Anything we compile is fixed or replaced, never listed.
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0370"
+ignoreUntil = 2027-03-12
+reason = "zvariant unmaintained notice; only via keyring's async-secret-service, which we don't enable"
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0371"
+ignoreUntil = 2027-03-12
+reason = "zbus_names unmaintained notice; only via keyring's async-secret-service, which we don't enable"
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0372"
+ignoreUntil = 2027-03-12
+reason = "zvariant_derive unmaintained notice; only via keyring's async-secret-service, which we don't enable"
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0724"
+ignoreUntil = 2027-03-12
+reason = "zbus 4.4.0; only via keyring's async-secret-service, which we don't enable, so it is not compiled"
