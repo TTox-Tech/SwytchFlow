@@ -785,6 +785,12 @@ function backend() {
   const dock = page.locator("#dock"), wide = () => dock.evaluate(d => d.offsetWidth);
   await see("I wrote an invitation for Asha Rao.", dock);
   await shot("8-panel");
+  await dock.getByRole("button", { name: "Go agentic" }).click();
+  assert.equal(await page.locator("#main").isVisible(), false);
+  await see("I wrote an invitation for Asha Rao.", dock);
+  await page.keyboard.press("Escape");
+  assert.equal(await page.locator("#main").isVisible(), true);
+  await see("Go agentic", dock);
   const grip = page.getByRole("separator"), before = await wide(), at = await grip.boundingBox();
   await page.mouse.move(at.x + 5, 300);
   await page.mouse.down();
