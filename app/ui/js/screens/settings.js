@@ -11,7 +11,8 @@ import { readUsage, usageOf, usageNote } from "../usage.js";
 import { exportFile } from "./import.js";
 import { t } from "../strings.js";
 
-const SYMBOLS = { business: "studioOffice", reminders: "alertTime", agent: "localAgent", swytchcode: "workspaceLink", data: "vaultDoor", device: "workstation" };
+// Swytchcode Settings uses the official https://swytchcode.com/favicon/favicon-32x32.png stored locally.
+const SYMBOLS = { business: "studioOffice", reminders: "alertTime", agent: "localAgent", data: "vaultDoor", device: "workstation" };
 const SECTIONS = ["business", "reminders", "agent", "swytchcode", "data", "device"];
 let section = "business", sub = null;  // sub: a page under a section
 
@@ -29,7 +30,9 @@ export default {
     if (opts.tab) { section = SECTIONS.includes(opts.tab) ? opts.tab : section; sub = null; }
     else if (opts.focus !== false) sub = null;
     const list = el("nav", { className: "setnav", ariaLabel: t("settings.sections") }, ...SECTIONS.map(id =>
-      el("button", { type: "button", className: "flat", ariaCurrent: id === section ? "page" : null, onclick: () => open(id) }, icon(SYMBOLS[id], 19), t(`settings.${id}`))));
+      el("button", { type: "button", className: "flat", ariaCurrent: id === section ? "page" : null, onclick: () => open(id) },
+        id === "swytchcode" ? el("img", { src: "img/swytchcode.png", width: 19, height: 19, alt: "" }) : icon(SYMBOLS[id], 19),
+        t(`settings.${id}`))));
     const out = el("p", { role: "status", className: "small bad" });
     const body = el("section", { className: "setbody", ariaLabelledby: "set-title" }, el("h2", { id: "set-title" }, t(sub ? `settings.${sub}` : `settings.${section}`)),
       sub ? el("div", {}, el("button", { type: "button", className: "link quiet", onclick: () => open(section) }, t("settings.back", { name: t(`settings.${section}`) }))) : null, out);
