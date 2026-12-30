@@ -8,6 +8,9 @@ const PAGE = "M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z";
 
 // name: [line, solid]
 export const ICONS = {
+  // Workspace controls
+  focusChat: [`${box(3, 4, 18, 16, 3)}M8 5v14M12 9h5`, dot(14, 14, 2)],
+  manualDesk: [`${box(3, 4, 18, 16, 3)}M4 10h16M10 10v9`, box(5.5, 12.5, 2.6, 5, 1)],
   // Places
   today: [`${box(4, 5, 16, 15, 3)}M8 3v4M16 3v4`, box(7.5, 11, 5, 5, 1.2)],
   contacts: ["M3 20c0-3.4 2.6-5.6 6-5.6s6 2.2 6 5.6M15.6 4.7a3.6 3.6 0 0 1 0 6.6M17.6 14.7c2.1.7 3.4 2.6 3.4 5.3", dot(9, 8, 3.6)],

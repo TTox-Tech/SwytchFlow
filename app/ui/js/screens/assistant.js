@@ -15,6 +15,9 @@ import { t, plural } from "../strings.js";
 const C = { key: null, turn: 0 };
 // The draft stays in this window only. Never put unsent customer text in browser storage.
 let pendingText = "";
+export function leaveFocus() {
+  document.querySelector("#app")?.classList.remove("agent-view", "agent-panel");
+}
 const painters = new Set();
 const paintAll = () => { for (const p of [...painters]) p(); };
 // While a reply is pending, every status line shows how long it has been waiting.
@@ -143,8 +146,19 @@ export function mountChat(host, panel = false) {
 
   // Title and state of the open chat.
   const title = panel ? el("h3", {}) : el("h1", { id: "screen-title" }), state = el("span", { className: "quiet small" });
-  const chatsButton = button(t("chat.chats"), () => { C.listing = !C.listing; paintAll(); if (C.listing) search.focus(); }, { flat: true });
-  const top = el("header", { className: "chattop" }, title, state, el("div", { className: "actions" }, chatsButton));
+  const chatsButton = button(t("chat.chats"), () => { C.listing = !C.listing; paintAll(); if (C.listing) search.focus(); }, { flat: true, ico: "history" });
+  const view = button(t(agentic ? "view.agentic" : "view.focus"), () => {
+    const app = document.getElementById("app");
+    const full = !app.classList.contains("agent-view");
+    app.classList.toggle("agent-view", full);
+    app.classList.toggle("agent-panel", full && panel);
+    view.setAttribute("aria-pressed", String(full));
+    view.replaceChildren(icon(full ? "manualDesk" : "focusChat", 18), t(full ? "view.manual" : agentic ? "view.agentic" : "view.focus"));
+    if (!C.listing && !ask.disabled) ask.focus({ preventScroll: true });
+  }, { flat: true, ico: "focusChat" });
+  view.classList.add("viewtoggle");
+  view.setAttribute("aria-pressed", "false");
+  const top = el("header", { className: "chattop" }, title, state, el("div", { className: "actions" }, name ? view : null, chatsButton));
   const chatState = () => {
     if (C.limited) return t("chat.stateLimit");
     if (C.offline) return t("chat.stateOffline");

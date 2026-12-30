@@ -5,7 +5,7 @@ import { go, place, showShortcuts } from "./app.js";
 import { addContact } from "./screens/contacts.js";
 import { companyForm } from "./screens/companies.js";
 import { editDeal } from "./screens/deals.js";
-import { chatBusy, mountChat, newChat } from "./screens/assistant.js";
+import { chatBusy, mountChat, newChat, leaveFocus } from "./screens/assistant.js";
 import { putOff, taskEdit } from "./tasks.js";
 import { t } from "./strings.js";
 
@@ -125,6 +125,7 @@ function show(kind, ico, title, actions, ...body) {
   width(saved());
 }
 export function close() {
+  leaveFocus();
   open = null;
   $("#dock").hidden = true;
   $("#dock").replaceChildren();
