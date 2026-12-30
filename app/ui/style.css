@@ -566,6 +566,8 @@ dialog textarea { width: 100%; resize: vertical; }
 .agent-scope { display: flex; align-items: center; gap: 7px; margin-bottom: 8px; }
 .engineusage { margin-top: 14px; padding-top: 12px; border-top: var(--edge); }
 .usagepop { max-width: calc(100vw - 24px); max-height: 75dvh; overflow: auto; }
+.setnav button svg { flex: none; color: var(--q); }
+.setnav [aria-current=page] svg { color: var(--t); }
 .chat .chattop, .chat .composerfoot { flex-wrap: wrap; }
 .chat .chattop .actions, .chat .composerfoot .actions { flex-wrap: wrap; max-width: 100%; }
 .chat .composerfoot .actions > button, .chat .usage > button, .chat .chattop button { min-height: 44px; }
