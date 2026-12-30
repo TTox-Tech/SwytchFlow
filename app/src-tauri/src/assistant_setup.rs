@@ -622,7 +622,7 @@ pub async fn save_gemini_key(key: String) -> R<()> {
         if !gemini_key_ok(k) {
             return Err("That does not look like a Gemini API key.".into());
         }
-        let _lease = swytchflow_core::lease::Lease::take(&super::ctx()?.data_dir).map_err(super::e)?;
+        let _lease = swytchflow_core::lease::Lease::take(&super::local_dir()?).map_err(super::e)?;
         vault::secret_set(GEMINI_KEY, k).map_err(super::e)
     })
     .await
@@ -639,7 +639,7 @@ pub async fn gemini_key_status() -> R<bool> {
 #[tauri::command]
 pub async fn forget_gemini_key() -> R<()> {
     blocking(move || {
-        let _lease = swytchflow_core::lease::Lease::take(&super::ctx()?.data_dir).map_err(super::e)?;
+        let _lease = swytchflow_core::lease::Lease::take(&super::local_dir()?).map_err(super::e)?;
         vault::secret_delete(GEMINI_KEY).map_err(super::e)
     })
     .await
