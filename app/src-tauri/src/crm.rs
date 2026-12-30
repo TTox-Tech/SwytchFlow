@@ -465,6 +465,32 @@ pub(crate) fn recover() {
 #[cfg(test)]
 mod tests {
     #[test]
+    fn first_run_without_a_sidecar_opens_local_records() {
+        // Keep the temporary home and key separate from every other test.
+        const CHILD: &str = "SF_TEST_LOCAL_ONLY";
+        if std::env::var_os(CHILD).is_some() {
+            let mut crm = super::open().unwrap();
+            assert!(crm.home().unwrap().business.is_none());
+            crm.set_business("Sample", "agency", "INR").unwrap();
+            drop(crm);
+            assert_eq!(super::open().unwrap().home().unwrap().business.unwrap().name, "Sample");
+            return;
+        }
+        let dir = std::env::temp_dir().join(format!("sf-local-{}", swytchflow_core::files::new_id()));
+        std::fs::create_dir(&dir).unwrap();
+        let result = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "crm::tests::first_run_without_a_sidecar_opens_local_records"])
+            .env(CHILD, "1")
+            .env("SWYTCHFLOW_HOME", &dir)
+            .env("SWYTCHFLOW_PASSPHRASE", "temporary test business")
+            .env_remove("SWYTCHFLOW_SWY")
+            .env("PATH", &dir)
+            .status().unwrap();
+        assert!(result.success());
+        assert!(dir.join(swytchflow_core::crm::FILE).is_file());
+    }
+
+    #[test]
     fn a_restore_splits_the_passphrase_from_the_file() {
         assert_eq!(super::split("pässword one\n\0\n\u{1}".as_bytes()), Some(("pässword one", &b"\0\n\x01"[..])));
         assert_eq!(super::split(b"no line break"), None);
