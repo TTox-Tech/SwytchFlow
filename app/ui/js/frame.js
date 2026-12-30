@@ -228,7 +228,7 @@ export function build() {
   $("#nav").append(...GROUPS.map(([group, places]) => el("div", { role: "group", ariaLabel: group ? t(`nav.group.${group}`) : null }, group ? el("small", { ariaHidden: "true" }, t(`nav.group.${group}`)) : null,
     ...places.map(p => el("button", { type: "button", "data-go": p, title: t("nav.withKey", { label: t(`nav.${p}`), key: PLACES.indexOf(p) + 1 }), onclick: () => { $("#live").textContent = ""; go(p); } },
       icon(p, 21), el("span", { className: "place" }, t(`nav.${p}`)), count(p))))));
-  const add = button(el("span", {}, t("shell.add")), () => menu(add, adding()), { dark: true, ico: "add", title: t("shell.add") });
+  const add = button(el("span", {}, t("shell.add")), () => menu(add, adding()), { ico: "add", title: t("shell.add") });
   $("#top").append(
     el("button", { type: "button", className: "finding", onclick: find, title: t("find.title") }, icon("search", 18), el("span", { className: "grow" }, t("find.hint")), el("kbd", {}, "Ctrl K")),
     el("span", { className: "grow" }), add, el("button", { type: "button", id: "bell", className: "flat", title: t("bell.title"), "aria-pressed": "false", onclick: bell }, icon("bell", 20), el("b", { className: "num" })), bare("help", t("shortcuts.title"), showShortcuts),
