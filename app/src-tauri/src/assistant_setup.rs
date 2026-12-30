@@ -685,7 +685,7 @@ fn confirm(details: &str) -> R<bool> {
 #[tauri::command]
 pub async fn assistant_install(which: String) -> R<()> {
     let a = Agent::parse(&which).map_err(super::e)?;
-    let log = super::ctx()?.data_dir.join("assistant-install.log");
+    let log = super::local_dir()?.join("assistant-install.log");
     blocking(move || install(a, &log)).await
 }
 
