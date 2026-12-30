@@ -12,6 +12,7 @@ export const ICONS = {
   viewMeter: ["M4 18a9 9 0 1 1 16 0M12 13l4-5", dot(12, 13, 2.4)],
   focusChat: [`${box(3, 4, 18, 16, 3)}M8 5v14M12 9h5`, dot(14, 14, 2)],
   manualDesk: [`${box(3, 4, 18, 16, 3)}M4 10h16M10 10v9`, box(5.5, 12.5, 2.6, 5, 1)],
+  workspaceLink: ["M4 9V6a2 2 0 0 1 2-2h6M12 20h6a2 2 0 0 0 2-2v-3M8 16l8-8", dot(18, 6, 3)+dot(6, 18, 3)],
   computeUnit: [`${box(5, 5, 14, 14, 3)}M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3`, box(9, 9, 6, 6, 1.5)],
   // Places
   today: [`${box(4, 5, 16, 15, 3)}M8 3v4M16 3v4`, box(7.5, 11, 5, 5, 1.2)],

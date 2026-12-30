@@ -332,7 +332,11 @@ export function mountChat(host, panel = false) {
     empty.textContent = C.query ? t("chat.noMatch") : t("chat.empty");
   };
   const sendButton = button(t("chat.send"), () => send(), { disabled: !name, primary: true, ico: "send" });
-  const composer = el("div", { className: "composer" }, ask, el("div", { className: "composerfoot" }, health, status, el("div", { className: "actions" }, usageMeter(), sendButton)));
+  const model = button(name ?? t("setup.agent"), () => go("settings", { tab: "agent" }), { flat: true, ico: "computeUnit", title: t("view.configure") });
+  model.classList.add("enginepick");
+  const composer = el("div", { className: "composer" }, ask, el("div", { className: "composerfoot" }, health, status, el("div", { className: "actions" }, name ? model : null, usageMeter(true), sendButton)));
+  if (name) composer.prepend(el("div", { className: "agent-scope small quiet" },
+    icon(agentic ? "workspaceLink" : "lock", 15), t(agentic ? "view.scope" : "view.talk")));
   host.classList.add("chat");
   if (panel) host.classList.add("panelchat");
   const rail = el("aside", { className: "rail", ariaLabel: t("flow.title") }, el("h2", {}, t("flow.title")));
