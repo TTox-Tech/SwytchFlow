@@ -8,6 +8,17 @@ const PAGE = "M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z";
 
 // name: [line, solid]
 export const ICONS = {
+  // Workspace controls
+  viewMeter: ["M4 18a9 9 0 1 1 16 0M12 13l4-5", dot(12, 13, 2.4)],
+  focusChat: [`${box(3, 4, 18, 16, 3)}M8 5v14M12 9h5`, dot(14, 14, 2)],
+  manualDesk: [`${box(3, 4, 18, 16, 3)}M4 10h16M10 10v9`, box(5.5, 12.5, 2.6, 5, 1)],
+  studioOffice: ["M3 21h18M5 21V6l9-3v18M14 9h5v12M9 9v1M9 14v1", box(8, 17, 3, 4, .4)],
+  alertTime: [dot(12,12,8)+"M3 5l4-3M17 2l4 3M6 19l-2 2M18 19l2 2M12 8v4l3 2", dot(12, 12, 1.5)],
+  localAgent: ["M3 12a9 9 0 1 1 9 9H4l2-4M8 11h2M14 11h2", box(9, 14, 6, 2.5, 1.2)],
+  workspaceLink: ["M4 9V6a2 2 0 0 1 2-2h6M12 20h6a2 2 0 0 0 2-2v-3M8 16l8-8", dot(18, 6, 3)+dot(6, 18, 3)],
+  vaultDoor: [`${box(3, 3, 18, 18, 4)}${dot(12, 12, 5)}M3 8h2M3 16h2M12 7v3M16 14l-2-1M8 14l2-1`, dot(12, 12, 2)],
+  workstation: [`${box(2, 4, 20, 13, 2)}M12 18v2M8 21h8M6 8h5`, box(14, 10, 5, 4, 1)],
+  computeUnit: [`${box(5, 5, 14, 14, 3)}M9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3`, box(9, 9, 6, 6, 1.5)],
   // Places
   today: [`${box(4, 5, 16, 15, 3)}M8 3v4M16 3v4`, box(7.5, 11, 5, 5, 1.2)],
   contacts: ["M3 20c0-3.4 2.6-5.6 6-5.6s6 2.2 6 5.6M15.6 4.7a3.6 3.6 0 0 1 0 6.6M17.6 14.7c2.1.7 3.4 2.6 3.4 5.3", dot(9, 8, 3.6)],

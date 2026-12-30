@@ -555,3 +555,22 @@ dialog textarea { width: 100%; resize: vertical; }
   .rows li > .bare { width: 44px; min-height: 44px; margin: -10px -10px -10px -8px; }
   .appgroup thead { display: none; } .appgroup :is(table, tbody) { display: block; } .appgroup tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 10px; border-top: var(--edge); padding: 12px 0; } .appgroup td { height: auto; border: 0; padding: 0 !important; } .appgroup td.note { grid-column: 1 / -1; order: 1; white-space: normal; }
 }
+
+/* Expand the mounted conversation in place. Leave the manual page and its filters intact. */
+#app.agent-view:not(.gate) { grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+#app.agent-view > :is(#menu, #top, #bar), #app.agent-panel > #main { display: none; }
+#app.agent-view > #main, #app.agent-panel > #dock { grid-area: 1 / 1; }
+#app.agent-panel > #dock { width: 100%; position: relative; border: 0; inset: auto; }
+#app.agent-panel > #dock > :is(header, .grip) { display: none; }
+#app.agent-panel .talk { max-width: 900px; width: 100%; margin-inline: auto; }
+.agent-scope { display: flex; align-items: center; gap: 7px; margin-bottom: 8px; }
+.engineusage { margin-top: 14px; padding-top: 12px; border-top: var(--edge); }
+.usagepop { max-width: calc(100vw - 24px); max-height: 75dvh; overflow: auto; }
+.setnav button svg { flex: none; color: var(--q); }
+.setnav [aria-current=page] svg { color: var(--t); }
+.chat .chattop, .chat .composerfoot { flex-wrap: wrap; }
+.chat .chattop .actions, .chat .composerfoot .actions { flex-wrap: wrap; max-width: 100%; }
+.chat .composerfoot .actions > button, .chat .usage > button, .chat .chattop button { min-height: 44px; }
+.chat .chattop .actions button { padding-inline: 9px; }
+.chat .composerfoot .actions { gap: 4px; }
+.chat .composerfoot .enginepick { padding-inline: 6px; }
