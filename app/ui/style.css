@@ -563,6 +563,8 @@ dialog textarea { width: 100%; resize: vertical; }
 #app.agent-panel > #dock { width: 100%; position: relative; border: 0; inset: auto; }
 #app.agent-panel > #dock > :is(header, .grip) { display: none; }
 #app.agent-panel .talk { max-width: 900px; width: 100%; margin-inline: auto; }
+.engineusage { margin-top: 14px; padding-top: 12px; border-top: var(--edge); }
+.usagepop { max-width: calc(100vw - 24px); max-height: 75dvh; overflow: auto; }
 .chat .chattop, .chat .composerfoot { flex-wrap: wrap; }
 .chat .chattop .actions, .chat .composerfoot .actions { flex-wrap: wrap; max-width: 100%; }
 .chat .composerfoot .actions > button, .chat .usage > button, .chat .chattop button { min-height: 44px; }
