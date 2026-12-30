@@ -519,6 +519,12 @@ function backend() {
   await shot("4-settings");
   await nav("Assistant");
   await see("What should I do?");
+  const messageBox = page.getByLabel("Message the assistant");
+  await messageBox.fill("Keep my draft when I switch");
+  await click("Go agentic");
+  assert.equal(await messageBox.inputValue(), "Keep my draft when I switch");
+  await click("Back to manual");
+  assert.equal(await messageBox.inputValue(), "Keep my draft when I switch");
   await page.getByLabel("Message the assistant").fill("Invite Asha to a kick-off call tomorrow at 3");
   await click("Send");
   await see("I wrote an invitation for Asha Rao.");
