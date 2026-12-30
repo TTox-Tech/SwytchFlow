@@ -525,6 +525,10 @@ function backend() {
   assert.equal(await messageBox.inputValue(), "Keep my draft when I switch");
   await click("Back to manual");
   assert.equal(await messageBox.inputValue(), "Keep my draft when I switch");
+  await page.locator("#main .usage button").click();
+  await see("Remaining allowance unavailable");
+  await page.keyboard.press("Escape");
+  await see("Go agentic");
   await page.getByLabel("Message the assistant").fill("Invite Asha to a kick-off call tomorrow at 3");
   await click("Send");
   await see("I wrote an invitation for Asha Rao.");
