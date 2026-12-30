@@ -532,6 +532,11 @@ function backend() {
   await page.getByLabel("Message the assistant").fill("Invite Asha to a kick-off call tomorrow at 3");
   await click("Send");
   await see("I wrote an invitation for Asha Rao.");
+  await click("Go agentic");
+  await see("I wrote an invitation for Asha Rao.");
+  await shot("5-agentic");
+  await page.keyboard.press("Escape");
+  await see("Go agentic");
   await shot("5-assistant");
 
   await nav("Approvals");
