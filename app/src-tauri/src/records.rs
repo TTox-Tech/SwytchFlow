@@ -43,14 +43,14 @@ pub(crate) struct SettingsInfo {
 
 #[tauri::command]
 pub(crate) async fn settings_info() -> R<SettingsInfo> {
-    blocking(|| Ok(SettingsInfo { data_dir: ctx()?.data_dir.display().to_string(), version: env!("CARGO_PKG_VERSION") })).await
+    blocking(|| Ok(SettingsInfo { data_dir: local_dir()?.display().to_string(), version: env!("CARGO_PKG_VERSION") })).await
 }
 
 /// Swytchcode calls this month against the plan's limit, for the small indicator. Reads two small
 /// files: no swy process and no call.
 #[tauri::command]
 pub(crate) async fn swytchcode_usage() -> R<swytchflow_core::usage::Meter> {
-    blocking(|| Ok(swytchflow_core::usage::meter(&ctx()?.data_dir))).await
+    blocking(|| Ok(swytchflow_core::usage::meter(&local_dir()?))).await
 }
 
 /// Versions, states and counts for support; nothing personal. Returns the file's path.
