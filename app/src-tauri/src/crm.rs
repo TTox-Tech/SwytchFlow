@@ -443,7 +443,7 @@ pub(crate) async fn restore_backup(request: tauri::ipc::Request<'_>) -> R<()> {
     let body = body.clone();
     blocking(move || {
         let (passphrase, file) = split(&body).ok_or_else(|| e("Choose a backup file."))?;
-        crm::Crm::restore(&ctx()?.data_dir, file, passphrase).map_err(e)
+        crm::Crm::restore(&local_dir()?, file, passphrase).map_err(e)
     })
     .await
 }
