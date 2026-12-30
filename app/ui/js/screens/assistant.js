@@ -13,6 +13,8 @@ import { t, plural } from "../strings.js";
 // One conversation per assistant. It keeps running while another screen is open.
 // Each mounted view registers a painter; any change repaints every view that is still attached.
 const C = { key: null, turn: 0 };
+// The draft stays in this window only. Never put unsent customer text in browser storage.
+let pendingText = "";
 const painters = new Set();
 const paintAll = () => { for (const p of [...painters]) p(); };
 // While a reply is pending, every status line shows how long it has been waiting.
@@ -23,6 +25,7 @@ const tick = () => { for (const s of [...statuses]) s.isConnected ? (s.firstChil
 setInterval(() => { if (!C.busy) return; tick(); if (C.live?.trace.some(s => s.status === "running")) paintAll(); }, 1000);
 function useChat(key) {
   if (C.key === key) return;
+  pendingText = "";
   Object.assign(C, { key, chatId: null, chats: [], query: "", renaming: null, loaded: false, history: [], limited: false, status: "", busy: false });
   loadChat(null);
 }
@@ -80,6 +83,7 @@ export async function loadChat(id) {
   const key = C.key;
   const chat = await quiet("chat_open", { id }).catch(() => null);
   if (key !== C.key || C.busy) return;
+  if (id != null && id !== C.chatId) pendingText = "";
   Object.assign(C, { listing: false, chatId: chat?.id ?? null, history: asHistory(chat), loaded: true, limited: false, offline: false, status: "" });
   await refreshChats();
 }
@@ -87,6 +91,7 @@ export async function loadChat(id) {
 export const chatBusy = () => !!C.busy;
 export function newChat() {
   if (C.busy) return;
+  pendingText = "";
   Object.assign(C, { listing: false, chatId: null, history: [], limited: false, offline: false, status: "" });
   paintAll();
 }
@@ -107,6 +112,8 @@ export function mountChat(host, panel = false) {
   const agentic = S.assistant === "hermes";
   const thread = el("div", { className: "thread", role: "log", ariaLive: "polite" });
   const ask = el("textarea", { maxLength: 4000, rows: 1, disabled: !name, ariaLabel: t("chat.box") });
+  ask.value = pendingText;
+  ask.oninput = () => { pendingText = ask.value; };
   const status = el("p", { role: "status", className: "small quiet row" }, el("span", {}),
     button(t("chat.stop"), () => {
       // Closes the stream, which ends the assistant's run. A step that already ran stays done.
@@ -150,6 +157,7 @@ export function mountChat(host, panel = false) {
     chatsButton.setAttribute("aria-pressed", String(!!C.listing));
     side.hidden = !C.listing;
     for (const part of [thread, composer]) part.hidden = !!C.listing;
+    if (ask.value !== pendingText) ask.value = pendingText;
     ask.placeholder = !name ? "" : t(C.history.length ? "chat.hintReply" : "chat.hintNew");
   };
   // Follow new text only when the end is in view: reading further up is never interrupted. A new
@@ -177,7 +185,7 @@ export function mountChat(host, panel = false) {
     if (fresh) thread.append(el("div", { className: "starters" },
       el("h2", {}, t("chat.what")), el("p", { className: "quiet" }, t(agentic ? "chat.nothing" : "chat.talkOnly")),
       el("ul", {}, ...(agentic ? [["today", "today"], ["lead", "lead"], ["follow", "email"], ["quiet", "clock"]] : [["words", "chat"]]).map(([k, ico]) =>
-        el("li", {}, button(t(`starter.${k}`), () => { ask.value = t(`starter.${k}Ask`); ask.focus(); }, { flat: true, ico }))))));
+        el("li", {}, button(t(`starter.${k}`), () => { pendingText = ask.value = t(`starter.${k}Ask`); ask.focus(); }, { flat: true, ico }))))));
     if (!C.loaded) thread.append(el("p", { className: "quiet small" }, t("chat.opening")));
     // The steps of a reply are listed in its trace, so their own lines would say it twice.
     const traced = i => { while (C.history[i]?.[2] === "work" && C.history[i][3]) i++; return C.history[i]?.[4]?.length; };
@@ -219,7 +227,7 @@ export function mountChat(host, panel = false) {
     C.offline = false;
     C.live = freshLive();
     C.busy = true;
-    ask.value = "";
+    pendingText = ask.value = "";
     const mine = C.history.push(["user", text]) - 1;
     C.status = t("chat.waiting", { name });
     paintAll();
@@ -244,7 +252,7 @@ export function mountChat(host, panel = false) {
     } catch (e) {
       if (turn !== C.turn) return;
       C.history.pop();
-      ask.value = text;
+      pendingText = ask.value = text;
       const why = String(e);
       C.limited = why.includes("usage limit");
       C.offline = why.includes("assistant offline");
