@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use swytchflow_core::crm::{self, Action, Activity, ActivityInput, Agenda, Alike, Bulk, By, Column, Company, CompanyCard, CompanyInput, CompanyRow, Contact, ContactCard, ContactInput, ContactRow, Deal, DealCard, DealInput, DealRow, Draft, DraftRow, DraftState, Event, Field, FieldInput, FieldKind, Finished, Forecast, Hit, Home, How, ImportCounts, ImportLook, ListQuery, Moment, Note, Notice, Page, Part, Pipeline, StageInput, Task, TaskChange, TaskInput, Template, View as SavedView, ViewInput};
 
 fn open() -> R<crm::Crm> {
-    ctx()?.crm().map_err(e)
+    crm::Crm::open(&local_dir()?).map_err(e)
 }
 
 /// The most deals a board shows in one column. The count and the total are of all of them.
