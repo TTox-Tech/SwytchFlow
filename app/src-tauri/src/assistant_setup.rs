@@ -373,7 +373,7 @@ impl Drop for FreshHome {
 // Sign-in always uses the managed profile, never the user's own ~/.hermes.
 #[tauri::command]
 pub async fn hermes_sign_in(app: tauri::AppHandle) -> R<()> {
-    let dir = super::ctx()?.data_dir;
+    let dir = super::local_dir()?;
     blocking(move || {
         let _guard = SETUP.try_lock().map_err(|_| "Setup is busy.")?;
         // Sign-in runs outside the sandbox, because it opens a browser. So it never starts from
@@ -480,7 +480,7 @@ pub async fn start_hermes(agentic: Option<bool>) -> R<()> {
     blocking(move || {
         let _guard = SETUP.try_lock().map_err(|_| "Setup is busy.")?;
         let a = Agent::Hermes;
-        let dir = super::ctx()?.data_dir;
+        let dir = super::local_dir()?;
         let mut gateway = GATEWAY.lock().unwrap_or_else(|p| p.into_inner());
         if let Some(child) = gateway.as_mut() {
             if child.try_wait().map_err(super::e)?.is_none() {
@@ -597,7 +597,7 @@ pub struct HermesStatus {
 #[tauri::command]
 pub async fn hermes_status() -> R<HermesStatus> {
     blocking(move || {
-        let dir = super::ctx()?.data_dir;
+        let dir = super::local_dir()?;
         let own = own_hermes();
         Ok(HermesStatus {
             installed: installed(Agent::Hermes),
