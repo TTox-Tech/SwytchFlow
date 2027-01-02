@@ -1,7 +1,9 @@
 // Swytchcode calls this month against the plan's limit: one small indicator, shown once
 // on each screen that spends calls. A click opens the details. Reading it spends no call.
 import { invoke } from "./vendor/tauri/core.js";
-import { el, n, listen } from "./ui.js";
+import { icon, el, n, listen, quiet } from "./ui.js";
+import { S } from "./state.js";
+import { AGENTS, modelName } from "./gateway.js";
 import { t, plural } from "./strings.js";
 
 const NEAR = 80;  // percent
@@ -38,7 +40,21 @@ function ring(pct) {
 
 let ids = 0;
 /** The indicator. */
-export function usageMeter() {
+export function usageMeter(chat = false) {
+  const provider = el("span", { className: "quiet small" });
+  const ai = chat && AGENTS[S.assistant] ? el("section", { className: "engineusage" },
+    el("strong", { className: "row" }, icon("computeUnit", 18), t("view.ai")),
+    el("p", {}, AGENTS[S.assistant], " · ", provider),
+    el("p", { className: "quiet small" }, t("view.unknown")),
+    el("p", { className: "quiet small" }, t("view.note"))) : null;
+  const readModel = async () => {
+    const which = S.assistant;
+    if (!ai) return;
+    provider.textContent = t("view.providerUnknown");
+    if (which !== "hermes") return;
+    const h = await quiet("hermes_status").catch(() => null);
+    if (h && which === S.assistant) provider.textContent = modelName(h);
+  };
   const box = el("div", { className: "usage", hidden: true });
   const pop = el("div", { className: "usagepop", id: `usage-${++ids}`, role: "dialog", ariaLabel: t("usage.title") });
   pop.popover = "auto";
@@ -47,23 +63,33 @@ export function usageMeter() {
   pop.addEventListener("beforetoggle", ev => {
     if (ev.newState !== "open") return;
     // Open to the side with room, lined up with the indicator.
+    readModel();
     const r = btn.getBoundingClientRect(), up = r.top > innerHeight / 2;
     Object.assign(pop.style, { top: up ? "auto" : `${r.bottom + 6}px`, bottom: up ? `${innerHeight - r.top + 6}px` : "auto", right: `${Math.max(12, innerWidth - r.right)}px` });
     readUsage();
   });
   const paint = () => {
-    if (!now) return;
+    if (!now) {
+      if (ai) {
+        box.hidden = false;
+        btn.replaceChildren(icon("computeUnit", 17), t("view.meter"));
+        btn.setAttribute("aria-label", t("view.more"));
+        pop.replaceChildren(el("strong", {}, t("usage.title")), el("p", {}, t("view.noReading")), ai);
+      }
+      return;
+    }
     const pct = share(now), state = pct === null ? "" : pct >= 100 ? "full" : pct >= NEAR ? "near" : "";
     const short = pct === null ? usageOf(now) : `${pct}%`;
     box.hidden = false;
     box.dataset.state = state;
-    btn.replaceChildren(pct === null ? "" : ring(pct), el("span", {}, t("usage.short", { value: short })));
-    btn.setAttribute("aria-label", t("usage.label", { value: pct === null ? short : `${short}, ${usageOf(now)}` }));
+    btn.replaceChildren(pct === null ? icon("viewMeter", 18) : ring(pct),
+      el("span", {}, chat ? t("view.meter") : t("usage.short", { value: short })));
+    btn.setAttribute("aria-label", (chat ? t("view.meter") + ". " : "") + t("usage.label", { value: pct === null ? short : `${short}, ${usageOf(now)}` }));
     pop.replaceChildren(el("div", { className: "usagehead" }, el("strong", {}, t("usage.title")), el("span", { className: "quiet" }, named(day(now.month, 0), { month: "long" }))),
       el("p", { className: "num" }, usageOf(now), pct === null ? "" : el("span", { className: "quiet" }, ` ${t("usage.left", { n: n(left(now)) })}`)),
       pct === null ? "" : el("div", { className: "track", ariaHidden: "true" }, el("div", { className: "fill", style: `width:${pct}%` })),
       state ? el("p", { className: state === "full" ? "bad" : "warn" }, t(state === "full" ? "usage.full" : "usage.near")) : "",
-      el("p", { className: "quiet small" }, usageNote(now)), now.limit ? el("p", { className: "quiet small" }, t("usage.daily")) : "");
+      el("p", { className: "quiet small" }, usageNote(now)), now.limit ? el("p", { className: "quiet small" }, t("usage.daily")) : "", ai);
   };
   // Kept while on the page. A screen that is gone drops out at the next change.
   let shown = false;

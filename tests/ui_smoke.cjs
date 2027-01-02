@@ -38,7 +38,7 @@ function backend() {
   const value = deals => { const sum = {}; for (const d of deals) if (d.amount != null) sum[d.currency] = (sum[d.currency] ?? 0) + d.amount; return sum; };
   const listeners = {}, calls = window.calls = [];
   const commands = {
-    doctor: () => ({ runtime: "linux", environment: false, workspace: null, configured: false, cli: "swy 2.28.5", token: false, locked: window.locked ?? false, session: null }),
+    doctor: () => ({ runtime: "linux", environment: false, workspace: null, configured: false, cli: window.noTool ? null : "swy 2.28.5", token: false, locked: window.locked ?? false, session: null }),
     app_settings: () => ({ agent: store.agent ?? "none", mode: "agentic", stored: true, reminders: store.reminders ?? { desktop: true, details: false, before: 10, morning: "09:00", quiet: false, quiet_from: "21:00", quiet_to: "08:00", tasks: true, meetings: true, approvals: true } }),
     save_app_settings: a => { store.agent = a.agent; },
     save_reminders: a => { store.reminders = a.reminders; return commands.app_settings(); },
@@ -155,11 +155,15 @@ function backend() {
     reject_draft: a => put("drafts", a.id, { state: "rejected" }),
     settle_draft: a => put("drafts", a.id, { state: a.wentOut ? "sent" : "waiting" }),
     approve_draft: a => { if (store.drafts.find(d => d.id === a.id).hash !== a.seen) throw "This draft changed after you opened it. Read it again."; throw "Gmail is not connected yet."; },
+    install_swytchcode: () => { if (window.offlineInstall) throw "offline"; window.noTool = false; },
+    swytchcode_login: () => ({ manual: null }),
+    swytchcode_session: () => null,
     settings_info: () => ({ data_dir: "/home/demo/.local/share/swytchflow", version: "0.1.0" }),
     swytchcode_usage: () => ({ month: "2026-12", used: 0, limit: null, here: 0, plan: null, reached: false }),
     updates_offered: () => false, readiness: () => ({ agent: store.agent === "hermes" ? "running" : "off" }),
     hermes_status: () => ({ installed: true, running: true, gemini: false, signed_in: "hermes", sandbox: { state: "sandboxed" } }),
-    agent_key_status: () => true, assistant_cli: () => [true, ""], agent_port_open: () => true,
+    assistant_programs: () => ["hermes", "zeroclaw", "codex"],
+    agent_key_status: () => true, assistant_cli: () => [true, true], agent_port_open: () => true,
     chat_list: () => [], chat_open: () => null, chat_note: () => "c1",
     agent_chat: a => {
       const who = store.contacts[0];
@@ -184,6 +188,7 @@ function backend() {
 
 (async () => {
   const server = http.createServer((req, res) => {
+    if (req.url === "/favicon.ico") { res.writeHead(204); return res.end(); }
     const file = path.join(UI, req.url === "/" ? "index.html" : decodeURIComponent(req.url.split("?")[0]));
     if (!file.startsWith(UI) || !fs.existsSync(file)) { res.writeHead(404); return res.end(); }
     res.writeHead(200, { "Content-Type": TYPES[path.extname(file)] ?? "application/octet-stream", "Content-Security-Policy": CSP });
@@ -191,7 +196,7 @@ function backend() {
   }).listen(0, "127.0.0.1");
   await new Promise(r => server.once("listening", r));
   const browser = await chromium.launch();
-  const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, hasTouch: true, deviceScaleFactor: SHOTS ? 2 : 1 });
+  const page = await browser.newPage({ locale: "en-US", viewport: { width: 1280, height: 800 }, hasTouch: true, deviceScaleFactor: SHOTS ? 2 : 1 });
   page.setDefaultTimeout(5000);
   require.main.page = page;
   const problems = [];
@@ -221,7 +226,18 @@ function backend() {
   const see = (what, where = page.locator("#main")) => where.getByText(what).first().waitFor();
   const last = cmd => page.evaluate(c => window.calls.filter(x => x[0] === c).at(-1)?.[1], cmd);
 
-  await page.goto(`http://127.0.0.1:${server.address().port}/`);
+  const base = `http://127.0.0.1:${server.address().port}/`;
+  // Linux WebKit can report a system locale that Intl.Locale rejects.
+  await page.addInitScript(() => {
+    const language = new URLSearchParams(location.search).get("language");
+    if (language) Object.defineProperty(navigator, "language", { value: language });
+  });
+  for (const [language, currency] of [["C", "USD"], ["en-IN", "INR"], ["en-GB", "GBP"]]) {
+    await page.goto(base + "index.html?language=" + language);
+    await see("Tell us about your business");
+    assert.equal(await page.getByLabel("Currency").inputValue(), currency);
+  }
+  await page.goto(base);
   await see("Tell us about your business");
   await click("Open SwytchFlow");
   await see("Enter the name of your business.");
@@ -505,13 +521,33 @@ function backend() {
   await click("Assistant");
   await page.locator("#main").getByRole("button", { name: "Assistant" }).click();
   await page.getByLabel("Assistant", { exact: true }).locator("select").or(page.locator("select[aria-label=Assistant]")).first().selectOption("hermes");
+  await see("Use existing Hermes?", dialog);
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await page.locator("select[aria-label=Assistant]").first().selectOption("hermes");
+  await dialog.getByRole("button", { name: "Use existing installation" }).click();
+  await see("ZeroClaw, Codex");
   await see("Runs without access to your files or keys");
   await shot("4-settings");
   await nav("Assistant");
   await see("What should I do?");
+  const messageBox = page.getByLabel("Message the assistant");
+  await messageBox.fill("Keep my draft when I switch");
+  await click("Go agentic");
+  assert.equal(await messageBox.inputValue(), "Keep my draft when I switch");
+  await click("Back to manual");
+  assert.equal(await messageBox.inputValue(), "Keep my draft when I switch");
+  await page.locator("#main .usage button").click();
+  await see("Remaining allowance unavailable");
+  await page.keyboard.press("Escape");
+  await see("Go agentic");
   await page.getByLabel("Message the assistant").fill("Invite Asha to a kick-off call tomorrow at 3");
   await click("Send");
   await see("I wrote an invitation for Asha Rao.");
+  await click("Go agentic");
+  await see("I wrote an invitation for Asha Rao.");
+  await shot("5-agentic");
+  await page.keyboard.press("Escape");
+  await see("Go agentic");
   await shot("5-assistant");
 
   await nav("Approvals");
@@ -713,10 +749,33 @@ function backend() {
   await nav("Apps");
   await see("Swytchcode passes it on");
   await see("Razorpay");
+  await see("Salesforce");
+  await see("SAP S/4HANA");
   await shot("8-apps");
-  await nav("Settings");
-  await page.locator(".setnav").getByRole("button", { name: "Swytchcode" }).click();
+  for (const name of ["Salesforce", "SAP S/4HANA"]) {
+    await click("Import contacts from " + name);
+    await see("HasOptedOutOfEmail");
+    await see("OrganizationBPName1");
+    await nav("Apps");
+  }
+  await click("Set up Swytchcode");
+  const accountTab = page.locator(".setnav").getByRole("button", { name: "Swytchcode" });
+  await click("Use existing Swytchcode");
+  await see("Found swy 2.28.5", page.locator("#main"));
+  assert.equal(await last("install_swytchcode"), undefined);
   await click("Sign in with browser");
+  await see("Finish signing in");
+  await click("Cancel");
+  await see("Sign in to Swytchcode");
+  await page.evaluate(() => { window.noTool = true; window.offlineInstall = true; });
+  await click("Cancel");
+  await accountTab.click();
+  await click("Set up Swytchcode");
+  await shot("8-missing-tool");
+  await click("Install Swytchcode");
+  await see("Setup failed.");
+  await page.evaluate(() => { window.offlineInstall = false; });
+  await click("Install Swytchcode");
   await see("Sign in to Swytchcode");
   await click("Cancel");
   await page.keyboard.press("Alt+6");
@@ -737,6 +796,12 @@ function backend() {
   const dock = page.locator("#dock"), wide = () => dock.evaluate(d => d.offsetWidth);
   await see("I wrote an invitation for Asha Rao.", dock);
   await shot("8-panel");
+  await dock.getByRole("button", { name: "Go agentic" }).click();
+  assert.equal(await page.locator("#main").isVisible(), false);
+  await see("I wrote an invitation for Asha Rao.", dock);
+  await page.keyboard.press("Escape");
+  assert.equal(await page.locator("#main").isVisible(), true);
+  await see("Go agentic", dock);
   const grip = page.getByRole("separator"), before = await wide(), at = await grip.boundingBox();
   await page.mouse.move(at.x + 5, 300);
   await page.mouse.down();

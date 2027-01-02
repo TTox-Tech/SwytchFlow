@@ -11,8 +11,12 @@ fn name(a: Agent) -> &'static str {
 }
 
 fn found(a: Agent, dirs: impl Iterator<Item = PathBuf>) -> bool {
+    executable(name(a), dirs)
+}
+
+fn executable(program: &str, dirs: impl Iterator<Item = PathBuf>) -> bool {
     dirs.filter(|d| d.is_absolute()).any(|dir| {
-        let path = dir.join(name(a));
+        let path = dir.join(program);
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
@@ -31,6 +35,33 @@ const BUNDLED_HERMES: &str = "/opt/hermes/venv/bin/hermes";
 
 fn bundled(a: Agent) -> bool {
     a == Agent::Hermes && demo_home() && Path::new(BUNDLED_HERMES).is_file()
+}
+
+// A file name is a hint only. Never start a program or read its profile during discovery.
+const PROGRAMS: &[&str] = &[
+    "hermes", "openclaw", "zeroclaw", "nemoclaw", "codex", "claude", "opencode",
+    "gemini", "goose", "aider", "copilot", "cursor-agent", "qwen", "kiro-cli", "ollama",
+];
+
+fn candidates(dirs: &[PathBuf]) -> Vec<&'static str> {
+    PROGRAMS.iter().copied().filter(|p| executable(p, dirs.iter().cloned())).collect()
+}
+
+#[tauri::command]
+pub async fn assistant_programs() -> R<Vec<&'static str>> {
+    blocking(|| {
+        let path = std::env::var_os("PATH").unwrap_or_default();
+        let mut dirs: Vec<_> = std::env::split_paths(&path).filter(|d| d.is_absolute()).collect();
+        if let Some(home) = std::env::var_os("HOME").map(PathBuf::from).filter(|p| p.is_absolute()) {
+            for dir in [".local/bin", ".npm-global/bin", ".opencode/bin", ".cargo/bin"] {
+                dirs.push(home.join(dir));
+            }
+        }
+        if let Some(roaming) = std::env::var_os("APPDATA") {
+            dirs.push(PathBuf::from(roaming).join("npm"));
+        }
+        Ok(candidates(&dirs))
+    }).await
 }
 
 fn installed(a: Agent) -> bool {
@@ -342,7 +373,7 @@ impl Drop for FreshHome {
 // Sign-in always uses the managed profile, never the user's own ~/.hermes.
 #[tauri::command]
 pub async fn hermes_sign_in(app: tauri::AppHandle) -> R<()> {
-    let dir = super::ctx()?.data_dir;
+    let dir = super::local_dir()?;
     blocking(move || {
         let _guard = SETUP.try_lock().map_err(|_| "Setup is busy.")?;
         // Sign-in runs outside the sandbox, because it opens a browser. So it never starts from
@@ -449,7 +480,7 @@ pub async fn start_hermes(agentic: Option<bool>) -> R<()> {
     blocking(move || {
         let _guard = SETUP.try_lock().map_err(|_| "Setup is busy.")?;
         let a = Agent::Hermes;
-        let dir = super::ctx()?.data_dir;
+        let dir = super::local_dir()?;
         let mut gateway = GATEWAY.lock().unwrap_or_else(|p| p.into_inner());
         if let Some(child) = gateway.as_mut() {
             if child.try_wait().map_err(super::e)?.is_none() {
@@ -566,7 +597,7 @@ pub struct HermesStatus {
 #[tauri::command]
 pub async fn hermes_status() -> R<HermesStatus> {
     blocking(move || {
-        let dir = super::ctx()?.data_dir;
+        let dir = super::local_dir()?;
         let own = own_hermes();
         Ok(HermesStatus {
             installed: installed(Agent::Hermes),
@@ -591,7 +622,7 @@ pub async fn save_gemini_key(key: String) -> R<()> {
         if !gemini_key_ok(k) {
             return Err("That does not look like a Gemini API key.".into());
         }
-        let _lease = swytchflow_core::lease::Lease::take(&super::ctx()?.data_dir).map_err(super::e)?;
+        let _lease = swytchflow_core::lease::Lease::take(&super::local_dir()?).map_err(super::e)?;
         vault::secret_set(GEMINI_KEY, k).map_err(super::e)
     })
     .await
@@ -608,7 +639,7 @@ pub async fn gemini_key_status() -> R<bool> {
 #[tauri::command]
 pub async fn forget_gemini_key() -> R<()> {
     blocking(move || {
-        let _lease = swytchflow_core::lease::Lease::take(&super::ctx()?.data_dir).map_err(super::e)?;
+        let _lease = swytchflow_core::lease::Lease::take(&super::local_dir()?).map_err(super::e)?;
         vault::secret_delete(GEMINI_KEY).map_err(super::e)
     })
     .await
@@ -654,7 +685,7 @@ fn confirm(details: &str) -> R<bool> {
 #[tauri::command]
 pub async fn assistant_install(which: String) -> R<()> {
     let a = Agent::parse(&which).map_err(super::e)?;
-    let log = super::ctx()?.data_dir.join("assistant-install.log");
+    let log = super::local_dir()?.join("assistant-install.log");
     blocking(move || install(a, &log)).await
 }
 
@@ -706,6 +737,24 @@ mod tests {
         let served: std::collections::BTreeSet<String> = swytchflow_core::mcp::tools().as_array().unwrap().iter().map(|t| t["name"].as_str().unwrap().to_owned()).collect();
         let allowed: std::collections::BTreeSet<String> = TOOLS.iter().map(|t| t.to_string()).collect();
         assert_eq!(served, allowed, "a tool missing here is invisible to the agent");
+    }
+
+    #[test]
+    fn discovery_skips_relative_paths_and_never_runs_a_candidate() {
+        use std::os::unix::fs::PermissionsExt;
+        let temp = swytchflow_core::files::new_id();
+        let root = std::env::temp_dir().join(format!("sf-discover-{temp}"));
+        std::fs::create_dir(&root).unwrap();
+        let path = root.join("zeroclaw");
+        std::fs::write(&path, b"not an executable program").unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
+        assert!(candidates(std::slice::from_ref(&root)).is_empty());
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o700)).unwrap();
+        assert_eq!(candidates(&[root.clone(), root.clone()]), ["zeroclaw"]);
+        assert!(candidates(&[PathBuf::from(".")]).is_empty());
+        assert!(Agent::parse("zeroclaw").is_err());
+        std::fs::remove_file(&path).unwrap();
+        std::fs::remove_dir(root).unwrap();
     }
 
     #[test]

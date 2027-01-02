@@ -3,7 +3,7 @@
 // The app watches the CRM file and the settings and tells the window when one changes ("crm-changed"),
 // because the assistant works in the same CRM. It also says when the agent comes up or goes away
 // ("agent-health").
-use super::{blocking, ctx, e, R};
+use super::{blocking, local_dir, e, R};
 use std::sync::atomic::{AtomicBool, Ordering};
 use swytchflow_core::crm::Reminders;
 use swytchflow_core::readiness::{self, AgentState, Readiness};
@@ -12,13 +12,13 @@ use tauri::Emitter;
 
 #[tauri::command]
 pub async fn app_settings() -> R<Settings> {
-    blocking(|| Ok(Settings::load(&ctx()?.data_dir))).await
+    blocking(|| Ok(Settings::load(&local_dir()?))).await
 }
 
 #[tauri::command]
 pub async fn save_app_settings(app: tauri::AppHandle, agent: Option<String>, mode: Option<String>) -> R<Settings> {
     blocking(move || {
-        let s = Settings::update(&ctx()?.data_dir, agent.as_deref(), mode.as_deref()).map_err(e)?;
+        let s = Settings::update(&local_dir()?, agent.as_deref(), mode.as_deref()).map_err(e)?;
         let _ = app.emit("agent-health", readiness::agent_state(&s));
         Ok(s)
     })
@@ -27,7 +27,7 @@ pub async fn save_app_settings(app: tauri::AppHandle, agent: Option<String>, mod
 
 #[tauri::command]
 pub async fn save_reminders(reminders: Reminders) -> R<Settings> {
-    blocking(move || Settings::set_reminders(&ctx()?.data_dir, reminders).map_err(e)).await
+    blocking(move || Settings::set_reminders(&local_dir()?, reminders).map_err(e)).await
 }
 
 /// Show one now, so the person sees whether this computer lets it through.
@@ -38,7 +38,7 @@ pub async fn test_reminder() -> R<()> {
 
 #[tauri::command]
 pub async fn readiness() -> R<Readiness> {
-    blocking(|| Ok(readiness::check(&ctx()?.data_dir))).await
+    blocking(|| Ok(readiness::check(&local_dir()?))).await
 }
 
 /// How often the watched files are compared, and every how many rounds the agent's port is tried.
@@ -55,14 +55,14 @@ pub fn watch(app: tauri::AppHandle) {
             let mut last_health = None;
             let mut round = 0u32;
             loop {
-                if let Ok(c) = ctx() {
-                    let sig = readiness::signature(&c.data_dir);
+                if let Ok(dir) = local_dir() {
+                    let sig = readiness::signature(&dir);
                     if last_files.is_some_and(|l| l != sig) {
                         let _ = app.emit("crm-changed", ());
                     }
                     last_files = Some(sig);
                     if round == 0 {
-                        let state: AgentState = readiness::agent_state(&Settings::load(&c.data_dir));
+                        let state: AgentState = readiness::agent_state(&Settings::load(&dir));
                         if last_health != Some(state) {
                             let _ = app.emit("agent-health", state);
                         }
@@ -100,9 +100,9 @@ pub fn remind() {
 }
 
 fn round() -> R<()> {
-    let c = ctx()?;
-    let rules = Settings::load(&c.data_dir).reminders;
-    let mut crm = c.crm().map_err(e)?;
+    let dir = local_dir()?;
+    let rules = Settings::load(&dir).reminders;
+    let mut crm = swytchflow_core::crm::Crm::open(&dir).map_err(e)?;
     let now = crm.clock().map_err(e)?;
     let new = crm.remind(&rules, &now).map_err(e)?;
     if rules.desktop && !new.is_empty() {

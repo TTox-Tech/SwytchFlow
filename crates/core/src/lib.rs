@@ -63,7 +63,7 @@ pub struct Ctx {
 }
 
 impl Ctx {
-    pub fn open() -> Result<Ctx> {
+    fn folders() -> Result<(PathBuf, PathBuf)> {
         let dirs = directories::ProjectDirs::from("tech", "TTox", "SwytchFlow").ok_or_else(|| anyhow!("no home folder"))?;
         let data_dir = std::env::var_os("SWYTCHFLOW_HOME").map(PathBuf::from).unwrap_or_else(|| dirs.data_dir().to_path_buf());
         let config_dir = std::env::var_os("SWYTCHFLOW_HOME").map(PathBuf::from).unwrap_or_else(|| dirs.config_dir().to_path_buf());
@@ -72,6 +72,16 @@ impl Ctx {
             restrict(d);
         }
         applog::init(&data_dir);
+        Ok((data_dir, config_dir))
+    }
+
+    /// Access local records even when the optional connection helper is missing.
+    pub fn local_dir() -> Result<PathBuf> {
+        Ok(Self::folders()?.0)
+    }
+
+    pub fn open() -> Result<Ctx> {
+        let (data_dir, config_dir) = Self::folders()?;
         let token = vault::secret_get("swytchcode-token").ok().flatten();
         Ok(Ctx {
             swy: swy::Swy { bin: swy::Swy::locate()?, project: data_dir.join("swy-project"), token, audit_dir: Some(data_dir.clone()), env: vec![] },

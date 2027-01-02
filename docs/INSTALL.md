@@ -29,3 +29,21 @@ Your records stay on the computer, so that installing again brings them back. To
 - Windows: `%APPDATA%\TTox\SwytchFlow`
 
 Make a backup in Settings first if you may need them. Without it they can't be brought back.
+
+## Set up a connection
+
+Open Settings and choose Swytchcode. An existing installation shows its version in
+Settings. Choose Use existing Swytchcode, then Sign in with browser. Finish in your
+normal browser. If it did not open, use the link in the app. Cancel stops the window
+waiting. Each connected service will need its own grant.
+
+When the program is missing, choose Install Swytchcode. SwytchFlow selects the
+Linux or Windows package for x64 or ARM64, checks the release digest, and saves a
+private executable under the app data folder in tools. You need internet and write
+access. Check again also works if IT provided the program. An administrator override
+takes precedence. A damaged bundled file needs an app repair.
+
+In Settings, Assistant, choose Hermes or OpenClaw. Confirm an existing program before
+switching. Detection checks names and file metadata. A running gateway still needs
+its own connection check. On supported Linux desktops the installer asks permission.
+Other detected tools appear for reference only. Checking again runs no model request.

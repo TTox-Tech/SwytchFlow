@@ -11,3 +11,6 @@ node_modules/
 /fuzz/coverage
 /mutants.out*
 __pycache__/
+# Notes for local tools stay on the computer they belong to.
+AGENTS.md
+CLAUDE.md

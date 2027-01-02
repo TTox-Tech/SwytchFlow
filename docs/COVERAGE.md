@@ -2,11 +2,10 @@
 
 > SwytchFlow · Design reference, edition 10. For implemented scope and later decisions see [current state](./STATE.md). [Guide](./START.md) · [Plan](./PLAN.md)
 
-Mapping baseline · local main at 57da2a28b1afad9732fd78811e23276ffb7f7e29. The reference includes 35 Markdown paths. Each line links to the proposed product counterpart. Coverage is by purpose, not a claim of identical content or implementation.
+Mapping baseline · local main at 57da2a28b1afad9732fd78811e23276ffb7f7e29. The reference includes 34 Markdown paths. Each line links to the proposed product counterpart. Coverage is by purpose, not a claim of identical content or implementation.
 
 ## Markdown equivalents
 - .github/pull_request_template.md → [Draft review template](../.github/pull_request_template.md)
-- AGENTS.md → [Change and review process](../CONTRIBUTING.md)
 - CONTRIBUTING.md → [Change and review process](../CONTRIBUTING.md)
 - README.md → [SwytchFlow](../README.md)
 - SECURITY.md → [Security reporting and support](../SECURITY.md)

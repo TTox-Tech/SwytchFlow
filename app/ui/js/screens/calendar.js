@@ -5,7 +5,7 @@ import { keep, kept } from "../state.js";
 import { done, go, place, refresh } from "../app.js";
 import { menu } from "../frame.js";
 import { taskEdit, taskIcon } from "../tasks.js";
-import { t, plural } from "../strings.js";
+import { t, plural, systemLocale } from "../strings.js";
 
 const VIEWS = ["day", "week", "month"];
 let day = null, scrolled = null, held = null;  // the chosen day, how far the hours were scrolled, what is being dragged
@@ -15,7 +15,7 @@ const phone = matchMedia("(max-width: 760px)");
 phone.addEventListener("change", () => { if (place() === "calendar") go("calendar", { focus: false }); });
 const view = () => { const v = kept("calendar") ?? "week"; return !VIEWS.includes(v) || (phone.matches && v === "week") ? "day" : v; };
 
-const FIRST = (new Intl.Locale(navigator.language).getWeekInfo?.().firstDay ?? 1) % 7;
+const FIRST = (systemLocale().getWeekInfo?.().firstDay ?? 1) % 7;
 const at = iso => new Date(`${iso}T12:00`);  // noon exists on every day, also when the clocks change
 const weekOf = iso => addDays(iso, -((at(iso).getDay() - FIRST + 7) % 7));
 const days = (from, n) => Array.from({ length: n }, (_, i) => addDays(from, i));

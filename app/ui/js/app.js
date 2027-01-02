@@ -9,7 +9,7 @@ import contacts from "./screens/contacts.js";
 import companies from "./screens/companies.js";
 import deals from "./screens/deals.js";
 import approvals from "./screens/approvals.js";
-import assistant, { newChat } from "./screens/assistant.js";
+import assistant, { newChat, leaveFocus } from "./screens/assistant.js";
 import apps from "./screens/apps.js";
 import settings from "./screens/settings.js";
 import bring, { begin } from "./screens/import.js";
@@ -26,6 +26,7 @@ export const place = () => current;
 export async function go(name, opts = {}) {
   const screen = SCREENS[name];
   if (!screen) return;
+  leaveFocus();
   current = name;
   shown = opts;
   // The screen lives in the address, so a reload (F5, Ctrl+R) comes back here.
@@ -104,6 +105,10 @@ document.addEventListener("keydown", ev => {
     return go("assistant").then(() => $("#main textarea")?.focus());
   }
   if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && "kj".includes(ev.key.toLowerCase())) { ev.preventDefault(); return ev.key.toLowerCase() === "k" ? find() : panel(); }
+  if (ev.key === "Escape" && $("#app").classList.contains("agent-view") && !$("[popover]:popover-open")) {
+    ev.preventDefault();
+    return $(".viewtoggle[aria-pressed=true]")?.click();
+  }
   if (ev.key === "Escape" && docked() && !$("[popover]:popover-open")) return close();
   if (ev.key === "?" && !typing) { ev.preventDefault(); showShortcuts(); }
 });

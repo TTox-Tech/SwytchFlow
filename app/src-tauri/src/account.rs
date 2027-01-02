@@ -16,6 +16,21 @@ pub(crate) async fn clear_token() -> R<()> {
     blocking(|| vault::secret_delete("swytchcode-token").map_err(e)).await
 }
 
+/// Repair only the private copy. A broken developer override needs its owner's attention.
+#[tauri::command]
+pub(crate) async fn install_swytchcode() -> R<()> {
+    blocking(|| {
+        if std::env::var_os("SWYTCHFLOW_SWY").is_some() {
+            return Err("An administrator selected a specific Swytchcode program.".into());
+        }
+        if swytchflow_core::diagnostics::swy_version().is_some() {
+            return Ok(());
+        }
+        swytchflow_core::swy::Swy::install_private()
+            .map_err(|_| "Could not verify and install Swytchcode.".to_string())
+    }).await
+}
+
 /// No pending login means the device already has a session.
 #[derive(Serialize)]
 pub(crate) struct PendingLogin {

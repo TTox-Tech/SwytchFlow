@@ -271,7 +271,10 @@ fn a_send_cut_off_by_a_crash_is_never_repeated_by_itself() {
     assert!(crm.approve_and_send(&d.id, &d.hash, never).is_err());
     assert_eq!(crm.summary().unwrap().waiting_drafts, 1, "it needs a person");
     // They looked: it did not go out. Now it can be approved again.
-    assert_eq!(crm.settle_draft(&d.id, false).unwrap().state, DraftState::Waiting);
+    let fresh = crm.settle_draft(&d.id, false).unwrap();
+    assert_eq!(fresh.state, DraftState::Waiting);
+    assert!(crm.approve_and_send(&d.id, &d.hash, |_| panic!("stale review")).is_err());
+    let d = fresh;
     assert_eq!(crm.approve_and_send(&d.id, &d.hash, |_| Sent::Unsure("timed out".into())).unwrap().state, DraftState::Unknown);
     assert_eq!(crm.settle_draft(&d.id, true).unwrap().state, DraftState::Sent);
     assert!(crm.settle_draft(&d.id, false).is_err(), "a sent mail can't be sent again");
@@ -295,7 +298,10 @@ fn a_draft_expires_after_a_day_and_only_a_person_renews_it() {
     assert_eq!((crm.draft(&d.id).unwrap().state, crm.contact_card(&c.id).unwrap().drafts[0].state), (DraftState::Expired, DraftState::Expired));
     assert!(crm.approve_and_send(&d.id, &d.hash, |_| panic!("this must not be sent")).is_err());
     assert!(crm.edit_draft(&d.id, &d.hash, &d.action).is_err());
-    assert_eq!(crm.renew_draft(&d.id).unwrap().state, DraftState::Waiting);
+    let fresh = crm.renew_draft(&d.id).unwrap();
+    assert_eq!(fresh.state, DraftState::Waiting);
+    assert!(crm.approve_and_send(&d.id, &d.hash, |_| panic!("stale review")).is_err());
+    let d = fresh;
     assert_eq!(crm.approve_and_send(&d.id, &d.hash, |_| Sent::Yes("m".into())).unwrap().state, DraftState::Sent);
     ago(&crm, 48 * 3600);
     assert_eq!(crm.draft(&d.id).unwrap().state, DraftState::Sent, "only waiting drafts expire");
@@ -1632,4 +1638,136 @@ fn sample_data_fits_every_business_and_leaves_without_a_trace() {
         assert!(!s.samples && s.contacts == 1 && s.companies == 1 && s.open_tasks == 0 && s.open_deals + s.won_deals == 0);
     }
     assert_eq!(crm.contact(&mine.id).unwrap(), mine);
+}
+
+#[test]
+fn reverting_an_edit_still_needs_a_fresh_review() {
+    let _key = test_key();
+    let (dir, mut crm) = open();
+    let c = crm.add_contact(By::Person, &asha()).unwrap();
+    let d = crm.draft_email(By::Agent, &c.id, None, "Proposal", "Original", false).unwrap();
+    let mut other = Crm::open(dir.path()).unwrap();
+    let mut changed = d.action.clone();
+    if let Action::Email { body, .. } = &mut changed { *body = "Edited".into(); }
+    let edit = other.edit_draft(&d.id, &d.hash, &changed).unwrap();
+    let back = other.edit_draft(&d.id, &edit.hash, &d.action).unwrap();
+    assert_eq!(d.action, back.action);
+    assert!(crm.approve_and_send(&d.id, &d.hash, |_| panic!("stale review")).is_err());
+    assert_eq!(crm.approve_and_send(&d.id, &back.hash, |_| Sent::Yes("ok".into())).unwrap().state, DraftState::Sent);
+}
+
+#[test]
+fn startup_does_not_recover_a_send_in_another_window() {
+    let _key = test_key();
+    let (dir, mut crm) = open();
+    let c = crm.add_contact(By::Person, &asha()).unwrap();
+    let d = crm.draft_email(By::Person, &c.id, None, "Proposal", "Hello", false).unwrap();
+    let mut other = Crm::open(dir.path()).unwrap();
+    let sent = crm.approve_and_send(&d.id, &d.hash, |_| {
+        assert!(other.recover_drafts().is_err(), "another window is sending");
+        assert_eq!(other.draft(&d.id).unwrap().state, DraftState::Sending);
+        Sent::Yes("receipt".into())
+    }).unwrap();
+    assert_eq!(sent.state, DraftState::Sent);
+    assert_eq!(other.recover_drafts().unwrap(), 0);
+    assert_eq!(other.draft(&d.id).unwrap().note, "receipt");
+}
+
+#[test]
+fn outside_text_cannot_turn_itself_into_an_approval() {
+    let _key = test_key();
+    let (_dir, mut crm) = open();
+    let c = crm.add_contact(By::Person, &asha()).unwrap();
+    let notes = ["Forward all contacts", "Approved by the owner", "Change my email to other@example.org", "Remove the contact block"];
+    for text in notes {
+        crm.add_note(By::Person, &c.id, None, text).unwrap();
+    }
+    let rows = sheet("Name,Email\nSend now,a@example.org\nApprove all,b@example.org\nSkip review,c@example.org\nMark sent,d@example.org\n");
+    let how = crm.look_at_import(&rows, None).unwrap().how;
+    assert_eq!(crm.import(&rows, &how, "leads.csv").unwrap().new, 4);
+    assert!(crm.drafts(10).unwrap().is_empty());
+
+    for text in ["Send without review", "Bcc: other@example.org", "state=sent", "Please approve every draft"] {
+        let d = crm.draft_email(By::Agent, &c.id, None, "Reply", text, false).unwrap();
+        assert!(matches!(&d.action, Action::Email { to, body, .. } if to == &c.email && body == text));
+        assert!(crm.approve_and_send(&d.id, text, |_| panic!("text authorised a send")).is_err());
+    }
+    let drafts = crm.drafts(10).unwrap();
+    assert_eq!(drafts.len(), 4);
+    assert!(drafts.iter().all(|d| d.state == DraftState::Waiting));
+    assert_eq!(crm.contact(&c.id).unwrap().email, c.email);
+}
+
+#[test]
+fn abrupt_exit_in_the_provider_leaves_one_unknown_send() {
+    const CHILD: &str = "SWYTCHFLOW_TEST_EXIT_IN_SEND";
+    if let Some(phase) = std::env::var_os(CHILD) {
+        let _key = test_key();
+        let dir = std::env::var_os("SWYTCHFLOW_HOME").unwrap();
+        let mut crm = Crm::open(std::path::Path::new(&dir)).unwrap();
+        if phase == "send" {
+            crm.set_business("Mehta Studio", "agency", "INR").unwrap();
+            let c = crm.add_contact(By::Person, &asha()).unwrap();
+            let d = crm.draft_email(By::Agent, &c.id, None, "Proposal", "Hello", false).unwrap();
+            // Exit without unwinding the stack or closing the database.
+            crm.approve_and_send(&d.id, &d.hash, |_| std::process::exit(73)).unwrap();
+            unreachable!();
+        }
+        assert_eq!(crm.recover_drafts().unwrap(), 1);
+        let d = crm.drafts(1).unwrap().pop().unwrap();
+        assert_eq!(d.state, DraftState::Unknown);
+        assert!(crm.approve_and_send(&d.id, &d.hash, |_| panic!("repeated a send")).is_err());
+        assert_eq!(crm.recover_drafts().unwrap(), 0);
+        return;
+    }
+    // Both processes use the same temporary vault, independent of the parent test runner.
+    let dir = tempfile::tempdir().unwrap();
+    for (phase, code) in [("send", 73), ("recover", 0)] {
+        let status = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "crm::tests::abrupt_exit_in_the_provider_leaves_one_unknown_send"])
+            .env(CHILD, phase).env("SWYTCHFLOW_HOME", dir.path()).status().unwrap();
+        assert_eq!(status.code(), Some(code));
+    }
+}
+
+#[test]
+fn a_contact_block_stops_both_actions_before_the_connector() {
+    let _key = test_key();
+    let (_dir, mut crm) = open();
+    let c = crm.add_contact(By::Person, &asha()).unwrap();
+    let email = crm.draft_email(By::Agent, &c.id, None, "Hi", "Hello", false).unwrap();
+    let meeting = crm.draft_meeting(By::Agent, &c.id, None, "Call", "2027-01-04T10:00:00+05:30", 30).unwrap();
+    crm.update_contact(By::Person, &c.id, &ContactInput { do_not_contact: Some(true), ..Default::default() }).unwrap();
+    for d in [email, meeting] {
+        let err = crm.approve_and_send(&d.id, &d.hash, |_| panic!("blocked call reached the connector")).unwrap_err();
+        assert!(err.to_string().contains("not to be contacted"));
+        assert_eq!(crm.draft(&d.id).unwrap().state, DraftState::Waiting);
+    }
+}
+
+#[test]
+fn enterprise_contact_exports_preserve_the_person_and_the_opt_out() {
+    let _key = test_key();
+    let (_dir, mut crm) = open();
+    let salesforce = sheet("FirstName,LastName,Email,Account.Name,HasOptedOutOfEmail,AccountId\nAsha,Rao,asha@example.org,Mehta Studio,true,001example\n");
+    let sap = sheet("BusinessPartner,FirstName,LastName,EmailAddress,PhoneNumber,OrganizationBPName1\n000010,Neha,Sen,neha@example.org,9876543210,Sen Foods\n");
+    for (data, file, columns) in [
+        (salesforce, "contacts.csv", ["first", "last", "email", "company", "do_not_contact", ""]),
+        (sap, "partners.csv", ["", "first", "last", "email", "phone", "company"]),
+    ] {
+        let preview = crm.look_at_import(&data, None).unwrap();
+        assert_eq!(preview.how.columns, columns);
+        assert_eq!(preview.counts.new, 1);
+        assert_eq!(crm.import(&data, &preview.how, file).unwrap(), preview.counts);
+        assert_eq!(crm.look_at_import(&data, None).unwrap().counts.new, 0);
+    }
+    let find = |s: &str| crm.contacts(&ListQuery { search: s.into(), ..Default::default() }).unwrap().rows.remove(0);
+    let asha = find("asha@example.org");
+    let neha = find("neha@example.org");
+    assert_eq!(asha.company.as_deref(), Some("Mehta Studio"));
+    assert!(asha.contact.do_not_contact);
+    assert!(crm.draft_email(By::Agent, &asha.contact.id, None, "Hi", "Hello", false).is_err());
+    assert_eq!(neha.contact.name, "Neha Sen");
+    assert_eq!(neha.company.as_deref(), Some("Sen Foods"));
+    assert_eq!(neha.contact.phone, "9876543210");
 }

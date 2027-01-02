@@ -2,7 +2,7 @@
 import { el, button, busy, quiet } from "../ui.js";
 import { S } from "../state.js";
 import { go, start } from "../app.js";
-import { t } from "../strings.js";
+import { t, systemLocale } from "../strings.js";
 
 /** A page of its own in the middle of the window. */
 export const page = (title, text, ...body) => el("div", { className: "setup" }, el("div", { className: "wordmark", role: "img", ariaLabel: "SwytchFlow" }),
@@ -23,7 +23,7 @@ export function businessFields() {
   const name = el("input", { type: "text", value: now?.name ?? "", maxLength: 120, autocomplete: "organization" });
   const kind = el("select", {}, ...S.crm.templates.map(x => el("option", { value: x.id, selected: x.id === now?.template }, x.name)));
   // At the first start, the money of the country this computer is set to.
-  const usual = now?.currency ?? { IN: "INR", GB: "GBP" }[new Intl.Locale(navigator.language).region] ?? "USD";
+  const usual = now?.currency ?? { IN: "INR", GB: "GBP" }[systemLocale().region] ?? "USD";
   const currency = el("select", {}, ...S.crm.currencies.map(c => el("option", { value: c, selected: c === usual }, t(`currency.${c}`))));
   const stages = el("small", {});
   const paint = () => { const x = S.crm.templates.find(k => k.id === kind.value); stages.textContent = t("business.stages", { stages: [...x.stages, x.won].join(" → ") }); };
