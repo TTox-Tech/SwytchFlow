@@ -54,13 +54,17 @@ jobs:
           path: ~/.tools/osv-scanner
           key: osv-scanner-2.7.1-${{ runner.os }}-${{ runner.arch }}
       - run: test -x ~/.tools/osv-scanner/osv-scanner || GOBIN=~/.tools/osv-scanner go install github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.7.1
-      # The accepted advisories are about crates that no build contains. Fail when that stops being true.
+      # Reject the retired async keyring path even if it returns as an optional dependency.
       - run: |
-          for crate in zbus zbus_names zvariant zvariant_derive; do
-            used=$(cargo tree --locked --workspace --target all --edges all --invert "$crate" --quiet)
-            test -z "$used" || { echo "$crate is compiled now:"; echo "$used"; exit 1; }
-          done
-      # Non-zero on any finding and on any lookup error (fails closed).
+          python3 - <<'PYTHON'
+          import tomllib
+          from pathlib import Path
+          packages = {p["name"] for p in tomllib.loads(Path("Cargo.lock").read_text())["package"]}
+          retired = packages & {"zbus", "zbus_names", "zvariant", "zvariant_derive"}
+          if retired:
+              raise SystemExit(f"Review the reintroduced dependency path: {sorted(retired)}")
+          PYTHON
+      # Scan the complete lockfile. No ignored advisory IDs.
       - run: ~/.tools/osv-scanner/osv-scanner scan source --config osv-scanner.toml --lockfile Cargo.lock
 
   sidecar:

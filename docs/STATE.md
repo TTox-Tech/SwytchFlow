@@ -31,4 +31,4 @@ What works today, how we know, and what nobody has checked. Update it when that 
 | Sending an email or booking a meeting | Not connected | An approved draft answers "Gmail is not connected yet" | |
 | Assistant tools | Works in tests | Tool tests | A long session with a real model |
 | Windows | Only the database is tested there | The `windows` job in CI | The app window |
-| Nightly security scans | Written | They run on pull requests | Nightly runs start once the workflow is on `main` |
+| Nightly security scans | Work | They run on every pull request and each night | |

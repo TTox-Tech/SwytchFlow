@@ -22,6 +22,8 @@ use rand_core::{OsRng, RngCore};
 use sha2::Sha256;
 use zeroize::Zeroizing;
 
+mod native;
+
 const SERVICE: &str = "swytchflow";
 const MAGIC_LOCAL: &[u8; 4] = b"SDV1"; // before purpose binding; still read, and used for secret files
 const MAGIC_V2: &[u8; 4] = b"SDV2"; // "SDV2" || key id (8) || nonce (24) || ciphertext; AAD = magic || key id || purpose
@@ -78,9 +80,9 @@ pub fn secret_get(name: &str) -> Result<Option<String>> {
             Err(e) => Err(e.into()),
         };
     }
-    match keyring::Entry::new(SERVICE, name)?.get_password() {
+    match native::read(name) {
         Ok(s) => Ok(Some(s)),
-        Err(keyring::Error::NoEntry) => Ok(None),
+        Err(keyring_core::Error::NoEntry) => Ok(None),
         Err(e) => Err(anyhow!("keychain: {e}")),
     }
 }
@@ -94,7 +96,7 @@ pub fn secret_set(name: &str, value: &str) -> Result<()> {
         std::fs::set_permissions(dir, std::os::unix::fs::PermissionsExt::from_mode(0o700))?;
         return crate::files::write(&path, &lock_v1(value.as_bytes())?);
     }
-    keyring::Entry::new(SERVICE, name)?.set_password(value).map_err(|e| anyhow!("keychain: {e}"))
+    native::write(name, value).map_err(|e| anyhow!("keychain: {e}"))
 }
 
 pub fn secret_delete(name: &str) -> Result<()> {
@@ -104,8 +106,8 @@ pub fn secret_delete(name: &str) -> Result<()> {
             _ => Ok(()),
         };
     }
-    match keyring::Entry::new(SERVICE, name)?.delete_credential() {
-        Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+    match native::delete(name) {
+        Ok(()) | Err(keyring_core::Error::NoEntry) => Ok(()),
         Err(e) => Err(anyhow!("keychain: {e}")),
     }
 }
