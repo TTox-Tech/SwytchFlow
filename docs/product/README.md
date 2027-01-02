@@ -1,5 +1,7 @@
 # SwytchFlow product plan
 
+[Agentic workspace and security release gates](WORKSPACE-REVIEW.md)
+
 SwytchFlow is a CRM for any business. Records stay on the owner's computer, an AI assistant can
 work in them, and nothing leaves until a person approves it.
 

@@ -530,9 +530,24 @@ function backend() {
   await shot("4-settings");
   await nav("Assistant");
   await see("What should I do?");
+  const messageBox = page.getByLabel("Message the assistant");
+  await messageBox.fill("Keep my draft when I switch");
+  await click("Go agentic");
+  assert.equal(await messageBox.inputValue(), "Keep my draft when I switch");
+  await click("Back to manual");
+  assert.equal(await messageBox.inputValue(), "Keep my draft when I switch");
+  await page.locator("#main .usage button").click();
+  await see("Remaining allowance unavailable");
+  await page.keyboard.press("Escape");
+  await see("Go agentic");
   await page.getByLabel("Message the assistant").fill("Invite Asha to a kick-off call tomorrow at 3");
   await click("Send");
   await see("I wrote an invitation for Asha Rao.");
+  await click("Go agentic");
+  await see("I wrote an invitation for Asha Rao.");
+  await shot("5-agentic");
+  await page.keyboard.press("Escape");
+  await see("Go agentic");
   await shot("5-assistant");
 
   await nav("Approvals");
@@ -781,6 +796,12 @@ function backend() {
   const dock = page.locator("#dock"), wide = () => dock.evaluate(d => d.offsetWidth);
   await see("I wrote an invitation for Asha Rao.", dock);
   await shot("8-panel");
+  await dock.getByRole("button", { name: "Go agentic" }).click();
+  assert.equal(await page.locator("#main").isVisible(), false);
+  await see("I wrote an invitation for Asha Rao.", dock);
+  await page.keyboard.press("Escape");
+  assert.equal(await page.locator("#main").isVisible(), true);
+  await see("Go agentic", dock);
   const grip = page.getByRole("separator"), before = await wide(), at = await grip.boundingBox();
   await page.mouse.move(at.x + 5, 300);
   await page.mouse.down();
