@@ -55,7 +55,7 @@ jobs:
           set -euo pipefail
           printf 'ci' | gnome-keyring-daemon --unlock --components=secrets > /dev/null
           save() { printf '%s' "$2" | secret-tool store --label=ci target default service swytchflow username "$1" application rust-keyring; }
-          save ci-keyring3 'saved by keyring 3'
+          save ci-keyring3 saved-by-keyring-3
           save ci-locked 'x'
           native() { timeout 60 cargo test --locked -p swytchflow-core --lib "vault::native::tests::$1" -- --ignored --exact; }
           native an_entry_from_keyring_3_opens_changes_and_goes
@@ -85,6 +85,6 @@ jobs:
           save-if: ${{ github.event_name != 'pull_request' }}
       - run: "cargo test --locked -p swytchflow-core --lib crm::"
       # cmdkey saves the entry under the name, and in the encoding, that keyring 3 used.
-      - run: |
-          cmdkey /generic:ci-keyring3.swytchflow /user:ci-keyring3 "/pass:saved by keyring 3"
-          cargo test --locked -p swytchflow-core --lib vault::native::tests::an_entry_from_keyring_3_opens_changes_and_goes -- --ignored --exact
+      - shell: cmd
+        run: cmdkey /generic:ci-keyring3.swytchflow /user:ci-keyring3 /pass:saved-by-keyring-3
+      - run: "cargo test --locked -p swytchflow-core --lib vault::native::tests::an_entry_from_keyring_3_opens_changes_and_goes -- --ignored --exact"

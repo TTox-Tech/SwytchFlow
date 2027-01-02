@@ -50,7 +50,7 @@ mod tests {
     #[ignore = "writes to this computer's keychain"]
     fn an_entry_from_keyring_3_opens_changes_and_goes() {
         let name = "ci-keyring3";
-        assert_eq!(read(name).unwrap(), "saved by keyring 3");
+        assert_eq!(read(name).unwrap(), "saved-by-keyring-3");
         write(name, "changed").unwrap();
         assert_eq!(read(name).unwrap(), "changed");
         delete(name).unwrap();
