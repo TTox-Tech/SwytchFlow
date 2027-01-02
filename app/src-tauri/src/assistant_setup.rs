@@ -373,7 +373,7 @@ impl Drop for FreshHome {
 // Sign-in always uses the managed profile, never the user's own ~/.hermes.
 #[tauri::command]
 pub async fn hermes_sign_in(app: tauri::AppHandle) -> R<()> {
-    let dir = super::ctx()?.data_dir;
+    let dir = super::local_dir()?;
     blocking(move || {
         let _guard = SETUP.try_lock().map_err(|_| "Setup is busy.")?;
         // Sign-in runs outside the sandbox, because it opens a browser. So it never starts from
@@ -480,7 +480,7 @@ pub async fn start_hermes(agentic: Option<bool>) -> R<()> {
     blocking(move || {
         let _guard = SETUP.try_lock().map_err(|_| "Setup is busy.")?;
         let a = Agent::Hermes;
-        let dir = super::ctx()?.data_dir;
+        let dir = super::local_dir()?;
         let mut gateway = GATEWAY.lock().unwrap_or_else(|p| p.into_inner());
         if let Some(child) = gateway.as_mut() {
             if child.try_wait().map_err(super::e)?.is_none() {
@@ -597,7 +597,7 @@ pub struct HermesStatus {
 #[tauri::command]
 pub async fn hermes_status() -> R<HermesStatus> {
     blocking(move || {
-        let dir = super::ctx()?.data_dir;
+        let dir = super::local_dir()?;
         let own = own_hermes();
         Ok(HermesStatus {
             installed: installed(Agent::Hermes),
@@ -622,7 +622,7 @@ pub async fn save_gemini_key(key: String) -> R<()> {
         if !gemini_key_ok(k) {
             return Err("That does not look like a Gemini API key.".into());
         }
-        let _lease = swytchflow_core::lease::Lease::take(&super::ctx()?.data_dir).map_err(super::e)?;
+        let _lease = swytchflow_core::lease::Lease::take(&super::local_dir()?).map_err(super::e)?;
         vault::secret_set(GEMINI_KEY, k).map_err(super::e)
     })
     .await
@@ -639,7 +639,7 @@ pub async fn gemini_key_status() -> R<bool> {
 #[tauri::command]
 pub async fn forget_gemini_key() -> R<()> {
     blocking(move || {
-        let _lease = swytchflow_core::lease::Lease::take(&super::ctx()?.data_dir).map_err(super::e)?;
+        let _lease = swytchflow_core::lease::Lease::take(&super::local_dir()?).map_err(super::e)?;
         vault::secret_delete(GEMINI_KEY).map_err(super::e)
     })
     .await
@@ -685,7 +685,7 @@ fn confirm(details: &str) -> R<bool> {
 #[tauri::command]
 pub async fn assistant_install(which: String) -> R<()> {
     let a = Agent::parse(&which).map_err(super::e)?;
-    let log = super::ctx()?.data_dir.join("assistant-install.log");
+    let log = super::local_dir()?.join("assistant-install.log");
     blocking(move || install(a, &log)).await
 }
 

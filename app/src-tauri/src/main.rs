@@ -45,6 +45,11 @@ fn runtime() -> std::io::Result<tokio::runtime::Runtime> {
 pub(crate) async fn blocking<T: Send + 'static>(work: impl FnOnce() -> R<T> + Send + 'static) -> R<T> {
     tauri::async_runtime::spawn_blocking(work).await.map_err(e)?
 }
+// Local records, reminders and setup must work even if the connector is absent.
+fn local_dir() -> R<std::path::PathBuf> {
+    Ctx::local_dir().map_err(e)
+}
+
 fn ctx() -> R<Ctx> {
     Ctx::open().map_err(e)
 }
