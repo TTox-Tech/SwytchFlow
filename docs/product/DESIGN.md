@@ -4,8 +4,7 @@ The owner approved mockup A, "Desk", on 28 December 2026. This page says what th
 it. Pictures and behaviour are in the mockup itself.
 
 **Open it:** serve [mockup/](mockup/) with any static server, for example
-`python3 -m http.server -d docs/product/mockup`, and open the address it prints. The owner also has a
-[private link](https://claude.ai/artifact/4nakkvZWTNYsBsxM5Lezv4).
+`python3 -m http.server -d docs/product/mockup`, and open the address it prints.
 
 It is a drawing that can be clicked. All data is made up, and nothing is sent or connected. The agent
 jobs, phone pairing and sign-in are staged.
@@ -18,7 +17,7 @@ jobs, phone pairing and sign-in are staged.
   online.
 - The assistant panel can be made wider or narrower. It is never a fixed width.
 - A "Go agentic" button opens the complete agentic view.
-- It must look mature and must not look machine-made. Navigation should be familiar and easy to guess.
+- It must look mature. Navigation should be familiar and easy to guess.
 
 Everything else on this page is our choice within that, and the owner can change it.
 
@@ -111,7 +110,7 @@ the same page.
 
 ## 7. Where the app must differ from the mockup
 
-The mockup is not production code. [STANDARDS.md](STANDARDS.md) wins on each of these:
+The mockup is not production code. The app differs from it on each of these:
 
 - **Outside text:** the mockup builds pages from HTML strings. The app shows outside text with
   `textContent` only.

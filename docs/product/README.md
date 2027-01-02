@@ -16,13 +16,11 @@ offline pilot in `src/`, `ui/` and `examples/` is no longer built.
 | [TICKETS.md](TICKETS.md) | Every phase, sprint, ticket and sub-task. One sub-task is one commit |
 | [FEATURES.md](FEATURES.md) | Every feature: built, half built or missing, and its sprint |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Modules, data design, algorithms, the no N+1 rules and speed budgets |
-| [STANDARDS.md](STANDARDS.md) | Coding, commit and review rules, taken from SwytchDrive |
 | [CREATOR-OS.md](CREATOR-OS.md) | One campaign posted to Instagram, YouTube, LinkedIn and X, each in its own format |
 | [APPS.md](APPS.md) | How Gmail, Calendar, Slack, payments and WhatsApp connect, and the rules by country |
 
 ## How work is sized
 
-- A sprint fits one 5-hour usage window, or two at most.
 - A ticket is a feature a person can try. It has a "Done when" check.
 - A sub-task is one atomic commit.
 - Each sprint is one pull request. The next sprint starts when its tests pass. Only the owner merges.
