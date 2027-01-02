@@ -184,6 +184,7 @@ function backend() {
 
 (async () => {
   const server = http.createServer((req, res) => {
+    if (req.url === "/favicon.ico") { res.writeHead(204); return res.end(); }
     const file = path.join(UI, req.url === "/" ? "index.html" : decodeURIComponent(req.url.split("?")[0]));
     if (!file.startsWith(UI) || !fs.existsSync(file)) { res.writeHead(404); return res.end(); }
     res.writeHead(200, { "Content-Type": TYPES[path.extname(file)] ?? "application/octet-stream", "Content-Security-Policy": CSP });
@@ -191,7 +192,7 @@ function backend() {
   }).listen(0, "127.0.0.1");
   await new Promise(r => server.once("listening", r));
   const browser = await chromium.launch();
-  const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, hasTouch: true, deviceScaleFactor: SHOTS ? 2 : 1 });
+  const page = await browser.newPage({ locale: "en-US", viewport: { width: 1280, height: 800 }, hasTouch: true, deviceScaleFactor: SHOTS ? 2 : 1 });
   page.setDefaultTimeout(5000);
   require.main.page = page;
   const problems = [];
@@ -221,7 +222,18 @@ function backend() {
   const see = (what, where = page.locator("#main")) => where.getByText(what).first().waitFor();
   const last = cmd => page.evaluate(c => window.calls.filter(x => x[0] === c).at(-1)?.[1], cmd);
 
-  await page.goto(`http://127.0.0.1:${server.address().port}/`);
+  const base = `http://127.0.0.1:${server.address().port}/`;
+  // Linux WebKit can report a system locale that Intl.Locale rejects.
+  await page.addInitScript(() => {
+    const language = new URLSearchParams(location.search).get("language");
+    if (language) Object.defineProperty(navigator, "language", { value: language });
+  });
+  for (const [language, currency] of [["C", "USD"], ["en-IN", "INR"], ["en-GB", "GBP"]]) {
+    await page.goto(base + "index.html?language=" + language);
+    await see("Tell us about your business");
+    assert.equal(await page.getByLabel("Currency").inputValue(), currency);
+  }
+  await page.goto(base);
   await see("Tell us about your business");
   await click("Open SwytchFlow");
   await see("Enter the name of your business.");
