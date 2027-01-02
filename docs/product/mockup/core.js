@@ -301,5 +301,4 @@ document.addEventListener("drop", e => { const c = e.target.closest?.("[data-dro
 const tip = e => { const t = e.target.closest?.("[data-tip]"), b = $("#tip"); if (!t) return b.hidden = true; b.textContent = t.dataset.tip; b.hidden = false; const r = t.getBoundingClientRect(); b.style.left = Math.max(6, Math.min(r.left + r.width / 2 - b.offsetWidth / 2, innerWidth - b.offsetWidth - 6)) + "px"; b.style.top = (r.top > 40 ? r.top - b.offsetHeight - 6 : r.bottom + 6) + "px"; };
 document.addEventListener("pointerover", tip); document.addEventListener("focusin", e => e.target.matches(":focus-visible") && tip(e)); document.addEventListener("pointerdown", () => $("#tip").hidden = true);
 addEventListener("popstate", () => { S.r = location.hash.slice(1) || "today"; if (!MOD[split(S.r)[0]]) S.r = "today"; S.nav = 1; shut(); render(); });
-const boot = d => { if (d?.db) Object.assign(S, d); const h = location.hash.slice(1); if (MOD[split(h)[0]]) S.r = h; window.claude?.hot?.snapshot?.(() => ({ db: S.db, r: S.r, f: S.f, ob: S.ob, tabs: S.tabs, dock: S.dock })); render(); };
-const start = () => window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
+const start = () => { const h = location.hash.slice(1); if (MOD[split(h)[0]]) S.r = h; render(); };
