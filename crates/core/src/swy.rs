@@ -410,7 +410,7 @@ impl Swy {
             return Err(SwyError::Truncated);
         }
         match out.status.code() {
-            Some(0) => parse_response(&stdout).map_err(SwyError::Other),
+            Some(0) => parse_response(tool, &stdout).map_err(SwyError::Other),
             Some(6) => Err(match retry_after(&stdout, &stderr) {
                 Some(secs) => SwyError::Wait(msg(), secs),
                 None => SwyError::Blocked(msg()),
@@ -740,12 +740,28 @@ impl Drop for BodyFile {
 pub const EMPTY_ANSWER: &str = "swy returned an empty answer";
 
 /// swy --json wraps the provider response. Accept the common shapes.
-fn parse_response(stdout: &str) -> Result<Value> {
+fn parse_response(tool: &str, stdout: &str) -> Result<Value> {
     if stdout.trim().is_empty() {
         return Err(anyhow!(EMPTY_ANSWER));
     }
     let v: Value = serde_json::from_str(stdout.trim()).context("swy returned non-JSON output")?;
-    for key in ["data", "body", "response", "result"] {
+    let wrappers = ["data", "body", "response", "result"];
+    // A write may have reached Gmail even if the CLI lost part of the receipt.
+    // Check the envelope before unwrapping it. Only keep the provider message ID.
+    if tool == "gmail.user.send.create1" {
+        let mut bodies = wrappers.iter().filter_map(|key| v.get(*key));
+        let body = bodies.next().context("Missing Gmail response")?;
+        let id = body["id"].as_str().unwrap_or_default();
+        anyhow::ensure!(
+            v["status_code"].as_u64().is_some_and(|code| (200..300).contains(&code))
+                && bodies.next().is_none() && v.get("error").is_none() && body.get("error").is_none()
+                && !id.is_empty() && id.len() <= 256
+                && id.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_')),
+            "Gmail send outcome unknown. Check Sent before trying again."
+        );
+        return Ok(serde_json::json!({ "id": id }));
+    }
+    for key in wrappers {
         if let Some(inner) = v.get(key) {
             if inner.is_object() || inner.is_array() {
                 return Ok(inner.clone());
@@ -1049,9 +1065,28 @@ mod tests {
     }
 
     #[test]
+    fn gmail_needs_both_acceptance_and_a_message_id() {
+        let send = "gmail.user.send.create1";
+        for bad in [
+            r#"{"status_code":403,"data":{"id":"a"}}"#,
+            r#"{"status_code":500,"data":{"id":"a"}}"#,
+            r#"{"status_code":200,"data":{"threadId":"a"}}"#,
+            r#"{"status_code":200,"data":{"id":" "}}"#,
+            r#"{"status_code":200,"data":{"error":{},"id":"a"}}"#,
+            r#"{"status_code":200,"error":{},"data":{"id":"a"}}"#,
+            r#"{"data":{"id":"a"}}"#,
+            r#"{"status_code":200,"data":{"id":"a"},"body":{"id":"b"}}"#,
+        ] {
+            assert!(parse_response(send, bad).is_err(), "{bad}");
+        }
+        let receipt = parse_response(send, r#"{"status_code":200,"data":{"id":"abc123","threadId":"b"}}"#).unwrap();
+        assert_eq!(receipt, serde_json::json!({"id":"abc123"}));
+    }
+
+    #[test]
     fn unwraps_common_shapes() {
-        assert_eq!(parse_response(r#"{"status_code":200,"data":{"a":1}}"#).unwrap()["a"], 1);
-        assert_eq!(parse_response(r#"{"body":"{\"a\":2}"}"#).unwrap()["a"], 2);
-        assert_eq!(parse_response(r#"{"a":3}"#).unwrap()["a"], 3);
+        assert_eq!(parse_response("other", r#"{"status_code":200,"data":{"a":1}}"#).unwrap()["a"], 1);
+        assert_eq!(parse_response("other", r#"{"body":"{\"a\":2}"}"#).unwrap()["a"], 2);
+        assert_eq!(parse_response("other", r#"{"a":3}"#).unwrap()["a"], 3);
     }
 }
