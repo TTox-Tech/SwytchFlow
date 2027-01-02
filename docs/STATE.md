@@ -47,6 +47,8 @@ This did not test delivery of a desktop notification or a physical phone.
 | Approvals with a 24-hour limit | Each edit, renewal or return to review needs a fresh decision (S-7) | Store tests for stale reviews, including reverting an edit | Real provider send |
 | Recovery during a send | A second window cannot recover a live send (S-8) | Two database connections and a send callback | Live provider and second desktop process |
 | Sending an email or booking a meeting | Not connected | An approved draft answers "Gmail is not connected yet" | |
+| Desktop setup | Existing Swytchcode or a verified private download. Hermes and OpenClaw reuse prompt. Other tools listed only | Linux x64 archive matched the sidecar byte for byte. Browser checks with a test backend | Real OAuth, Windows, ARM and live agent calls |
+| Enterprise contact files | Salesforce opt-out (S-9) and SAP person columns in the import preview | Encrypted store checks with synthetic exports and opt-out | Live tenants and customer files |
 | Assistant tools | Works in tests | Tool tests | A long session with a real model |
 | Windows | Only the database is tested there | The `windows` job in CI | The app window |
 | Nightly security scans | Work | They run on every pull request and each night | |

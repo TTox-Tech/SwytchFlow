@@ -11,8 +11,12 @@ fn name(a: Agent) -> &'static str {
 }
 
 fn found(a: Agent, dirs: impl Iterator<Item = PathBuf>) -> bool {
+    executable(name(a), dirs)
+}
+
+fn executable(program: &str, dirs: impl Iterator<Item = PathBuf>) -> bool {
     dirs.filter(|d| d.is_absolute()).any(|dir| {
-        let path = dir.join(name(a));
+        let path = dir.join(program);
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
@@ -31,6 +35,33 @@ const BUNDLED_HERMES: &str = "/opt/hermes/venv/bin/hermes";
 
 fn bundled(a: Agent) -> bool {
     a == Agent::Hermes && demo_home() && Path::new(BUNDLED_HERMES).is_file()
+}
+
+// A file name is a hint only. Never start a program or read its profile during discovery.
+const PROGRAMS: &[&str] = &[
+    "hermes", "openclaw", "zeroclaw", "nemoclaw", "codex", "claude", "opencode",
+    "gemini", "goose", "aider", "copilot", "cursor-agent", "qwen", "kiro-cli", "ollama",
+];
+
+fn candidates(dirs: &[PathBuf]) -> Vec<&'static str> {
+    PROGRAMS.iter().copied().filter(|p| executable(p, dirs.iter().cloned())).collect()
+}
+
+#[tauri::command]
+pub async fn assistant_programs() -> R<Vec<&'static str>> {
+    blocking(|| {
+        let path = std::env::var_os("PATH").unwrap_or_default();
+        let mut dirs: Vec<_> = std::env::split_paths(&path).filter(|d| d.is_absolute()).collect();
+        if let Some(home) = std::env::var_os("HOME").map(PathBuf::from).filter(|p| p.is_absolute()) {
+            for dir in [".local/bin", ".npm-global/bin", ".opencode/bin", ".cargo/bin"] {
+                dirs.push(home.join(dir));
+            }
+        }
+        if let Some(roaming) = std::env::var_os("APPDATA") {
+            dirs.push(PathBuf::from(roaming).join("npm"));
+        }
+        Ok(candidates(&dirs))
+    }).await
 }
 
 fn installed(a: Agent) -> bool {
@@ -706,6 +737,24 @@ mod tests {
         let served: std::collections::BTreeSet<String> = swytchflow_core::mcp::tools().as_array().unwrap().iter().map(|t| t["name"].as_str().unwrap().to_owned()).collect();
         let allowed: std::collections::BTreeSet<String> = TOOLS.iter().map(|t| t.to_string()).collect();
         assert_eq!(served, allowed, "a tool missing here is invisible to the agent");
+    }
+
+    #[test]
+    fn discovery_skips_relative_paths_and_never_runs_a_candidate() {
+        use std::os::unix::fs::PermissionsExt;
+        let temp = swytchflow_core::files::new_id();
+        let root = std::env::temp_dir().join(format!("sf-discover-{temp}"));
+        std::fs::create_dir(&root).unwrap();
+        let path = root.join("zeroclaw");
+        std::fs::write(&path, b"not an executable program").unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
+        assert!(candidates(std::slice::from_ref(&root)).is_empty());
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o700)).unwrap();
+        assert_eq!(candidates(&[root.clone(), root.clone()]), ["zeroclaw"]);
+        assert!(candidates(&[PathBuf::from(".")]).is_empty());
+        assert!(Agent::parse("zeroclaw").is_err());
+        std::fs::remove_file(&path).unwrap();
+        std::fs::remove_dir(root).unwrap();
     }
 
     #[test]

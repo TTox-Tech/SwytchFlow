@@ -2,6 +2,14 @@
 
 What we protect, from whom, and which guard does it. A guard without a test is marked.
 
+## Setup on a desktop
+
+| Risk | Guard | Evidence |
+|---|---|---|
+| A download supplies a different program | Fixed package, HTTPS, no redirects, release SHA-512 before extraction, bounded regular file and atomic replacement | Installer tests and an opt-in release comparison |
+| An assistant name starts a program during discovery | Only check fixed names in absolute folders. Require a choice before switching to a detected assistant | Discovery and window tests |
+| A Salesforce export hides an opt-out | Map HasOptedOutOfEmail to the contact block when importing | Enterprise import test |
+
 ## What we protect
 
 1. Customers' names, addresses, notes and deals.

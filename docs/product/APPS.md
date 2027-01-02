@@ -88,3 +88,27 @@ See [Google's send endpoint](https://developers.google.com/workspace/gmail/api/r
 
 The installed method definitions, the Google permissions its Gmail connection asks for, WhatsApp prices
 per country, and Stripe and Razorpay test keys through Swytchcode.
+
+## First desktop setup
+
+Settings checks the installed helper and account. The owner chooses browser login.
+A missing tool can be downloaded from npm after a click. Release builds and the
+repair command share scripts/swy-pins.json. The system browser holds the sign-in.
+Swytchcode sign-in alone gives no access to Gmail, Salesforce or SAP.
+
+## Enterprise contact files
+
+Apps opens the local importer for Salesforce Contacts and SAP S/4HANA person rows.
+Review the field mapping and the proposed counts before saving. A Salesforce
+HasOptedOutOfEmail flag maps to a conservative contact block. If filling existing
+records is off, matching existing people stay untouched. For SAP use a person file
+with an email column joined by the source administrator. OrganizationBPName1
+can label the company. Source IDs are not email addresses or merge keys.
+No tenant connection is configured yet.
+
+Before enabling a live route, bind the organisation and account to the selected
+workspace. Start with a Salesforce test organisation and an SAP test system.
+Use a fixed approved host, minimum read permissions and a preview of the selected
+fields. Keep tenant IDs separate and stop on a workspace change. Confirm the API
+version, pagination, limits, revocation and stable record IDs against each system.
+Any later external change needs an outbox review and a provider receipt.

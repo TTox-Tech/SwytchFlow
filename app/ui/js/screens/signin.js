@@ -30,10 +30,28 @@ export default {
 
     const first = () => !S.doctor?.cli ? noCli() : S.doctor.session && S.doctor.token ? choose() : signedIn(S.doctor) ? prepare(null) : signIn();
 
-    const noCli = () => show("setup.cliTitle", t("setup.cliText"), el("code", {}, "npm i -g swytchcode"),
-      button(t("setup.cliAgain"), ev => busy(ev.currentTarget, async () => { await refresh(); first(); }), { primary: true }), back());
+    const noCli = () => {
+      const status = el("p", { role: "status", className: "small" });
+      const retry = async () => {
+        await refresh();
+        if (main.isConnected) first();
+      };
+      const install = async () => {
+        status.textContent = t("setup.installing");
+        try { await quiet("install_swytchcode"); }
+        catch { status.textContent = t("setup.installFailed"); return; }
+        await refresh();
+        if (!main.isConnected) return;
+        if (!S.doctor?.cli) { status.textContent = t("setup.installBlocked"); return; }
+        first();
+      };
+      show("setup.cliTitle", t("setup.cliText"), el("p", { className: "small quiet" }, S.doctor?.runtime),
+        button(t("setup.install"), ev => busy(ev.currentTarget, install), { primary: true }),
+        button(t("setup.cliAgain"), ev => busy(ev.currentTarget, retry)), back(), status);
+    };
 
     const signIn = () => show("setup.signTitle", t("setup.signText"),
+      el("p", { className: "small quiet" }, t("setup.found", { version: S.doctor.cli })),
       button(t("setup.browser"), ev => busy(ev.currentTarget, waitForBrowser), { primary: true }),
       button(t("setup.useKey"), apiKey), back());
 
@@ -146,6 +164,6 @@ export default {
         }), { primary: true }), out, foot(t("setup.rulesNote")));
     };
 
-    await (browser ? waitForBrowser() : first());
+    await (browser && S.doctor?.cli ? waitForBrowser() : first());
   },
 };

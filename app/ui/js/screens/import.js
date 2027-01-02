@@ -59,7 +59,7 @@ export default {
     const start = () => {
       const zone = el("div", { className: "dropzone", ondragover: ev => { ev.preventDefault(); zone.classList.add("over"); }, ondragleave: () => zone.classList.remove("over"), ondrop: ev => { ev.preventDefault(); const [f] = ev.dataTransfer.files; if (f) take(f); } },
         icon("sheet", 32), el("h2", {}, t("import.drop")), el("p", { className: "quiet" }, t("import.kinds")), choose({ primary: true }));
-      return [zone, el("section", {}, el("h2", {}, t("import.from")), el("ul", { className: "rows" }, ...["excel", "hubspot", "zoho", "google"].map(k => el("li", {}, icon({ excel: "sheet", google: "contacts" }[k] ?? "lead", 18), el("div", { className: "grow" }, el("strong", {}, t(`import.from.${k}`)), el("small", {}, t(`import.from.${k}Text`))))))),
+      return [zone, el("section", {}, el("h2", {}, t("import.from")), el("ul", { className: "rows" }, ...["excel", "hubspot", "salesforce", "sap", "zoho", "google"].map(k => el("li", {}, icon({ excel: "sheet", google: "contacts" }[k] ?? "lead", 18), el("div", { className: "grow" }, el("strong", {}, t(`import.from.${k}`)), el("small", {}, t(`import.from.${k}Text`))))))),
         el("p", { className: "quiet small" }, icon("lock", 14), " ", t("import.local"))];
     };
 
